@@ -1,0 +1,6 @@
+{
+  "name": "walk-example-skill",
+  "skills": [
+    "./skills/productivity/walk-example"
+  ]
+}
