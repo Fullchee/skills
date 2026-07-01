@@ -1,4 +1,4 @@
-# walk-example skill
+# skills
 
 A single agent skill: [`walk-example`](./skills/productivity/walk-example/SKILL.md).
 
