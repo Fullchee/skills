@@ -1,5 +1,5 @@
 {
-  "name": "walk-example-skill",
+  "name": "skills",
   "skills": [
     "./skills/productivity/walk-example"
   ]

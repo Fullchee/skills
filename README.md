@@ -8,7 +8,7 @@ Shows exact data state before and after each major operation.
 ## Install
 
 ```bash
-npx skills@latest add <your-username>/walk-example-skill
+npx skills@latest add Fullchee/skills
 ```
 
 Or drop `skills/productivity/walk-example/` into your agent's skills directory.
