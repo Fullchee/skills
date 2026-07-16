@@ -14,9 +14,10 @@ Read Confluence pages via `acli` CLI. Skip Atlassian MCP — don't search for it
 ## Command
 
 ```
-acli confluence page view --id <PAGE_ID> --body-format storage --json | jq -r '.body.storage.value'
+acli confluence page view --id <PAGE_ID> --body-format storage --json \
+  | jq -r '.body.storage.value' \
+  | pandoc -f html -t gfm-raw_html --strip-comments
 ```
-
 ## Page ID
 
 - **URL** — numeric ID from `/pages/<ID>/` path or `pageId=` query param.
@@ -26,4 +27,4 @@ acli confluence page view --id <PAGE_ID> --body-format storage --json | jq -r '.
 
 ## Output
 
-Storage-format XHTML. Convert to clean Markdown for user — no raw JSON/HTML dump unless asked.
+Clean Markdown. Present to the user — no raw JSON/HTML dump unless asked.
