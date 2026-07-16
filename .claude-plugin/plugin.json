@@ -1,11 +1,3 @@
 {
-  "name": "skills",
-  "skills": [
-    "./skills/code-review/sync-pr",
-    "./skills/code-review/visual-plan",
-    "./skills/code-review/visual-recap",
-    "./skills/code-review/walk-example",
-    "./skills/jira/create-tech-debt-ticket",
-    "./skills/jira/jira-genie"
-  ]
+  "name": "skills"
 }
