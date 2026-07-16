@@ -6,7 +6,7 @@
     "./skills/code-review/visual-plan",
     "./skills/code-review/visual-recap",
     "./skills/code-review/walk-me-through-example",
-    "./skills/jira/create-tech-debt-ticket",
-    "./skills/jira/jira-genie"
+    "./skills/atlassian/create-tech-debt-ticket",
+    "./skills/atlassian/jira-genie"
   ]
 }
