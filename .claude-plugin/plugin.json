@@ -1,5 +1,5 @@
 {
-  "name": "skills",
+  "name": "fullchee-skills",
   "skills": [
     "./skills/coding/django-admin",
     "./skills/code-review/sync-pr",
