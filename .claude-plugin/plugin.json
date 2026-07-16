@@ -1,12 +1,13 @@
 {
   "name": "fullchee-skills",
   "skills": [
-    "./skills/coding/django-admin",
+    "./skills/atlassian/confluence",
+    "./skills/atlassian/create-tech-debt-ticket",
+    "./skills/atlassian/jira-genie",
     "./skills/code-review/sync-pr",
     "./skills/code-review/visual-plan",
     "./skills/code-review/visual-recap",
     "./skills/code-review/walk-me-through-example",
-    "./skills/atlassian/create-tech-debt-ticket",
-    "./skills/atlassian/jira-genie"
+    "./skills/coding/django-admin"
   ]
 }
