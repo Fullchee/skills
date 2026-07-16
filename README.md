@@ -19,3 +19,14 @@ npx skills@latest add Fullchee/skills
 ```
 
 Or drop any `skills/<group>/<skill>/` folder into your agent's skills directory.
+
+## Setup
+
+Install the [lefthook](https://github.com/evilmartians/lefthook) pre-commit hook. It checks that `.claude-plugin/plugin.json` lists every skill (any directory with a `SKILL.md`).
+
+```bash
+brew install lefthook   # or: mise use -g lefthook
+lefthook install        # writes .git/hooks/pre-commit
+```
+
+The hook runs `scripts/check-plugin-skills.sh` whenever a skill or `plugin.json` is staged, and fails the commit if the two drift out of sync.

@@ -1,0 +1,7 @@
+pre-commit:
+  commands:
+    plugin-skills-sync:
+      glob:
+        - "skills/**"
+        - ".claude-plugin/plugin.json"
+      run: ./scripts/check-plugin-skills.sh
