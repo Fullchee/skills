@@ -1,11 +1,11 @@
 ---
-name: walk-example
+name: walk-me-through-example
 description: Walk through code or a migration using one concrete example with sample rows. Show exact data state before and after each major operation. Use when the user wants to understand a migration, algorithm, or data transformation step-by-step.
 user-invocable: true
 argument-hint: "[file or selection to walk through]"
 ---
 
-# walk-example
+# walk-me-through-example
 
 Explain code by tracing one concrete example from start to finish.
 
