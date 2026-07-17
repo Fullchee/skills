@@ -14,16 +14,13 @@ Read Confluence pages via the REST v2 API. Skip Atlassian MCP — don't search f
 All reads use basic auth with an API token. Requires `ATLASSIAN_API_TOKEN` env var.
 
 - **Not set** → tell the user: create a token at https://id.atlassian.com/manage-profile/security/api-tokens, then export `ATLASSIAN_API_TOKEN`. Stop — can't read anything without it.
-- **Set** → use these values in every request:
 
-```
-SITE=citylitics.atlassian.net
-EMAIL=fullcheez@citylitics.com
-```
+IMPORTANT: run every command as ONE bash call with vars inlined in the same invocation (see below). Never split var assignment and curl into separate tool calls — a fresh shell won't have the vars, auth silently fails, and `jq` chokes on the HTML error page instead of JSON.
 
 ## Page body
 
 ```
+SITE=citylitics.atlassian.net EMAIL=fullcheez@citylitics.com; \
 curl -s -u "$EMAIL:$ATLASSIAN_API_TOKEN" \
   "https://$SITE/wiki/api/v2/pages/<PAGE_ID>?body-format=storage" \
   | jq -r '.body.storage.value' \
@@ -36,6 +33,7 @@ Only when the user asks for comments.
 
 ```
 # footer comments (swap footer-comments → inline-comments for inline)
+SITE=citylitics.atlassian.net EMAIL=fullcheez@citylitics.com; \
 curl -s -u "$EMAIL:$ATLASSIAN_API_TOKEN" \
   "https://$SITE/wiki/api/v2/pages/<PAGE_ID>/footer-comments?body-format=storage&limit=100" \
   | jq -r '.results[].body.storage.value' \
