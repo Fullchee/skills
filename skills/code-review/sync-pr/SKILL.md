@@ -13,7 +13,13 @@ Ensure a plan file exists for this branch, then refresh the PR description.
 
 ### 1. Resolve base branch
 
-Use `$ARGUMENTS` if provided, otherwise `main`.
+Run `git fetch` first.
+
+If `$ARGUMENTS` given, use it.
+
+Else check for existing PR: `gh pr view --json baseRefName`.
+PR found → use its `baseRefName`.
+No PR → use `origin/main`.
 
 ### 2. Extract ticket ID
 
