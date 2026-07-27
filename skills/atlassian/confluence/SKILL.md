@@ -1,6 +1,6 @@
 ---
 name: confluence
-description: Use when the user asks to read, summarize, get the content of, or access a Confluence page — via direct page ID, page title, or Confluence URL.
+description: Use when the user asks to read, summarize, get the content of, or access a Confluence page, OR when the message contains a citylitics.atlassian.net Confluence URL (a /wiki/ path with /pages/ or /x/) — via direct page ID, page title, or Confluence URL.
 user-invocable: true
 argument-hint: "<confluence URL or page ID>"
 ---
@@ -44,8 +44,16 @@ Fetch both `footer-comments` and `inline-comments`. Paginated — if `_links.nex
 
 ## Page ID
 
-- **URL** — numeric ID from `/pages/<ID>/` path or `pageId=` query param.
+- **Page URL** — numeric ID from `/pages/<ID>/` path or `pageId=` query param.
   `.../pages/4622385157/Data+Specs...` → `4622385157`.
+- **Tiny/share link** (`/wiki/x/<id>`, from the Share button) — no numeric ID. Resolve via redirect:
+  ```
+  SITE=citylitics.atlassian.net EMAIL=fullcheez@citylitics.com; \
+  curl -s -o /dev/null -D - -L -u "$EMAIL:$ATLASSIAN_API_TOKEN" \
+    "https://$SITE/wiki/x/<id>" | grep -i '^location:' | tail -1
+  ```
+  Grab the numeric ID from the `Location` header's `/pages/<ID>/`, then use the normal page-body flow.
+  IMPORTANT: never combine `-L` with `%{url_effective}` while using `-u` — curl embeds the API token in the effective URL and leaks it into output. Read the `Location` header instead.
 - **Bare ID** — use directly.
 - **Neither** (title/space only) — ask for URL or ID. No title/space search.
 
