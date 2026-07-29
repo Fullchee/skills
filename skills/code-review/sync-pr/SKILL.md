@@ -36,20 +36,24 @@ Derive the plan filename: `<TICKET>-<branch-slug>.md`
 
 Look for `.plans/<TICKET>-<branch-slug>.md`.
 
-If it **already exists**: skip to Step 5.
+If it does **not exist**: go to Step 4.
 
-### 4. Create the plan file
+If it **already exists**: diff branch (`git diff <base>...HEAD`), compare against plan content.
+Plan stale (missing/wrong vs current diff) → update plan file to match. Continue to Step 4.
+Plan matches diff already → no change needed, skip to Step 5.
 
-Diff the branch: `git diff <base>...HEAD`
+### 4. Create/update the plan file
 
-Write a concise plan to `.plans/<TICKET>-<branch-slug>.md` with a TLDR section, the goal of the PR and a high level of the PR so that the PR can be understood more quickly.
+If plan didn't exist: diff the branch (`git diff <base>...HEAD`), write a concise plan to `.plans/<TICKET>-<branch-slug>.md` with a TLDR section, the goal of the PR and a high level of the PR so that the PR can be understood more quickly.
 
 Commit and push it:
 ```
 git add .plans/<TICKET>-<branch-slug>.md
-git commit -m "Add/update plan for <TICKET>"
+git commit -m "Update plan for <TICKET>"
 git push
 ```
+
+If plan was updated or created (not "no change needed" from Step 3), print the diff of the plan file's commit (`git show <commit-sha>` or `git diff HEAD~1 -- .plans/<TICKET>-<branch-slug>.md`) so the user sees what changed.
 
 ### 5. Check for an existing PR
 
