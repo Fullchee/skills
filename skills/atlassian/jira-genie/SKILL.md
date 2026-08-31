@@ -1,15 +1,23 @@
 ---
 name: jira-genie
-description: Use when creating a new Jira Story or Bug ticket under a parent epic in the DEV project. Triggers on "create a ticket", "create ticket for", "file a ticket", or when user wants to generate a ticket from an epic and sequence tag.
+description: Use when creating a new Jira ticket. Triggers on "create a ticket", "create ticket for", "file a ticket", or "update ticket" when user wants to create or update a ticket
 user-invocable: true
 argument-hint: "<EPIC-ID> [tag e.g. B1] [title]"
 ---
 
 # jira-genie
 
-Creates a Jira Story or Bug under a parent epic, using the epic's scenario context and sequence tags.
+Manages Jira tickets.
 
-Templates + rules: `jira-ticket.instructions.md`, `jira-codebase-context.instructions.md`
+## Rules files
+
+| File | Read it when |
+|---|---|
+| [jira-ticket.instructions.md](.claude/rules/jira/jira-ticket.instructions.md) | Always. Title format, points, section template for the description (Steps 3–4). |
+| [jira-codebase-context.instructions.md](.claude/rules/jira/jira-codebase-context.instructions.md) | Step 3 codebase scan — tag-to-filepath routing. |
+| [jira-scenario-writing.instructions.md](.claude/rules/jira/jira-scenario-writing.instructions.md) | Writing or rewriting Scenarios. |
+| [jira-ticket.bugs.improvements.instructions.md](../../../../../citylitics/django/main/.claude/rules/jira/jira-ticket.bugs.improvements.instructions.md) | `IsBug` is true, or the ticket is tech debt / an Improvement. |
+| [jira-epic.instructions.md](../../../../../citylitics/django/main/.claude/rules/jira/jira-epic.instructions.md) | Interpreting the epic's sequence tags, or the epic itself is malformed. |
 
 All Jira reads/writes go through `acli` — see [§ Jira via acli](#jira-via-acli) at the bottom. This skill handles arg parsing, epic-context extraction, interview, drafting, and the `[AI]` HARD-GATE.
 
@@ -51,7 +59,7 @@ If no Tag was provided, list available tags and ask the user which to target.
 
 ## Step 3 — Interview + gather information
 
-**Explore codebase first.** For every question answerable by code search (models, endpoints, components, existing patterns), grep/read the codebase instead of asking. Follow tag-type routing in `jira-codebase-context.instructions.md`. Cite `file:line` in your findings.
+**Explore codebase first.** For every question answerable by code search (models, endpoints, components, existing patterns), grep/read the codebase instead of asking. Follow tag-type routing in `.claude/rules/jira/jira-codebase-context.instructions.md`. Cite `file:line` in your findings.
 
 **Then interview relentlessly.** Walk each design branch — resolve dependencies before moving on. Present one focused question at a time (or a tight cluster when truly independent). For every question, provide your recommended answer:
 
@@ -62,7 +70,7 @@ Repeat until shared understanding is reached on ALL fields below. Do NOT proceed
 
 Fields to fill:
 
-1. **Title** — format: `[AI] [Tag#] <descriptive title>` per `jira-ticket.instructions.md`. **HARD-GATE:** title MUST start with `[AI]`. In create mode, prepend `[AI]` to the drafted title. In update mode, fetch the current summary and prepend `[AI]` if the existing title does not already start with it (case-sensitive match on the literal `[AI]`); preserve any existing `[Tag#]` / `[Tech debt]` prefixes after `[AI]`. If "tech debt" or "technical debt" mentioned, also include `[Tech debt]` prefix after `[AI]`.
+1. **Title** — format: `[AI] [Tag#] <descriptive title>` per `.claude/rules/jira/jira-ticket.instructions.md`. **HARD-GATE:** title MUST start with `[AI]`. In create mode, prepend `[AI]` to the drafted title. In update mode, fetch the current summary and prepend `[AI]` if the existing title does not already start with it (case-sensitive match on the literal `[AI]`); preserve any existing `[Tag#]` / `[Tech debt]` prefixes after `[AI]`. If "tech debt" or "technical debt" mentioned, also include `[Tech debt]` prefix after `[AI]`.
 2. **SO THAT** — derived from the epic scenario for the target tag
 3. **Scenarios** — declarative WHAT (not HOW); 2–3 of the 4 Ws; include acceptance criteria. Estimate days per scenario (0.25, 0.5, 0.75, 1, 2, 3, 4, 5)
 4. **Tests** — frontend and backend test names per `[area/component] – [subject] [action] ?[target] ?[result]` format
@@ -76,7 +84,7 @@ Fields to fill:
 
 ## Step 4 — Draft the description
 
-Build the description per the template + structure rules in `jira-ticket.instructions.md` (do not duplicate the template here).
+Build the description per the template + structure rules in `.claude/rules/jira/jira-ticket.instructions.md` (do not duplicate the template here).
 
 Output format is ADF (`acli`) — see [§ Jira via acli — ADF essentials](#jira-via-acli) for node shapes.
 
@@ -92,7 +100,7 @@ Include the Initial Plan as a fenced markdown code block in the ticket descripti
 
   - **HARD-GATE — project = DEV.** Always create the work item in the `DEV` project (`PROJECT_KEY = "DEV"`), regardless of which project the parent epic lives in. If `EPIC_ID` belongs to another project, still set `PROJECT_KEY = "DEV"` and use the cross-project epic only as the `parent`/epic link. Never inherit the new item's project from the epic's project.
 
-**5b.** Wait per [§ Jira via acli — Create](#jira-via-acli) (post-create wait).
+**5b.** Wait per [§ Jira via acli — Create](#jira-via-acli) (post-create wait), then self-assign per [§ Jira via acli — Assign](#jira-via-acli). Jira automation can overwrite the assignee, so this must run after the wait.
 
 **(Both modes)**
 
@@ -144,6 +152,14 @@ acli jira workitem create --from-json /tmp/ct-$$.json
 
 ```bash
 sleep 5
+```
+
+### Assign
+
+Runs after the post-create wait, so Jira automation cannot clobber it:
+
+```bash
+acli jira workitem assign --key {TICKET_ID} --assignee "@me" --yes
 ```
 
 ### Edit (update description / summary)
