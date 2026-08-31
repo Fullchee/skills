@@ -39,23 +39,7 @@ Fields to fill:
 
 ## Step 3 — Draft the description as ADF
 
-Build the description as an ADF JSON document (Atlassian Document Format). Do NOT use markdown.
-
-### ADF essentials
-
-```
-doc          = { "version": 1, "type": "doc", "content": [...block nodes] }
-paragraph    = { "type": "paragraph", "content": [...inline nodes] }
-heading(N)   = { "type": "heading", "attrs": { "level": N }, "content": [...inline nodes] }
-rule         = { "type": "rule" }
-bulletList   = { "type": "bulletList", "content": [...listItem nodes] }
-listItem     = { "type": "listItem", "content": [...paragraph nodes] }
-text(s)      = { "type": "text", "text": "s" }
-bold(s)      = { "type": "text", "text": "s", "marks": [{ "type": "strong" }] }
-link(s, url) = { "type": "text", "text": "s", "marks": [{ "type": "link", "attrs": { "href": "url" } }] }
-```
-
-Nested lists: `listItem.content` may contain another `bulletList`.
+Build the description as an ADF JSON document (Atlassian Document Format). Do NOT use markdown. See [ADF essentials](../jira-genie/reference/atlassian-mcp.md#adf-essentials-description-payloads) for node shapes.
 
 ### Template structure
 
@@ -90,29 +74,25 @@ doc.content = [
 ]
 ```
 
-Write the complete ADF JSON to `/tmp/tech-debt-description.json`.
+Build the ADF doc object in memory — no file needed.
 
 ## Step 4 — Create or update the ticket
+
+See [reference/atlassian-mcp.md](../jira-genie/reference/atlassian-mcp.md) for Jira I/O tool basics.
 
 **(Create mode only)**
 
 **4a.** Create the ticket without a description (so Jira automation can inject its template first), including Story Points:
 
-```bash
-cat <<EOF > /tmp/create-ticket.json
-{
-  "fields": {
-    "project": { "key": "DEV" },
-    "issuetype": { "name": "Story" },
-    "summary": "[Tech debt] ${TITLE}",
-    "parent": { "key": "${EPIC_ID}" },
-    "labels": ["tech-debt"],
-    "customfield_10023": ${STORY_POINTS}
-  }
-}
-EOF
-
-acli jira workitem create --from-json /tmp/create-ticket.json
+```
+createJiraIssue(
+  cloudId: "citylitics.atlassian.net",
+  projectKey: "DEV",
+  issueTypeName: "Story",
+  summary: "[Tech debt] " + TITLE,
+  parent: EPIC_ID,
+  additional_fields: { labels: ["tech-debt"], customfield_10023: STORY_POINTS }
+)
 ```
 
 Capture the returned ticket ID (e.g. `DEV-XXXX`).
@@ -125,11 +105,15 @@ sleep 5
 
 **(Both modes)**
 
-**4c.** Update the ticket description with the ADF JSON:
+**4c.** Update the ticket description with the ADF doc:
 
-```bash
-acli jira workitem update {TICKET_ID} \
-  --description-file /tmp/tech-debt-description.json
+```
+editJiraIssue(
+  cloudId: "citylitics.atlassian.net",
+  issueIdOrKey: TICKET_ID,
+  fields: { description: ADF_DOC },
+  contentFormat: "adf"
+)
 ```
 
 Output the ticket URL to the user.

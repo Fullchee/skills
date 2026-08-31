@@ -19,13 +19,13 @@ Manages Jira tickets.
 | [jira-ticket.bugs.improvements.instructions.md](.claude/rules/jira/jira-ticket.bugs.improvements.instructions.md) | `IsBug` is true, or the ticket is tech debt / an Improvement. |
 | [jira-epic.instructions.md](.claude/rules/jira/jira-epic.instructions.md) | Interpreting the epic's sequence tags, or the epic itself is malformed. |
 
-All Jira reads/writes go through `acli` — read [reference/acli.md](reference/acli.md) before Step 2. This skill handles arg parsing, epic-context extraction, interview, drafting, and the `[AI]` HARD-GATE.
+All Jira reads/writes go through the Atlassian MCP server — read [reference/atlassian-mcp.md](reference/atlassian-mcp.md) before Step 2. This skill handles arg parsing, epic-context extraction, interview, drafting, and the `[AI]` HARD-GATE.
 
 ## Modes
 
 - **Create (default):** Steps 1–5 below run in order.
 - **Update:** If `$ARGUMENTS` starts with `update` followed by a ticket reference (e.g. `update DEV-4557`), extract the ticket ID, skip Steps 1–2, run Steps 3–4 to re-draft, then skip to Step 5c (and 5d for any `--file` args / context files).
-  - **HARD-GATE:** fetch the current summary (`acli` Read) and fix the `[AI]` prefix per Step 3 field 1 before re-drafting. Push it in Step 5c.
+  - **HARD-GATE:** fetch the current summary (MCP Read) and fix the `[AI]` prefix per Step 3 field 1 before re-drafting. Push it in Step 5c.
 
 ---
 
@@ -43,11 +43,10 @@ From `$ARGUMENTS` extract:
 
 ## Step 2 — Fetch epic context
 
-Fetch epic per `acli` Read.
+Fetch epic per MCP Read (`getJiraIssue`).
 
 From the response extract:
 
-- **EPIC_NUMERIC_ID** — internal numeric Jira ID (e.g. `12345`), not the key. Store for use in Step 5a.
 - Available sequence tags (`[B#]`, `[F#]`, `[T#]`, `[P#]`, `[D#]`, `[S#]`)
 - Scenario lines annotated with the target tag
 - SO THAT statement from the epic
@@ -82,7 +81,7 @@ Fields to fill:
 
 Build the description per the template + structure rules in `jira-ticket.instructions.md`.
 
-Output format is ADF — see the ADF essentials in `reference/acli.md` for node shapes.
+Output format is ADF — see the ADF essentials in `reference/atlassian-mcp.md` for node shapes.
 
 Include the Initial Plan as a fenced markdown code block in the ticket description. Do NOT save plan files locally.
 
@@ -92,15 +91,15 @@ Include the Initial Plan as a fenced markdown code block in the ticket descripti
 
 **(Create mode only)**
 
-**5a. Create.** Set `ISSUE_TYPE = "Bug"` if `IsBug` else `"Story"`. Call create per `acli` Create. Inputs: `PROJECT_KEY = "DEV"`, `ISSUE_TYPE`, `TITLE`, `EPIC_NUMERIC_ID` (→ `PARENT_NUMERIC_ID`) / `EPIC_ID` (→ `PARENT_KEY`), `STORY_POINTS`, labels list. Capture returned ticket ID.
+**5a. Create.** Set `ISSUE_TYPE = "Bug"` if `IsBug` else `"Story"`. Call `createJiraIssue` per MCP Create. Inputs: `projectKey = "DEV"`, `ISSUE_TYPE`, `TITLE`, `parent = EPIC_ID` (the epic key directly — no numeric lookup needed), `STORY_POINTS` and labels via `additional_fields`. Capture returned ticket ID.
 
-  - **HARD-GATE — project = DEV.** Always create the work item in the `DEV` project (`PROJECT_KEY = "DEV"`), regardless of which project the parent epic lives in. If `EPIC_ID` belongs to another project, still set `PROJECT_KEY = "DEV"` and use the cross-project epic only as the `parent`/epic link. Never inherit the new item's project from the epic's project.
+  - **HARD-GATE — project = DEV.** Always create the work item in the `DEV` project (`projectKey = "DEV"`), regardless of which project the parent epic lives in. If `EPIC_ID` belongs to another project, still set `projectKey = "DEV"` and use the cross-project epic only as the `parent`/epic link. Never inherit the new item's project from the epic's project.
 
-**5b.** Wait per `acli` Create (post-create wait), then self-assign per `acli` Assign. Jira automation can overwrite the assignee, so this must run after the wait.
+**5b.** Wait per MCP Create (post-create wait), then self-assign per MCP Assign. Jira automation can overwrite the assignee, so this must run after the wait.
 
 **(Both modes)**
 
-**5c. Edit description (and summary if changed).** Call edit per `acli` Edit. Pass `--summary` only if the title changed. Output the ticket URL to the user.
+**5c. Edit description (and summary if changed).** Call `editJiraIssue` per MCP Edit. Pass `summary` in `fields` only if the title changed. Output the ticket URL to the user.
 
 **5d. Attach files** (both modes).
 
@@ -109,4 +108,4 @@ Parse files now (not in Step 1, so update mode also runs this):
 - **`--file <path>` args** from `$ARGUMENTS`. Multiple allowed.
 - **Context files** — files in the conversation context. Auto-attached, no `--file` flag needed.
 
-If no files parsed, skip 5d. Otherwise — `acli` has no attach command — notify the user to attach manually via the ticket URL, listing every file that would have been attached.
+If no files parsed, skip 5d. Otherwise attach each via `uploadAttachmentToJiraIssue` per MCP Attach (two-phase: `filePath` → `uploadCommand` → run it → `fileId` → attach).
