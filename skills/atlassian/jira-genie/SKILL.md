@@ -25,8 +25,6 @@ All Jira reads/writes go through the Atlassian MCP server — read [reference/at
 
 - **Create (default):** Steps 1–5 below run in order.
 - **Update:** If `$ARGUMENTS` starts with `update` followed by a ticket reference (e.g. `update DEV-4557`), extract the ticket ID, skip Steps 1–2, run Steps 3–4 to re-draft, then skip to Step 5c (and 5d for any `--file` args / context files).
-  - **HARD-GATE:** fetch the current summary (MCP Read) and fix the `[AI]` prefix per Step 3 field 1 before re-drafting. Push it in Step 5c.
-
 ---
 
 ## Step 1 — Parse arguments
@@ -65,7 +63,7 @@ Do NOT proceed to Step 4 until every field is resolved.
 
 Fields to fill:
 
-1. **Title** — format: `[AI] [Tag#] <descriptive title>`. **HARD-GATE:** title MUST start with `[AI]`. In create mode, prepend `[AI]` to the drafted title. In update mode, fetch the current summary and prepend `[AI]` if the existing title does not already start with it (case-sensitive match on the literal `[AI]`); preserve any existing `[Tag#]` / `[Tech debt]` prefixes after `[AI]`. If "tech debt" or "technical debt" mentioned, also include `[Tech debt]` prefix after `[AI]`.
+1. **Title** — format: `[AI] [Tag#] <descriptive title>`. **HARD-GATE (create mode only):** title MUST start with `[AI]`; prepend it to the drafted title. If "tech debt" or "technical debt" mentioned, also include `[Tech debt]` prefix after `[AI]`. In update mode, leave the existing title untouched — do not add, remove, or otherwise alter the `[AI]` prefix.
 2. **SO THAT** — derived from the epic scenario for the target tag
 3. **Scenarios** — declarative WHAT (not HOW); 2–3 of the 4 Ws; include acceptance criteria. Estimate days per scenario (0.25, 0.5, 0.75, 1, 2, 3, 4, 5)
 4. **Tests** — frontend and backend test names per `[area/component] – [subject] [action] ?[target] ?[result]` format
@@ -99,7 +97,7 @@ Include the Initial Plan as a fenced markdown code block in the ticket descripti
 
 **(Both modes)**
 
-**5c. Edit description (and summary if changed).** Call `editJiraIssue` per MCP Edit. Pass `summary` in `fields` only if the title changed. Output the ticket URL to the user.
+**5c. Edit description.** Call `editJiraIssue` per MCP Edit. Pass `summary` in `fields` only if the user explicitly asked to rename the ticket (see Step 3 field 1). Output the ticket URL to the user.
 
 **5d. Attach files** (both modes).
 

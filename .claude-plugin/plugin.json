@@ -2,7 +2,6 @@
   "name": "fullchee-skills",
   "skills": [
     "./skills/atlassian/confluence",
-    "./skills/atlassian/create-tech-debt-ticket",
     "./skills/atlassian/jira-genie",
     "./skills/code-review/hunk",
     "./skills/code-review/sync-pr",
