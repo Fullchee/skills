@@ -31,7 +31,7 @@ All Jira reads/writes go through the Atlassian MCP server — read [reference/at
 
 From `$ARGUMENTS` extract:
 
-- **EPIC-ID** — parent epic (e.g. `DEV-4538`). Required — ask if missing.
+- **EPIC-ID** — parent epic (e.g. `DEV-4538`). Required — ask if missing. If `IsBug` is true and no EPIC-ID was given, ask for the parent epic and suggest `DEV-4522` (Platform Bugs Parking Lot) as the default.
 - **Tag** — sequence tag from epic (e.g. `B1`, `F2`). Optional — list available tags in Step 2 if missing.
 - **Title** — short descriptive title. Optional — draft from epic context if missing.
 - **Labels** — add `tech-debt` if "tech debt" / "technical debt" appears in `$ARGUMENTS` or the conversation.
