@@ -7,7 +7,7 @@ argument-hint: "<confluence URL or page ID>"
 
 # Confluence
 
-Read Confluence pages via the REST v2 API. Skip Atlassian MCP — don't search for it, don't complain it's missing.
+Read Confluence pages via the REST v2 API. Skip Atlassian MCP and acli (Atlassian CLI) — don't search for it, don't complain it's missing.
 
 ## Auth
 
