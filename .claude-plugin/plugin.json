@@ -3,7 +3,6 @@
   "skills": [
     "./skills/atlassian/confluence",
     "./skills/atlassian/jira-genie",
-    "./skills/code-review/hunk",
     "./skills/code-review/sync-pr",
     "./skills/code-review/visual-plan",
     "./skills/code-review/visual-recap",
