@@ -1,11 +1,11 @@
 ---
-name: jira-genie
+name: jira
 description: Use when creating a new Jira ticket. Triggers on "create a ticket", "create ticket for", "file a ticket", or "update ticket" when user wants to create or update a ticket
 user-invocable: true
 argument-hint: "<EPIC-ID> [tag e.g. B1] [title]"
 ---
 
-# jira-genie
+# jira
 
 Manages Jira tickets.
 

@@ -9,7 +9,7 @@ Agent skills, grouped by domain.
 | [`visual-plan`](./skills/code-review/visual-plan/SKILL.md) | code-review | Turn text plans into interactive visual plans with diagrams, file maps, annotated code. |
 | [`visual-recap`](./skills/code-review/visual-recap/SKILL.md) | code-review | Turn a PR, branch, commit, or diff into an interactive visual recap. |
 | [`walk-example`](./skills/code-review/walk-example/SKILL.md) | code-review | Walk through code or a migration using one concrete example with sample rows. |
-| [`jira-genie`](./skills/atlassian/jira-genie/SKILL.md) | atlassian | Manage Jira tickets |
+| [`jira`](./skills/atlassian/jira/SKILL.md) | atlassian | Manage Jira tickets |
 
 ## Install
 
