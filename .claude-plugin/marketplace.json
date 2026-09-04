@@ -1,0 +1,14 @@
+{
+  "name": "fullchee",
+  "owner": {
+    "name": "Fullchee Zhang",
+    "url": "https://github.com/Fullchee"
+  },
+  "plugins": [
+    {
+      "name": "fullchee-skills",
+      "source": "./",
+      "description": "Agent skills for Fullchee Zhang"
+    }
+  ]
+}

@@ -1,5 +1,8 @@
 {
   "name": "fullchee-skills",
+  "author": {
+    "name": "Fullchee Zhang"
+  },
   "skills": [
     "./skills/atlassian/confluence",
     "./skills/atlassian/jira",
