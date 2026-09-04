@@ -4,4 +4,5 @@ pre-commit:
       glob:
         - "skills/**"
         - ".claude-plugin/plugin.json"
+        - "README.md"
       run: ./scripts/check-plugin-skills.sh

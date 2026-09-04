@@ -4,17 +4,25 @@ Agent skills, grouped by domain.
 
 | Skill | Group | What it does |
 | --- | --- | --- |
-| [`hunk`](./skills/code-review/hunk/SKILL.md) | code-review | Review a diff/changeset/PR with [hunk](https://github.com/modem-dev/hunk), the review-first terminal diff viewer. |
+| [`confluence`](./skills/atlassian/confluence/SKILL.md) | atlassian | Read Confluence pages (including inline and footer comments) via the REST v2 API. |
+| [`jira`](./skills/atlassian/jira/SKILL.md) | atlassian | Create and update Jira tickets. |
 | [`sync-pr`](./skills/code-review/sync-pr/SKILL.md) | code-review | Ensure a `.plans/` file exists for the branch, then create/update the PR description. |
-| [`visual-plan`](./skills/code-review/visual-plan/SKILL.md) | code-review | Turn text plans into interactive visual plans with diagrams, file maps, annotated code. |
-| [`visual-recap`](./skills/code-review/visual-recap/SKILL.md) | code-review | Turn a PR, branch, commit, or diff into an interactive visual recap. |
-| [`walk-example`](./skills/code-review/walk-example/SKILL.md) | code-review | Walk through code or a migration using one concrete example with sample rows. |
-| [`jira`](./skills/atlassian/jira/SKILL.md) | atlassian | Manage Jira tickets |
+| [`walk-me-through-example`](./skills/code-review/walk-me-through-example/SKILL.md) | code-review | Walk through code or a migration using one concrete example with sample rows. |
 
 ## Install
 
+Any agent, via the [skills CLI](https://github.com/vercel-labs/skills):
+
 ```bash
-npx skills@latest add Fullchee/skills
+npx skills@latest add Fullchee/skills                                    # all of them
+npx skills@latest add https://github.com/Fullchee/skills/tree/main/skills/atlassian   # one group
+```
+
+Claude Code, as a plugin:
+
+```
+/plugin marketplace add Fullchee/skills
+/plugin install fullchee-skills@fullchee
 ```
 
 Or drop any `skills/<group>/<skill>/` folder into your agent's skills directory.
