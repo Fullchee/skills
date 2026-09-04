@@ -9,6 +9,8 @@ argument-hint: "<confluence URL or page ID>"
 
 Read Confluence pages via the REST v2 API. Skip Atlassian MCP and acli (Atlassian CLI) — don't search for it, don't complain it's missing.
 
+Atlassian's Rovo MCP preview server doesn't support reading page comments (inline or footer) as of 2026-09-04. This skill exists to cover that gap.
+
 ## Auth
 
 All reads use basic auth with an API token. Requires `ATLASSIAN_API_TOKEN` env var.
