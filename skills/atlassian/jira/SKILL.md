@@ -93,11 +93,11 @@ Include the Initial Plan as a fenced markdown code block in the ticket descripti
 
   - **HARD-GATE — project = DEV.** Always create the work item in the `DEV` project (`projectKey = "DEV"`), regardless of which project the parent epic lives in. If `EPIC_ID` belongs to another project, still set `projectKey = "DEV"` and use the cross-project epic only as the `parent`/epic link. Never inherit the new item's project from the epic's project.
 
-**5b.** Wait per MCP Create (post-create wait), then self-assign per MCP Assign. Jira automation can overwrite the assignee, so this must run after the wait.
+**5b.** Wait per MCP Create (post-create wait). Jira automation can inject a template or clobber fields right after create, so nothing else touches the ticket until this wait completes. Then self-assign per MCP Assign — automation can also overwrite the assignee, so assignment must run after the wait too.
 
 **(Both modes)**
 
-**5c. Edit description.** Call `editJiraIssue` per MCP Edit. Pass `summary` in `fields` only if the user explicitly asked to rename the ticket (see Step 3 field 1). Output the ticket URL to the user.
+**5c. Edit description.** **HARD-GATE (create mode):** always run this step after the Step 5b wait, even though the description was already sent in the Step 5a create call — automation may have clobbered it in the meantime, so the re-edit is what makes the final description stick. Never skip straight from 5a to 5d. Call `editJiraIssue` per MCP Edit. Pass `summary` in `fields` only if the user explicitly asked to rename the ticket (see Step 3 field 1). Output the ticket URL to the user.
 
 **5d. Attach files** (both modes).
 

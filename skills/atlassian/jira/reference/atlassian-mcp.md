@@ -32,7 +32,7 @@ Capture the returned issue key (e.g. `DEV-XXXX`).
 **Post-create wait:** Jira automation may inject a template or clobber fields after create. Wait before editing/assigning:
 
 ```
-sleep 5
+sleep 15
 ```
 
 ### Assign
