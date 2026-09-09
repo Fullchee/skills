@@ -8,7 +8,6 @@
     "./skills/atlassian/jira",
     "./skills/code-review/pr-comment",
     "./skills/code-review/sync-pr",
-    "./skills/code-review/walk-me-through-example",
-    "./skills/personal/i-have-adhd"
+    "./skills/code-review/walk-me-through-example"
   ]
 }

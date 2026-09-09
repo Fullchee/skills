@@ -9,7 +9,6 @@ Agent skills, grouped by domain.
 | [`pr-comment`](./skills/code-review/pr-comment/SKILL.md) | code-review | Triage PR review comments not written by you: fix valid ones via ponytail, reply, resolve. |
 | [`sync-pr`](./skills/code-review/sync-pr/SKILL.md) | code-review | Ensure a `.plans/` file exists for the branch, then create/update the PR description. |
 | [`walk-me-through-example`](./skills/code-review/walk-me-through-example/SKILL.md) | code-review | Walk through code or a migration using one concrete example with sample rows. |
-| [`i-have-adhd`](./skills/personal/i-have-adhd/SKILL.md) | personal | Shape output for an ADHD reader: lead with the next action, number steps, restate state, suppress tangents. |
 
 ## Install
 
