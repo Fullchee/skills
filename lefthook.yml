@@ -6,3 +6,8 @@ pre-commit:
         - ".claude-plugin/plugin.json"
         - "README.md"
       run: ./scripts/check-plugin-skills.sh
+
+pre-push:
+  commands:
+    adhd-skill-drift:
+      run: ./scripts/check-adhd-skill-drift.sh
