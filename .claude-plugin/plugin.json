@@ -7,6 +7,7 @@
     "./skills/atlassian/confluence",
     "./skills/atlassian/jira",
     "./skills/code-review/sync-pr",
-    "./skills/code-review/walk-me-through-example"
+    "./skills/code-review/walk-me-through-example",
+    "./skills/personal/i-have-adhd"
   ]
 }
