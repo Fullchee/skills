@@ -4,10 +4,8 @@
     "name": "Fullchee Zhang"
   },
   "skills": [
-    "./skills/atlassian/confluence",
     "./skills/atlassian/jira",
     "./skills/code-review/pr-comment",
-    "./skills/code-review/sync-pr",
-    "./skills/code-review/walk-me-through-example"
+    "./skills/code-review/sync-pr"
   ]
 }
