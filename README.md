@@ -5,7 +5,7 @@ Agent skills, grouped by domain.
 | Skill | Group | What it does |
 | --- | --- | --- |
 | [`jira`](./skills/atlassian/jira/SKILL.md) | atlassian | Create and update Jira tickets. |
-| [`pr-comment`](./skills/code-review/pr-comment/SKILL.md) | code-review | Triage PR review comments not written by you: fix valid ones via ponytail, reply, resolve. |
+| [`address-pr-comments`](./skills/code-review/address-pr-comments/SKILL.md) | code-review | Triage PR review comments not written by you: fix valid ones via ponytail, reply, resolve. |
 | [`sync-pr`](./skills/code-review/sync-pr/SKILL.md) | code-review | Ensure a `.plans/` file exists for the branch, then create/update the PR description. |
 
 ## Install

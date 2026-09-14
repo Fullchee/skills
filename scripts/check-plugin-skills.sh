@@ -10,9 +10,10 @@ status=0
 
 # Compare two sorted "./path" lists. $1=label $2=expected(disk) $3=actual
 compare() {
-  local label="$1" missing extra
-  missing="$(comm -23 <(echo "$2") <(echo "$3"))"
-  extra="$(comm -13 <(echo "$2") <(echo "$3"))"
+  local label="$1" diffout missing extra
+  diffout="$(diff -u <(echo "$2") <(echo "$3") || true)"
+  missing="$(echo "$diffout" | grep '^-[^-]' | cut -c2- || true)"
+  extra="$(echo "$diffout" | grep '^+[^+]' | cut -c2- || true)"
   if [ -n "$missing" ]; then
     echo "❌ Skills on disk but missing from $label:"
     echo "$missing" | sed 's/^/   /'
@@ -25,9 +26,12 @@ compare() {
   fi
 }
 
-# Skills on disk.
+# Skills on disk, excluding any git-ignored (e.g. via .git/info/exclude).
 actual="$(find skills -name SKILL.md -print0 \
   | xargs -0 -n1 dirname \
+  | while IFS= read -r dir; do
+      git check-ignore -q "$dir" || echo "$dir"
+    done \
   | sed 's|^|./|' \
   | sort)"
 

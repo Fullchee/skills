@@ -5,7 +5,7 @@
   },
   "skills": [
     "./skills/atlassian/jira",
-    "./skills/code-review/pr-comment",
+    "./skills/code-review/address-pr-comments",
     "./skills/code-review/sync-pr"
   ]
 }

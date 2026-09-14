@@ -1,5 +1,5 @@
 ---
-name: pr-comment
+name: address-pr-comments
 description: Triage the current branch's GitHub PR review comments left by other people, fix the valid ones via ponytail, reply to each, and resolve the threads that are addressed. Use when the user asks to address/triage/work through PR feedback, respond to reviewers, or resolve PR comments.
 user-invocable: true
 ---
