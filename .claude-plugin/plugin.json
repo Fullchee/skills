@@ -6,6 +6,7 @@
   "skills": [
     "./skills/atlassian/jira",
     "./skills/code-review/address-pr-comments",
+    "./skills/code-review/narrated-playwright-video",
     "./skills/code-review/sync-pr"
   ]
 }

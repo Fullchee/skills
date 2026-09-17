@@ -29,15 +29,20 @@ createJiraIssue(
 
 Capture the returned issue key (e.g. `DEV-XXXX`).
 
-**Post-create wait:** Jira automation may inject a template or clobber fields after create. Wait before editing/assigning:
+### Settle after a write (automation-safe)
 
-```
-sleep 15
-```
+Jira automation can inject a template or clobber a field shortly after a create or edit. Don't guess a fixed delay — verify automation has actually settled:
+
+1. `sleep 5`
+2. Re-fetch the issue (`getJiraIssue`, only the field(s) you need) and compare to what you just sent.
+3. Match → done (automation didn't touch it, or already ran and your value stuck).
+4. Mismatch → automation is still active: re-apply your value (`editJiraIssue`) and repeat from step 1. Bounded — stop after 3 total attempts and tell the user the field may need a manual check.
+
+Use this after `createJiraIssue` (before assigning — see Assign below) **and** after the final description edit (Step 5c in SKILL.md) — the last write must be verified, not assumed safe.
 
 ### Assign
 
-Runs after the post-create wait, so Jira automation cannot clobber it. Get the current user's account ID once via `atlassianUserInfo`, then:
+Runs after the create settles (see above), so Jira automation is past the point where it's likely to clobber assignee. Get the current user's account ID once via `atlassianUserInfo`, then:
 
 ```
 editJiraIssue(cloudId, issueIdOrKey: TICKET_ID, fields: { assignee: { accountId: MY_ACCOUNT_ID } })

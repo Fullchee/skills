@@ -6,6 +6,7 @@ Agent skills, grouped by domain.
 | --- | --- | --- |
 | [`jira`](./skills/atlassian/jira/SKILL.md) | atlassian | Create and update Jira tickets. |
 | [`address-pr-comments`](./skills/code-review/address-pr-comments/SKILL.md) | code-review | Triage PR review comments not written by you: fix valid ones via ponytail, reply, resolve. |
+| [`narrated-playwright-video`](./skills/code-review/narrated-playwright-video/SKILL.md) | code-review | Generate and record a narrated Playwright video for a scenario. |
 | [`sync-pr`](./skills/code-review/sync-pr/SKILL.md) | code-review | Ensure a `.plans/` file exists for the branch, then create/update the PR description. |
 
 ## Install
