@@ -38,13 +38,23 @@ Look for `.plans/<TICKET>-<branch-slug>.md`.
 
 If it does **not exist**: go to Step 4.
 
-If it **already exists**: diff branch (`git diff <base>...HEAD`), compare against plan content.
-Plan stale (missing/wrong vs current diff) → update plan file to match. Continue to Step 4.
-Plan matches diff already → no change needed, skip to Step 5.
+If it **already exists**, check staleness with the cheap signals first — the plan is
+high-level, so a file list and commit subjects are usually enough to judge it:
+
+```
+git diff --stat <base>...HEAD
+git log --oneline <base>...HEAD
+```
+
+Plan already covers those files and commits → no change needed, skip to Step 5.
+Plan stale, or you can't tell from the summary → pull the full `git diff <base>...HEAD`
+once and continue to Step 4 with it.
 
 ### 4. Create/update the plan file
 
-Get the PR diff and ensure the plan file (.plans/<TICKET>-<branch-slug>.md) for the PR is concise and high-level with a TLDR section.
+Ensure the plan file (`.plans/<TICKET>-<branch-slug>.md`) is concise and high-level with
+a TLDR section. If Step 3 already pulled the full diff, reuse it — don't re-run `git diff`.
+Only fetch it here if you arrived straight from Step 3's "does not exist" branch.
 
 Commit and push it:
 ```

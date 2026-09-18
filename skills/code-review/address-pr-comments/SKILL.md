@@ -10,21 +10,27 @@ Work through every review comment on this branch's PR that you didn't write, fix
 
 ## Steps
 
-### 1. Resolve PR, repo, and your identity
+### 1. Resolve PR and repo
 
 ```bash
-gh pr view --json number -q .number
-gh repo view --json nameWithOwner -q .nameWithOwner
-gh api user --jq .login
+gh pr view --json number -q .number                    # → PR_NUMBER
+gh repo view --json nameWithOwner -q .nameWithOwner    # → OWNER/REPO
 ```
 
 No PR found → tell the user and stop.
 
+Your own login comes back from the query in step 2 as `viewer.login`, so there's no separate identity call.
+
 ### 2. Fetch review threads
+
+The `--jq` filter is load-bearing: it drops resolved threads and threads only you
+commented on *before* they reach context. Don't fetch the threads raw and filter by
+reading them — on a busy PR that's most of the payload wasted.
 
 ```bash
 gh api graphql -f query='
 query($owner:String!, $repo:String!, $number:Int!) {
+  viewer { login }
   repository(owner:$owner, name:$repo) {
     pullRequest(number:$number) {
       reviewThreads(first:100) {
@@ -32,18 +38,32 @@ query($owner:String!, $repo:String!, $number:Int!) {
           id
           isResolved
           comments(first:50) {
-            nodes { id databaseId body author { login } path line url }
+            nodes { databaseId body author { login } path line }
           }
         }
       }
     }
   }
-}' -f owner="$OWNER" -f repo="$REPO" -F number="$PR_NUMBER"
+}' -f owner="$OWNER" -f repo="$REPO" -F number="$PR_NUMBER" --jq '
+  .data.viewer.login as $me
+  | .data.repository.pullRequest.reviewThreads.nodes
+  | map(select((.isResolved | not) and any(.comments.nodes[]; .author.login != $me)))
+  | map({threadId: .id,
+         comments: [.comments.nodes[]
+                    | {databaseId, author: (.author.login // "(deleted user)"), path, line, body}]})'
 ```
 
-Triage threads where `isResolved` is `false` and at least one comment's `author.login` isn't yours. Skip the rest.
+Every thread that comes back needs triage. Your own replies are kept *within* a
+thread as context; threads where you're the only author are already gone.
 
-(General PR comments have no resolve concept. List them with `gh pr view --json comments`, reply the same way, skip step 5.)
+Empty array → nothing to triage. Say so and stop.
+
+General PR comments have no resolve concept. List them with the body only, reply the
+same way, and skip step 5:
+
+```bash
+gh pr view --json comments -q '.comments[] | {author: .author.login, body}'
+```
 
 ### 3. For each comment not written by you
 
@@ -92,6 +112,6 @@ Leave the thread unresolved if the point is still open or you disagree and want 
 
 ## Gotchas
 
-- `databaseId` (numeric) is what the reply endpoint wants, not the GraphQL `id` (node ID like `PRRC_...`). Resolving a thread is the reverse: it needs the thread's `id`, not any comment's `databaseId`.
+- Two different IDs, and they are not interchangeable. Replying wants the comment's numeric `databaseId`; resolving wants the thread's `threadId` (an opaque GraphQL node ID). The step 2 filter returns exactly these two and nothing else.
 - `resolveReviewThread` requires write/triage access to the repo. It fails with a `FORBIDDEN` GraphQL error (not a syntax error) if you lack permission. Expected on repos you don't own; the mutation itself is correct.
 - A thread can have multiple comments (a back-and-forth). Only the first comment needs a reply; only reply again if a later comment raises something new.
