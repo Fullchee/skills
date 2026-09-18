@@ -72,7 +72,9 @@ Do NOT proceed to Step 4 until every field is resolved:
 
 ## Step 4 — Draft the description
 
-Build per the template in `jira-ticket.instructions.md`. Output is ADF (see `reference/atlassian-mcp.md`). Include the Initial Plan as a fenced markdown code block — do NOT save plan files locally.
+Build per the template in `jira-ticket.instructions.md`. Output is a markdown string (see
+`reference/atlassian-mcp.md` — ADF is rejected by this server). Include the Initial Plan as a
+fenced code block — do NOT save plan files locally.
 
 ---
 
@@ -80,11 +82,14 @@ Build per the template in `jira-ticket.instructions.md`. Output is ADF (see `ref
 
 **(Create mode only)**
 
-**5a. Create.** `ISSUE_TYPE = "Bug"` if `IsBug` else `"Story"`. Call `createJiraIssue` (MCP Create) with `projectKey = "DEV"`, `ISSUE_TYPE`, `TITLE`, `parent = EPIC_ID`, `STORY_POINTS` and labels via `additional_fields`. Capture the returned ticket ID.
+**5a. Create.** `ISSUE_TYPE = "Bug"` if `IsBug` else `"Story"`. Call `createJiraIssue` with the
+signature in MCP Create. Capture the returned ticket ID.
 
   - **HARD-GATE — project = DEV.** Always `projectKey = "DEV"` regardless of the epic's project; the epic is only the `parent` link, never the source of the new item's project.
 
-**5b.** Settle (MCP "Settle after a write": compare against what was sent in 5a, re-apply/recheck on drift, up to 3 attempts). Nothing else touches the ticket until this settles. Then self-assign (MCP Assign).
+**5b.** Run MCP "Settle after a write" against what 5a sent. Nothing else touches the ticket
+until it settles. Then self-assign (MCP Assign) — deliberately after the settle, so automation
+is past the point where it tends to clobber assignee.
 
 **(Both modes)**
 
