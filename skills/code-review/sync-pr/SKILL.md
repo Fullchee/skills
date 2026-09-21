@@ -69,6 +69,6 @@ git push
 gh pr view --json number
 ```
 
-If **no PR exists**: invoke the `create-pr` skill (no argument) to create one from the current diff and the plan file, then exit.
+If **no PR exists**: invoke the `/create-pr draft` skill to create a draft PR from the current diff and the plan file, then exit.
 
 If a PR **already exists**, invoke the `create-pr` skill with the argument `update` to regenerate the PR title and body from the current diff and the plan file.
