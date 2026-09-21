@@ -6,9 +6,23 @@
   },
   "plugins": [
     {
-      "name": "fullchee-skills",
+      "name": "citylitics",
       "source": "./",
-      "description": "Agent skills for Fullchee Zhang"
+      "description": "Citylitics skills for Fullchee Zhang",
+      "skills": [
+        "./skills/citylitics/address-pr-comments",
+        "./skills/citylitics/jira",
+        "./skills/citylitics/sync-pr"
+      ]
+    },
+    {
+      "name": "generic",
+      "source": "./",
+      "description": "Generic skills for Fullchee Zhang",
+      "skills": [
+        "./skills/generic/playwright-video",
+        "./skills/generic/todo"
+      ]
     }
   ]
 }

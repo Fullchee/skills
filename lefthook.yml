@@ -3,6 +3,6 @@ pre-commit:
     plugin-skills-sync:
       glob:
         - "skills/**"
-        - ".claude-plugin/plugin.json"
+        - ".claude-plugin/marketplace.json"
         - "README.md"
       run: ./scripts/check-plugin-skills.sh

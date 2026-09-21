@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Verify .claude-plugin/plugin.json and README.md both list every skill
+# Verify .claude-plugin/marketplace.json and README.md both list every skill
 # (a skill = any directory containing a SKILL.md).
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 
-PLUGIN=".claude-plugin/plugin.json"
+PLUGIN=".claude-plugin/marketplace.json"
 status=0
 
 # Compare two sorted "./path" lists. $1=label $2=expected(disk) $3=actual
@@ -35,7 +35,7 @@ actual="$(find skills -name SKILL.md -print0 \
   | sed 's|^|./|' \
   | sort)"
 
-declared="$(jq -r '.skills[]' "$PLUGIN" | sort)"
+declared="$(jq -r '.plugins[].skills[]' "$PLUGIN" | sort)"
 
 # README rows link to ./skills/<group>/<skill>/SKILL.md.
 documented="$(grep -o '](\./skills/[^)]*/SKILL\.md)' README.md \
@@ -45,5 +45,5 @@ documented="$(grep -o '](\./skills/[^)]*/SKILL\.md)' README.md \
 compare "$PLUGIN" "$actual" "$declared"
 compare "README.md" "$actual" "$documented"
 
-[ $status -eq 0 ] && echo "✅ plugin.json and README.md skills in sync"
+[ $status -eq 0 ] && echo "✅ marketplace.json and README.md skills in sync"
 exit $status
