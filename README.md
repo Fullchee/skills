@@ -39,13 +39,13 @@ brew install lefthook   # or: mise use -g lefthook
 lefthook install        # writes .git/hooks/pre-commit
 ```
 
-The hook runs `scripts/check-plugin-skills.sh` whenever a skill, `marketplace.json`, or this README is staged. On drift it prompts you in the terminal — add the skill, drop the stale entry, confirm a move — then rewrites both files and stages them into the commit you were already making. A new group also gets a plugin entry and a `/plugin install` line.
+The hook runs `scripts/check_plugin_skills.py` whenever a skill, `marketplace.json`, or this README is staged. On drift it prompts you in the terminal — add the skill, drop the stale entry, confirm a move — then rewrites both files and stages them into the commit you were already making. A new group also gets a plugin entry and a `/plugin install` line.
 
 Answer `n` to any prompt and the commit fails instead, so nothing is edited behind your back.
 
 ```bash
-./scripts/check-plugin-skills.sh          # same prompts, outside a commit
-./scripts/check-plugin-skills.sh --check  # report only, never prompts (CI)
+uv run scripts/check_plugin_skills.py          # same prompts, outside a commit
+uv run scripts/check_plugin_skills.py --check  # report only, never prompts (CI)
 ```
 
 Without a terminal it falls back to `--check`, so it still fails loudly in CI rather than hanging.
