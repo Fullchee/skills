@@ -21,7 +21,8 @@
       "description": "Generic skills for Fullchee Zhang",
       "skills": [
         "./skills/generic/playwright-video",
-        "./skills/generic/todo"
+        "./skills/generic/todo",
+        "./skills/generic/tuicr"
       ]
     }
   ]

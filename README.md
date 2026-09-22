@@ -9,6 +9,7 @@ Agent skills, grouped by domain.
 | [`sync-pr`](./skills/citylitics/sync-pr/SKILL.md) | citylitics | Ensure a `.plans/` file exists for the branch, then create/update the PR description. |
 | [`playwright-video`](./skills/generic/playwright-video/SKILL.md) | generic | Generate and record a narrated Playwright video for a scenario. |
 | [`todo`](./skills/generic/todo/SKILL.md) | generic | Jot an idea into a GitHub issue that carries the skills to run when it is picked up. |
+| [`tuicr`](./skills/generic/tuicr/SKILL.md) | generic | Read and add comments in tuicr review sessions with `tuicr review`, and launch a tuicr pane in cmux. |
 
 ## Install
 
@@ -31,11 +32,20 @@ Or drop any `skills/<group>/<skill>/` folder into your agent's skills directory.
 
 ## Setup
 
-Install the [lefthook](https://github.com/evilmartians/lefthook) pre-commit hook. It checks that `.claude-plugin/marketplace.json` lists every skill (any directory with a `SKILL.md`).
+Install the [lefthook](https://github.com/evilmartians/lefthook) pre-commit hook. It keeps `.claude-plugin/marketplace.json` and the table above listing every skill (any directory with a `SKILL.md`).
 
 ```bash
 brew install lefthook   # or: mise use -g lefthook
 lefthook install        # writes .git/hooks/pre-commit
 ```
 
-The hook runs `scripts/check-plugin-skills.sh` whenever a skill or `marketplace.json` is staged, and fails the commit if the two drift out of sync.
+The hook runs `scripts/check-plugin-skills.sh` whenever a skill, `marketplace.json`, or this README is staged. On drift it prompts you in the terminal — add the skill, drop the stale entry, confirm a move — then rewrites both files and stages them into the commit you were already making. A new group also gets a plugin entry and a `/plugin install` line.
+
+Answer `n` to any prompt and the commit fails instead, so nothing is edited behind your back.
+
+```bash
+./scripts/check-plugin-skills.sh          # same prompts, outside a commit
+./scripts/check-plugin-skills.sh --check  # report only, never prompts (CI)
+```
+
+Without a terminal it falls back to `--check`, so it still fails loudly in CI rather than hanging.

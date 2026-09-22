@@ -1,6 +1,8 @@
 pre-commit:
   commands:
     plugin-skills-sync:
+      # needs a tty: the script prompts before editing marketplace.json/README.md
+      interactive: true
       glob:
         - "skills/**"
         - ".claude-plugin/marketplace.json"
