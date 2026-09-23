@@ -68,6 +68,7 @@ Don't guess a fixed delay — verify automation has actually settled:
    from step 1. Bounded — stop after 3 total attempts and tell the user the field may need a
    manual check.
 
+Only run this for a newly created ticket — never when editing an existing ticket.
 SKILL.md Step 5 says where this runs.
 
 ### Assign

@@ -58,7 +58,7 @@ If no Tag was provided, list available tags and ask which to target.
 
 Do NOT proceed to Step 4 until every field is resolved:
 
-1. **Title** — `[AI] [Tag#] <descriptive title>`. **HARD-GATE (create mode only):** must start with `[AI]`. Add `[Tech debt]` after `[AI]` if tech debt was mentioned. In update mode, leave the existing title untouched.
+1. **Title** — `[AI] [Tag#] <descriptive title>`. **HARD-GATE (create mode only):** must start with `[AI]`. Add `[Tech debt]` after `[AI]` if tech debt was mentioned. In update mode, re-draft the title against the re-drafted scope: keep the existing bracketed prefixes (e.g. `[AI] [I3C2]`), rewrite the descriptive part if it no longer describes the ticket (common for clones). The title is part of the update, not a separate request.
 2. **SO THAT** — derived from the epic scenario for the target tag
 3. **Scenarios** — declarative WHAT (not HOW); 2–3 of the 4 Ws; acceptance criteria; estimate days each (0.25, 0.5, 0.75, 1, 2, 3, 4, 5)
 4. **Tests** — frontend/backend names as `[area/component] – [subject] [action] ?[target] ?[result]`
@@ -93,7 +93,7 @@ is past the point where it tends to clobber assignee.
 
 **(Both modes)**
 
-**5c. Edit description.** **HARD-GATE (create mode):** always re-run this after 5b settles — assigning can trigger automation, so this re-edit is what makes the description stick. Never skip 5a → 5d directly. Call `editJiraIssue` (MCP Edit); pass `summary` only if the user explicitly asked to rename. Settle again (this is the true last write — confirm it stuck). Output the ticket URL to the user.
+**5c. Edit description and title.** **HARD-GATE (create mode):** always re-run this after 5b settles — assigning can trigger automation, so this re-edit is what makes the description stick. Never skip 5a → 5d directly. Call `editJiraIssue` (MCP Edit); pass `summary` whenever the Step 3 title differs from the current one — don't ask first; report the old → new title with the URL. In create mode only, settle again (this is the true last write — confirm it stuck). When editing an existing ticket (update mode), never settle — no create/assign happened, so there's no automation to wait out. Output the ticket URL to the user.
 
 **5d. Attach files** (both modes; parsed here, not Step 1, so update mode runs this too):
 
