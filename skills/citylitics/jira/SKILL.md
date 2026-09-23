@@ -66,6 +66,8 @@ Run `jira.sh epic <EPIC-ID>` to list the sequence tags and the ticket each alrea
 
 Write the description as markdown per the template in `jira-ticket.instructions.md` to a temp file (e.g. `/tmp/<EPIC-or-ticket>-description.md`), with the Initial Plan as a fenced code block.
 
+Write links as bare URLs (e.g. `https://github.com/WatrHub/x/pull/22`) so they render as Jira smart links; use `[text](url)` only when the label matters more than the preview.
+
 ---
 
 ## Step 5 — Write the ticket

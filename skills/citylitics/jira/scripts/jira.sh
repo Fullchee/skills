@@ -52,7 +52,36 @@ json_api() {
 }
 
 to_wiki() {
-    pandoc -f gfm-gfm_auto_identifiers -t jira "$1" | sed -E 's/\{anchor:[^}]*\}//g'
+    pandoc -f gfm-gfm_auto_identifiers -t jira "$1" | sed -E 's/\{anchor:[^}]*\}//g' | smart_links
+}
+
+# Bare-URL links ([url]) outside {code}/{noformat} blocks become smart links. Labeled links
+# stay plain: a smart link keeps only the URL, so Jira would drop the label and
+# wait_for_jira_automation would see a mismatch.
+smart_links() {
+    awk '
+        function smart(s,    out, url) {
+            out = ""
+            while (match(s, /\[https?:\/\/[^]|]+\]/)) {
+                url = substr(s, RSTART + 1, RLENGTH - 2)
+                out = out substr(s, 1, RSTART - 1) "[" url "|" url "|smart-link]"
+                s = substr(s, RSTART + RLENGTH)
+            }
+            return out s
+        }
+        {
+            out = ""
+            line = $0
+            while (match(line, /\{(code|noformat)(:[^}]*)?\}/)) {
+                pre = substr(line, 1, RSTART - 1)
+                macro = substr(line, RSTART, RLENGTH)
+                line = substr(line, RSTART + RLENGTH)
+                if (!in_block) pre = smart(pre)
+                out = out pre macro
+                in_block = !in_block
+            }
+            print out (in_block ? line : smart(line))
+        }'
 }
 
 # Jira round-trips wiki markup through ADF, so compare content, not markup: lowercase
@@ -61,7 +90,7 @@ fingerprint() {
     LC_ALL=C sed -E 's/\{[a-z]+(:[^}]*)?\}//g' | LC_ALL=C tr -cd '[:alnum:]' | LC_ALL=C tr '[:upper:]' '[:lower:]'
 }
 
-set_description() {
+reset_description_after_jira_automation_override() {
     local key=$1 wiki=$2
     json_api PUT "issue/$key" "$(jq -n --arg d "$wiki" '{fields: {description: $d}}')" >/dev/null
 }
@@ -79,7 +108,7 @@ wait_for_jira_automation() {
         fi
         if ((attempt < WAIT_FOR_JIRA_AUTOMATION_ATTEMPTS)); then
             echo "Automation changed $key; re-applying (attempt $attempt/$WAIT_FOR_JIRA_AUTOMATION_ATTEMPTS)"
-            set_description "$key" "$wiki"
+            reset_description_after_jira_automation_override "$key" "$wiki"
         fi
     done
     echo "Warning: $key still differs from what was sent after $WAIT_FOR_JIRA_AUTOMATION_ATTEMPTS checks;" \
@@ -172,7 +201,7 @@ cmd_create() {
     json_api PUT "issue/$key/assignee" "$(jq -n --arg id "$me" '{accountId: $id}')" >/dev/null
     echo "Assigned $key to you"
     # Assigning can re-trigger automation, so this re-apply is what makes the description stick.
-    set_description "$key" "$wiki"
+    reset_description_after_jira_automation_override "$key" "$wiki"
     wait_for_jira_automation "$key" "$wiki"
 
     attach "$key" ${files[@]+"${files[@]}"}
