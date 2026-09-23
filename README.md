@@ -9,7 +9,6 @@ Agent skills, grouped by domain.
 | [`sync-pr`](./skills/citylitics/sync-pr/SKILL.md) | citylitics | Ensure a `.plans/` file exists for the branch, then create/update the PR description. |
 | [`playwright-video`](./skills/generic/playwright-video/SKILL.md) | generic | Generate and record a narrated Playwright video for a scenario. |
 | [`todo`](./skills/generic/todo/SKILL.md) | generic | Jot an idea into a GitHub issue that carries the skills to run when it is picked up. |
-| [`tuicr`](./skills/generic/tuicr/SKILL.md) | generic | Read and add comments in tuicr review sessions with `tuicr review`, and launch a tuicr pane in cmux. |
 
 ## Install
 
