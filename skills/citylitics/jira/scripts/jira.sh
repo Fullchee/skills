@@ -6,7 +6,7 @@
 #                               # TAG:    SO THAT + the scenario block(s) carrying [TAG]
 #   jira.sh view <TICKET>       # title + description (Jira wiki markup)
 #   jira.sh create --epic <EPIC> --title <TITLE> --points <N> --description-file <MD>
-#                  [--bug] [--label <LABEL>]... [--file <PATH>]...
+#                  [--bug | --improvement] [--label <LABEL>]... [--file <PATH>]...
 #   jira.sh update <TICKET> --description-file <MD> [--title <TITLE>] [--file <PATH>]...
 #
 # Descriptions are markdown files, converted to Jira wiki markup with pandoc and sent
@@ -176,6 +176,7 @@ cmd_create() {
         --points) points=$2 && shift 2 ;;
         --description-file) desc_file=$2 && shift 2 ;;
         --bug) type=Bug && shift ;;
+        --improvement) type=Improvement && shift ;;
         --label) labels+=("$2") && shift 2 ;;
         --file) files+=("$2") && shift 2 ;;
         *) die "unknown create argument: $1" ;;

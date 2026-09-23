@@ -16,7 +16,7 @@ All Jira I/O goes through `bash scripts/jira.sh` (relative to this skill's base 
 | [jira-ticket.instructions.md](.claude/rules/jira/jira-ticket.instructions.md) | Always. Title format, points, description template (Steps 3–4). |
 | [jira-codebase-context.instructions.md](.claude/rules/jira/jira-codebase-context.instructions.md) | Step 3 codebase scan — tag-to-filepath routing. |
 | [jira-scenario-writing.instructions.md](.claude/rules/jira/jira-scenario-writing.instructions.md) | Writing or rewriting Scenarios. |
-| [jira-ticket.bugs.improvements.instructions.md](.claude/rules/jira/jira-ticket.bugs.improvements.instructions.md) | `IsBug` is true, or the ticket is tech debt / an Improvement. |
+| [jira-ticket.bugs.improvements.instructions.md](.claude/rules/jira/jira-ticket.bugs.improvements.instructions.md) | `IsBug` or `IsImprovement` is true, or the ticket is tech debt. |
 | [jira-epic.instructions.md](.claude/rules/jira/jira-epic.instructions.md) | Interpreting the epic's sequence tags, or the epic itself is malformed. |
 
 ## Modes
@@ -35,6 +35,7 @@ From `$ARGUMENTS` extract:
 - **Title** — optional, draft from epic context if missing.
 - **TechDebt** — "tech debt"/"technical debt" appears in `$ARGUMENTS` or the conversation.
 - **IsBug** — "bug" appears in `$ARGUMENTS` or the conversation.
+- **IsImprovement** — "improvement" appears in `$ARGUMENTS` or the conversation (and not IsBug).
 
 ---
 
@@ -74,7 +75,7 @@ Write links as bare URLs (e.g. `https://github.com/WatrHub/x/pull/22`) so they r
 
 Collect attachments: every `--file <path>` in `$ARGUMENTS`, plus every context file in the conversation. Pass each as `--file <path>`.
 
-- **Create:** `jira.sh create --epic <EPIC-ID> --title <Title> --points <Story Points> --description-file <draft> [--bug] [--label tech-debt]`, with `--bug` if IsBug and `--label tech-debt` if TechDebt.
+- **Create:** `jira.sh create --epic <EPIC-ID> --title <Title> --points <Story Points> --description-file <draft> [--bug | --improvement] [--label tech-debt]`, with `--bug` if IsBug, `--improvement` if IsImprovement, and `--label tech-debt` if TechDebt.
 - **Update:** `jira.sh update <ticket> --description-file <draft> [--title <Title>]`, with `--title` unless the user objected to the rename.
 
 The script handles the DEV project, automation settling, self-assignment and attachments. Relay its output to the user: the ticket URL, any old → new title, and any warning.
