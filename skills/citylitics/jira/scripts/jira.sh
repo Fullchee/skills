@@ -13,8 +13,8 @@
 # through REST API v2 (acli only takes plain text or ADF, and can't upload attachments).
 #
 # create always files into DEV (the epic is only the parent link), then works around Jira
-# automation clobbering fresh tickets: wait for it, self-assign, re-apply title + description,
-# wait again. update writes once; no automation runs on edits of existing tickets.
+# automation clobbering the description of fresh tickets: wait for it, self-assign, re-apply
+# the description, wait again. update writes once; no automation runs on edits of existing tickets.
 #
 # Auth: $ATLASSIAN_API_TOKEN + $ATLASSIAN_EMAIL (defaults to the acli login email).
 set -euo pipefail
@@ -61,30 +61,29 @@ fingerprint() {
     LC_ALL=C sed -E 's/\{[a-z]+(:[^}]*)?\}//g' | LC_ALL=C tr -cd '[:alnum:]' | LC_ALL=C tr '[:upper:]' '[:lower:]'
 }
 
-set_title_and_description() {
-    local key=$1 title=$2 wiki=$3
-    json_api PUT "issue/$key" "$(jq -n --arg s "$title" --arg d "$wiki" \
-        '{fields: {summary: $s, description: $d}}')" >/dev/null
+set_description() {
+    local key=$1 wiki=$2
+    json_api PUT "issue/$key" "$(jq -n --arg d "$wiki" '{fields: {description: $d}}')" >/dev/null
 }
 
-# Re-fetch until Jira holds what we sent; re-apply on mismatch (automation still active).
+# Re-fetch until Jira holds the description we sent; re-apply on mismatch (automation still
+# active). Automation doesn't touch the title, so it isn't checked.
 wait_for_jira_automation() {
-    local key=$1 title=$2 wiki=$3 want current attempt
+    local key=$1 wiki=$2 want attempt
     want=$(fingerprint <<<"$wiki")
     for ((attempt = 1; attempt <= WAIT_FOR_JIRA_AUTOMATION_ATTEMPTS; attempt++)); do
         sleep 5
-        current=$(api GET "issue/$key?fields=summary,description")
-        if [[ $(jq -r .fields.summary <<<"$current") == "$title" &&
-            $(jq -r '.fields.description // ""' <<<"$current" | fingerprint) == "$want" ]]; then
+        if [[ $(api GET "issue/$key?fields=description" | jq -r '.fields.description // ""' |
+            fingerprint) == "$want" ]]; then
             return 0
         fi
         if ((attempt < WAIT_FOR_JIRA_AUTOMATION_ATTEMPTS)); then
             echo "Automation changed $key; re-applying (attempt $attempt/$WAIT_FOR_JIRA_AUTOMATION_ATTEMPTS)"
-            set_title_and_description "$key" "$title" "$wiki"
+            set_description "$key" "$wiki"
         fi
     done
     echo "Warning: $key still differs from what was sent after $WAIT_FOR_JIRA_AUTOMATION_ATTEMPTS checks;" \
-        "check its title and description manually." >&2
+        "check its description manually." >&2
 }
 
 attach() {
@@ -167,14 +166,14 @@ cmd_create() {
           ($sp): $points}}' --args ${labels[@]+"${labels[@]}"})" | jq -r .key)
     echo "Created $key"
 
-    wait_for_jira_automation "$key" "$title" "$wiki"
+    wait_for_jira_automation "$key" "$wiki"
     # Assign only after automation finishes: it tends to clobber an earlier assignee.
     me=$(api GET myself | jq -r .accountId)
     json_api PUT "issue/$key/assignee" "$(jq -n --arg id "$me" '{accountId: $id}')" >/dev/null
     echo "Assigned $key to you"
     # Assigning can re-trigger automation, so this re-apply is what makes the description stick.
-    set_title_and_description "$key" "$title" "$wiki"
-    wait_for_jira_automation "$key" "$title" "$wiki"
+    set_description "$key" "$wiki"
+    wait_for_jira_automation "$key" "$wiki"
 
     attach "$key" ${files[@]+"${files[@]}"}
     echo "$SITE/browse/$key"
