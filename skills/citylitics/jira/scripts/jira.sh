@@ -13,15 +13,15 @@
 # through REST API v2 (acli only takes plain text or ADF, and can't upload attachments).
 #
 # create always files into DEV (the epic is only the parent link), then works around Jira
-# automation clobbering fresh tickets: settle, self-assign, re-apply title + description,
-# settle again. update writes once; no automation runs on edits of existing tickets.
+# automation clobbering fresh tickets: wait for it, self-assign, re-apply title + description,
+# wait again. update writes once; no automation runs on edits of existing tickets.
 #
 # Auth: $ATLASSIAN_API_TOKEN + $ATLASSIAN_EMAIL (defaults to the acli login email).
 set -euo pipefail
 
 SITE=https://citylitics.atlassian.net
 STORY_POINTS_FIELD=customfield_10023
-SETTLE_ATTEMPTS=3
+WAIT_FOR_JIRA_AUTOMATION_ATTEMPTS=3
 
 die() {
     echo "Error: $*" >&2
@@ -68,22 +68,22 @@ set_title_and_description() {
 }
 
 # Re-fetch until Jira holds what we sent; re-apply on mismatch (automation still active).
-settle() {
+wait_for_jira_automation() {
     local key=$1 title=$2 wiki=$3 want current attempt
     want=$(fingerprint <<<"$wiki")
-    for ((attempt = 1; attempt <= SETTLE_ATTEMPTS; attempt++)); do
+    for ((attempt = 1; attempt <= WAIT_FOR_JIRA_AUTOMATION_ATTEMPTS; attempt++)); do
         sleep 5
         current=$(api GET "issue/$key?fields=summary,description")
         if [[ $(jq -r .fields.summary <<<"$current") == "$title" &&
             $(jq -r '.fields.description // ""' <<<"$current" | fingerprint) == "$want" ]]; then
             return 0
         fi
-        if ((attempt < SETTLE_ATTEMPTS)); then
-            echo "Automation changed $key; re-applying (attempt $attempt/$SETTLE_ATTEMPTS)"
+        if ((attempt < WAIT_FOR_JIRA_AUTOMATION_ATTEMPTS)); then
+            echo "Automation changed $key; re-applying (attempt $attempt/$WAIT_FOR_JIRA_AUTOMATION_ATTEMPTS)"
             set_title_and_description "$key" "$title" "$wiki"
         fi
     done
-    echo "Warning: $key still differs from what was sent after $SETTLE_ATTEMPTS checks;" \
+    echo "Warning: $key still differs from what was sent after $WAIT_FOR_JIRA_AUTOMATION_ATTEMPTS checks;" \
         "check its title and description manually." >&2
 }
 
@@ -167,14 +167,14 @@ cmd_create() {
           ($sp): $points}}' --args ${labels[@]+"${labels[@]}"})" | jq -r .key)
     echo "Created $key"
 
-    settle "$key" "$title" "$wiki"
-    # Assign only after the settle: automation tends to clobber an earlier assignee.
+    wait_for_jira_automation "$key" "$title" "$wiki"
+    # Assign only after automation finishes: it tends to clobber an earlier assignee.
     me=$(api GET myself | jq -r .accountId)
     json_api PUT "issue/$key/assignee" "$(jq -n --arg id "$me" '{accountId: $id}')" >/dev/null
     echo "Assigned $key to you"
     # Assigning can re-trigger automation, so this re-apply is what makes the description stick.
     set_title_and_description "$key" "$title" "$wiki"
-    settle "$key" "$title" "$wiki"
+    wait_for_jira_automation "$key" "$title" "$wiki"
 
     attach "$key" ${files[@]+"${files[@]}"}
     echo "$SITE/browse/$key"
