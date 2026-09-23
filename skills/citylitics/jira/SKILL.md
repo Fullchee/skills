@@ -16,7 +16,7 @@ All Jira I/O goes through `bash scripts/jira.sh` (relative to this skill's base 
 | [jira-ticket.instructions.md](.claude/rules/jira/jira-ticket.instructions.md) | Always. Title format, points, description template (Steps 3–4). |
 | [jira-codebase-context.instructions.md](.claude/rules/jira/jira-codebase-context.instructions.md) | Step 3 codebase scan — tag-to-filepath routing. |
 | [jira-scenario-writing.instructions.md](.claude/rules/jira/jira-scenario-writing.instructions.md) | Writing or rewriting Scenarios. |
-| [jira-ticket.bugs.improvements.instructions.md](.claude/rules/jira/jira-ticket.bugs.improvements.instructions.md) | `IsBug` or `IsImprovement` is true, or the ticket is tech debt. |
+| [jira-ticket.bugs.improvements.instructions.md](.claude/rules/jira/jira-ticket.bugs.improvements.instructions.md) | `IsBug` or `IsImprovement` is true. |
 | [jira-epic.instructions.md](.claude/rules/jira/jira-epic.instructions.md) | Interpreting the epic's sequence tags, or the epic itself is malformed. |
 
 ## Modes
@@ -33,7 +33,6 @@ From `$ARGUMENTS` extract:
 - **EPIC-ID** — required. Ask if missing; if `IsBug`, suggest `DEV-4522` (Platform Bugs Parking Lot); if an AI-related improvement, suggest [DEV-4518](https://citylitics.atlassian.net/browse/DEV-4518).
 - **Tag** — sequence tag (e.g. `B1`, `F2`). Optional — Step 2 lists them.
 - **Title** — optional, draft from epic context if missing.
-- **TechDebt** — "tech debt"/"technical debt" appears in `$ARGUMENTS` or the conversation.
 - **IsBug** — "bug" appears in `$ARGUMENTS` or the conversation.
 - **IsImprovement** — "improvement" appears in `$ARGUMENTS` or the conversation (and not IsBug).
 
@@ -51,7 +50,7 @@ Run `jira.sh epic <EPIC-ID>` to list the sequence tags and the ticket each alrea
 
 **Then interview via `/grilling`** to stress-test the ticket, scoped to the fields below plus whatever the codebase scan couldn't answer. Step 3 is done when every field is resolved:
 
-1. **Title** — `[AI] [Tag#] <descriptive title>`, with `[Tech debt]` after `[AI]` if TechDebt. In update mode, keep the existing bracketed prefixes and rewrite the descriptive part if it no longer fits the re-drafted scope (common for clones); show old → new during the interview — the rename goes ahead unless the user objects.
+1. **Title** — `[AI] [Tag#] <descriptive title>`. In update mode, keep the existing bracketed prefixes and rewrite the descriptive part if it no longer fits the re-drafted scope (common for clones); show old → new during the interview — the rename goes ahead unless the user objects.
 2. **SO THAT** — derived from the epic scenario for the target tag
 3. **Scenarios** — declarative WHAT (not HOW); 2–3 of the 4 Ws; acceptance criteria; estimate days each (0.25, 0.5, 0.75, 1, 2, 3, 4, 5)
 4. **Tests** — frontend/backend names as `[area/component] – [subject] [action] ?[target] ?[result]`
@@ -75,7 +74,7 @@ Write links as bare URLs (e.g. `https://github.com/WatrHub/x/pull/22`) so they r
 
 Collect attachments: every `--file <path>` in `$ARGUMENTS`, plus every context file in the conversation. Pass each as `--file <path>`.
 
-- **Create:** `jira.sh create --epic <EPIC-ID> --title <Title> --points <Story Points> --description-file <draft> [--bug | --improvement] [--label tech-debt]`, with `--bug` if IsBug, `--improvement` if IsImprovement, and `--label tech-debt` if TechDebt.
+- **Create:** `jira.sh create --epic <EPIC-ID> --title <Title> --points <Story Points> --description-file <draft> [--bug | --improvement]`, with `--bug` if IsBug or `--improvement` if IsImprovement.
 - **Update:** `jira.sh update <ticket> --description-file <draft> [--title <Title>]`, with `--title` unless the user objected to the rename.
 
 The script handles the DEV project, automation settling, self-assignment and attachments. Relay its output to the user: the ticket URL, any old → new title, and any warning.

@@ -6,7 +6,7 @@
 #                               # TAG:    SO THAT + the scenario block(s) carrying [TAG]
 #   jira.sh view <TICKET>       # title + description (Jira wiki markup)
 #   jira.sh create --epic <EPIC> --title <TITLE> --points <N> --description-file <MD>
-#                  [--bug | --improvement] [--label <LABEL>]... [--file <PATH>]...
+#                  [--bug | --improvement] [--file <PATH>]...
 #   jira.sh update <TICKET> --description-file <MD> [--title <TITLE>] [--file <PATH>]...
 #
 # Descriptions are markdown files, converted to Jira wiki markup with pandoc and sent
@@ -168,7 +168,7 @@ cmd_view() {
 }
 
 cmd_create() {
-    local epic='' title='' points='' desc_file='' type=Story labels=() files=() wiki key me
+    local epic='' title='' points='' desc_file='' type=Story files=() wiki key me
     while (($#)); do
         case $1 in
         --epic) epic=$2 && shift 2 ;;
@@ -177,7 +177,6 @@ cmd_create() {
         --description-file) desc_file=$2 && shift 2 ;;
         --bug) type=Bug && shift ;;
         --improvement) type=Improvement && shift ;;
-        --label) labels+=("$2") && shift 2 ;;
         --file) files+=("$2") && shift 2 ;;
         *) die "unknown create argument: $1" ;;
         esac
@@ -192,8 +191,7 @@ cmd_create() {
     key=$(json_api POST issue "$(jq -n --arg type "$type" --arg title "$title" --arg epic "$epic" \
         --arg desc "$wiki" --arg sp "$STORY_POINTS_FIELD" --argjson points "$points" \
         '{fields: {project: {key: "DEV"}, issuetype: {name: $type}, summary: $title,
-          parent: {key: $epic}, description: $desc, labels: $ARGS.positional,
-          ($sp): $points}}' --args ${labels[@]+"${labels[@]}"})" | jq -r .key)
+          parent: {key: $epic}, description: $desc, ($sp): $points}}')" | jq -r .key)
     echo "Created $key"
 
     wait_for_jira_automation "$key" "$wiki"
