@@ -50,7 +50,7 @@ Run `jira.sh epic <EPIC-ID>` to list the sequence tags and the ticket each alrea
 
 **Then interview via `/grilling`** to stress-test the ticket, scoped to the fields below plus whatever the codebase scan couldn't answer. Step 3 is done when every field is resolved:
 
-1. **Title** — `[AI] [Tag#] <descriptive title>`. In update mode, keep the existing bracketed prefixes and rewrite the descriptive part if it no longer fits the re-drafted scope (common for clones); show old → new during the interview — the rename goes ahead unless the user objects.
+1. **Title** — `[AI] [Tag#] <descriptive title>`. In update mode, rewrite only the descriptive part if it no longer fits the re-drafted scope (common for clones) — the script keeps the existing bracketed prefixes; show old → new during the interview — the rename goes ahead unless the user objects.
 2. **SO THAT** — derived from the epic scenario for the target tag
 3. **Scenarios** — declarative WHAT (not HOW); 2–3 of the 4 Ws; acceptance criteria; estimate days each (0.25, 0.5, 0.75, 1, 2, 3, 4, 5)
 4. **Tests** — frontend/backend names as `[area/component] – [subject] [action] ?[target] ?[result]`
@@ -58,7 +58,8 @@ Run `jira.sh epic <EPIC-ID>` to list the sequence tags and the ticket each alrea
 6. **Approach** — cite codebase scan; name models, endpoints, components to touch
 7. **Review instructions** — actionable steps with localhost URLs where possible
 8. **Initial Plan** — derived from Approach + Scenarios
-9. **Story Points** — sum of scenario days (derived; don't ask)
+
+Story Points aren't a field: the script sums the `[N pts]` scenario lines.
 
 ---
 
@@ -74,7 +75,7 @@ Write links as bare URLs (e.g. `https://github.com/WatrHub/x/pull/22`) so they r
 
 Collect attachments: every `--file <path>` in `$ARGUMENTS`, plus every context file in the conversation. Pass each as `--file <path>`.
 
-- **Create:** `jira.sh create --epic <EPIC-ID> --title <Title> --points <Story Points> --description-file <draft> [--bug | --improvement]`, with `--bug` if IsBug or `--improvement` if IsImprovement.
-- **Update:** `jira.sh update <ticket> --description-file <draft> [--title <Title>]`, with `--title` unless the user objected to the rename.
+- **Create:** `jira.sh create --epic <EPIC-ID> --title <Title> --description-file <draft> [--bug | --improvement]`, with `--bug` if IsBug or `--improvement` if IsImprovement. Add `--points <N>` only if the draft has no `[N pts]` scenario lines.
+- **Update:** `jira.sh update <ticket> --description-file <draft> [--title <descriptive part>]`, with `--title` unless the user objected to the rename.
 
-The script handles the DEV project, automation settling, self-assignment and attachments. Relay its output to the user: the ticket URL, any old → new title, and any warning.
+The script handles the DEV project, story points, automation settling, self-assignment and attachments. Before writing, it rejects a Story draft that breaks the template or a title whose `[Tag#]` isn't in the epic — fix what it lists and rerun. Relay its output to the user: the ticket URL, story points, any old → new title, and any warning.
