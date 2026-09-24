@@ -57,7 +57,6 @@ Run `jira.sh epic <EPIC-ID>` to list the sequence tags and the ticket each alrea
 5. **Background** — expansion on the epic scenario(s) addressed
 6. **Approach** — cite codebase scan; name models, endpoints, components to touch
 7. **Review instructions** — actionable steps with localhost URLs where possible
-8. **Initial Plan** — derived from Approach + Scenarios
 
 Story Points aren't a field: the script sums the `[N pts]` scenario lines.
 
@@ -65,7 +64,7 @@ Story Points aren't a field: the script sums the `[N pts]` scenario lines.
 
 ## Step 4 — Draft the description
 
-Write the description as markdown per the template in `jira-ticket.instructions.md` to a temp file (e.g. `/tmp/<EPIC-or-ticket>-description.md`), with the Initial Plan as a fenced code block.
+Write the description as markdown per the template in `jira-ticket.instructions.md` to a temp file (e.g. `/tmp/<EPIC-or-ticket>-description.md`).
 
 Write links as bare URLs (e.g. `https://github.com/WatrHub/x/pull/22`) so they render as Jira smart links; use `[text](url)` only when the label matters more than the preview.
 
