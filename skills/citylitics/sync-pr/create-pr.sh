@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
-# Push the current branch and open a draft PR titled "[TICKET] <Jira summary>",
+# Push the current branch and open a draft PR titled "[TICKET] <conventional commit>",
 # with the repo's PR template as the body (placeholders left for the agent).
 #
-# Usage: create-pr.sh <base-branch>   # e.g. main or origin/main
+# Usage: create-pr.sh <base-branch> <title>
+#   e.g. create-pr.sh main "[DEV-4903] ci(update-changelog): Don't post changelog to Slack"
 #
 # Adapted from the `create-pr` zsh function in chezmoi's shell-init/rc/git.sh,
 # but standalone and non-interactive: the base branch is passed in instead of
 # picked via fzf, nothing is stashed, and no browser is opened.
 set -euo pipefail
 
-base=${1:?usage: create-pr.sh <base-branch>}
+base=${1:?usage: create-pr.sh <base-branch> <title>}
 base=${base#origin/}
+title=${2:?usage: create-pr.sh <base-branch> <title>}
 
 branch=$(git rev-parse --abbrev-ref HEAD)
 case "$branch" in
@@ -25,23 +27,22 @@ ticket=$(grep -oE '[A-Z]+-[0-9]+' <<<"$branch" | head -1) || {
     exit 1
 }
 
+# Title: "[TICKET] type(scope): description", under 65 chars.
+if [[ ! "$title" =~ ^\[$ticket\]\ [a-z]+(\([^\)]+\))?!?:\ .+ ]]; then
+    echo "Error: title must look like '[$ticket] type(scope): description', got '$title'." >&2
+    exit 1
+fi
+if ((${#title} >= 65)); then
+    echo "Error: title is ${#title} chars; must be under 65: '$title'." >&2
+    exit 1
+fi
+
 # gh can't open a PR with no commits ahead of the base.
 if [[ $(git rev-list --count "origin/$base..HEAD") -eq 0 ]]; then
     git commit --allow-empty -m 'Empty commit: trigger GH actions'
 fi
 
 git push --set-upstream origin HEAD --no-verify
-
-# Title: prefer the Jira summary; fall back to the branch slug after the ticket ID.
-summary=$(acli jira workitem view "$ticket" --fields summary --json 2>/dev/null |
-    jq -r '.fields.summary // empty' 2>/dev/null) || summary=""
-if [[ -z "$summary" ]]; then
-    slug=${branch#*"$ticket"}
-    slug=${slug#-}
-    slug=${slug//-/ }
-    summary="$(tr '[:lower:]' '[:upper:]' <<<"${slug:0:1}")${slug:1}"
-fi
-title="[$ticket] $summary"
 
 # Body: the repo's PR template with its first (title) line swapped for ours.
 repo_root=$(git rev-parse --show-toplevel)

@@ -63,17 +63,37 @@ git commit -m "Update plan for <TICKET>"
 git push
 ```
 
-### 5. Check for an existing PR
+### 5. Write the PR title
+
+Format: `[<TICKET>] <type>(<scope>): <description>` — a conventional commit after the ticket ID.
+
+- `<type>`: `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `ci`, `build`, `chore`, or `style`, picked from what the diff actually changes.
+- `<scope>`: the area touched (module, workflow, or script name), e.g. `update-changelog`. Omit the parens if no single scope fits.
+- `<description>`: what the change does, imperative mood, no trailing period.
+- Whole title **under 65 characters**. Shorten the description, not the ticket ID.
+
+Base it on the plan TLDR and the diff, not the Jira summary.
+
+- Bad: `[DEV-4903] Print deploy notes instead of posting to Slack`
+- Good: `[DEV-4903] ci(update-changelog): Don't post changelog to Slack`
+
+### 6. Create or update the PR
 
 ```
 gh pr view --json number
 ```
 
 If **no PR exists**, create a draft PR with the script in this skill's directory, passing
-the base from Step 1:
+the base from Step 1 and the title from Step 5:
 
 ```
-<this-skill-dir>/create-pr.sh <base>
+<this-skill-dir>/create-pr.sh <base> "<title>"
 ```
 
-If a PR exists, invoke the `create-pr` skill with the argument `update` to regenerate the PR title and body from the current diff and the plan file.
+The script rejects titles that aren't `[<TICKET>] type(scope): ...` or are 65+ chars — fix the title and rerun.
+
+If a PR exists, invoke the `create-pr` skill with the argument `update` to regenerate the PR body from the current diff and the plan file. Then set the title from Step 5, and make the body's first line `# <title>` to match:
+
+```
+gh pr edit --title "<title>"
+```
