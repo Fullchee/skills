@@ -11,7 +11,8 @@
       "description": "Citylitics skills for Fullchee Zhang",
       "skills": [
         "./skills/citylitics/address-pr-comments",
-        "./skills/citylitics/jira"
+        "./skills/citylitics/jira",
+        "./skills/citylitics/sync-pr"
       ]
     },
     {
