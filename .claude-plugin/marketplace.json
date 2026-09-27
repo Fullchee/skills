@@ -12,6 +12,7 @@
       "skills": [
         "./skills/citylitics/address-pr-comments",
         "./skills/citylitics/jira",
+        "./skills/citylitics/pr-playwright",
         "./skills/citylitics/sync-pr"
       ]
     },
