@@ -19,13 +19,21 @@ Take `$ARGUMENTS` if given, otherwise the thing just discussed. Sharpen the word
 
 Add a pointer to where the idea lands in the code only if you already know it — name the module or area, never file paths or line numbers, which go stale before the issue is picked up. Skip the codebase exploration; that is the picking-up session's job.
 
-### 2. Check for a near-duplicate
+### 2. Check for duplicates and related issues
+
+Search open and closed issues with two or three keyword sets — the idea's subject, and the area it touches:
 
 ```
-gh issue list --state open --search "<two or three keywords>" --json number,title,url
+gh issue list --state all --limit 20 --search "<two or three keywords>" --json number,title,state,url
 ```
 
-An open issue already covering this → `gh issue comment <n>` with the new angle, report that URL, done. Otherwise continue.
+Sort each hit into one of three piles from its title (open the body with `gh issue view` only when the title is ambiguous):
+
+- **Duplicate** — an open issue already covering this → `gh issue comment <n>` with the new angle, report that URL, done.
+- **Related** — overlaps, touches the same area, would be informed by this, or is prior art (closed counts) → keep its number and a half-line on how it relates.
+- **Noise** — drop it.
+
+No duplicate → continue, carrying the related list forward.
 
 ### 3. Pick the recommended skills
 
@@ -49,6 +57,14 @@ Name only skills that exist for this repo — check your available skills, or `f
 
 `gh issue create --title "<short imperative phrase>" --body "$(cat <<'EOF' … EOF)"`, using this body. Follow `docs/agents/issue-tracker.md` instead if the repo has one, and apply the `needs-triage` label when the repo defines it (`gh label list`) — a jotted idea is unexamined, not ready for an agent.
 
+Link every related issue from step 2 in the body's **Related issues** section as `#<n>`. GitHub turns each mention into a cross-reference on the other issue's timeline, so the link shows up from both sides — no comment on the related issue needed. When a related issue must land before this one can start, also record it as a native dependency after creating the issue:
+
+```
+gh api --method POST repos/<owner>/<repo>/issues/<new>/dependencies/blocked_by -F issue_id=$(gh api repos/<owner>/<repo>/issues/<blocker> --jq .id)
+```
+
+Only for a real blocker; plain overlap stays a mention.
+
 <issue-template>
 
 ## Idea
@@ -70,12 +86,16 @@ Run these when you pick this up, in order:
 1. `/grill-with-docs` — what it's here to settle
 2. `/<skill>` — …
 
+## Related issues
+
+- #<n> — how it relates. Omit the section when step 2 found none.
+
 ## Context
 
-Links, related issues, the area of the codebase, a quote from the conversation that started it — whatever a cold session needs to restart from.
+Links, the area of the codebase, a quote from the conversation that started it — whatever a cold session needs to restart from.
 
 </issue-template>
 
 ### 5. Hand back
 
-Reply with the issue URL in one line and return to whatever was in flight. Capturing the idea is the whole job; the work on it starts in its own session.
+Reply with the issue URL and the numbers it links to in one line and return to whatever was in flight. Capturing the idea is the whole job; the work on it starts in its own session.
