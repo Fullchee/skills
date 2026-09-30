@@ -1,6 +1,6 @@
 ---
 name: address-pr-comments
-description: Triage the current branch's GitHub PR review comments (including your own, unless prefixed `[no-bot]`), fix the valid ones via ponytail, reply to each, and resolve the threads that are addressed. Use when the user asks to address/triage/work through PR feedback, respond to reviewers, or resolve PR comments.
+description: Triage the current branch's GitHub PR review comments (including your own, unless prefixed `[no-bot]`), fix the valid ones, reply to each, and resolve the threads that are addressed. Use when the user asks to address/triage/work through PR feedback, respond to reviewers, or resolve PR comments.
 user-invocable: true
 ---
 
@@ -82,7 +82,7 @@ gh pr view --json comments -q '.comments[] | {author: .author.login, body}'
 
 Read the comment and its file/line. Valid: real bug, correctness/security issue, reasonable style or simplification request, legitimate question. Not valid: already handled, out of scope, misunderstanding.
 
-**Valid** → invoke the `/ponytail:ponytail` skill to make the minimal fix. Commit it:
+**Valid** → make the minimal fix and commit and push it:
 
 ```bash
 git add <files>
