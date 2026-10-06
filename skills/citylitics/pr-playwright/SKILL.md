@@ -1,6 +1,6 @@
 ---
 name: pr-playwright
-description: Generate and run Playwright specs that exercise the current PR's Jira scenarios against the local app, recording video, trace, and screenshots (optionally annotated before/after side-by-sides against the base branch) so the change can be seen. Use when asked to demo, visually check, e2e-test, or screenshot before/after for a PR or ticket.
+description: Generate and run Playwright specs that exercise the current PR's Jira scenarios against the local app, capturing screenshots and a trace (optionally annotated before/after side-by-sides against the base branch) so the change can be seen. Records video only when the user explicitly asks for a video or recording. Use when asked to demo, visually check, e2e-test, or screenshot before/after for a PR or ticket.
 user-invocable: true
 argument-hint: "[TICKET-ID (default: from branch name)]"
 metadata:
@@ -9,14 +9,14 @@ metadata:
 
 # PR Playwright
 
-Turn the branch's Jira ticket plus its PR diff into throwaway Playwright specs, run them against the local stack, and report each scenario. Paths are relative to the repo root. Nothing gets committed. The last step publishes the media to Jira and the PR and drafts a Slack message to the user.
+Turn the branch's Jira ticket plus its PR diff into throwaway Playwright specs, run them against the local stack, and report each scenario. The default output is screenshots (side-by-sides for before/after); video is opt-in, see [Video](#video-opt-in). Paths are relative to the repo root. Nothing gets committed. The last step publishes the media to Jira and the PR and drafts a Slack message to the user.
 
 The harness lives beside this file:
 
 - `setup.sh`: preflight, and installs the files below into `app/frontend/app/tests/pr/`.
 - `support.ts`: login, Django shell, screenshots, and before/after shots.
 - `reset-local-password.sh`: called by `loginAs`.
-- `before-after.sh`: runs the specs on the base branch's frontend, then on HEAD, then `compose.ts`.
+- `before-after.sh`: runs the specs on the base branch, then on the PR's branch (all changes, backend included), then `compose.ts`.
 - `compose.ts`: lays each before/after pair side by side with captions.
 - `example.spec.ts`: a worked example (DEV-4896).
 
@@ -56,7 +56,7 @@ The harness lives beside this file:
    - A failure that survives 3 rounds with a correct selector is a finding: a possible PR bug. Report it; don't mask it.
    - Re-run a single test with `-g "<title fragment>"`.
 
-   - *(before/after)* Once the plain run passes, run `tests/pr/before-after.sh $TICKET` from `app/frontend/app` (in the background; it takes two full runs). It reverts the PR's `app/frontend/app/src` files to the merge base, runs with `PR_PHASE=before`, restores them, runs with `PR_PHASE=after`, and composes `$SPEC_DIR/side-by-side/<key>.png` + `index.html`. Reports land in `$SPEC_DIR/report-{before,after}/`. A trap restores the files even on failure; confirm `git status` is clean afterwards.
+   - *(before/after)* Once the plain run passes, run `tests/pr/before-after.sh $TICKET` from `app/frontend/app` (in the background; it takes two full runs). It reverts every file the PR changed under `app/` (frontend and backend) to the merge base, runs with `PR_PHASE=before`, restores them, runs with `PR_PHASE=after`, and composes `$SPEC_DIR/side-by-side/<key>.png` + `index.html`. Reports land in `$SPEC_DIR/report-{before,after}/`. A trap restores the files even on failure; confirm `git status` is clean afterwards.
 
 7. **Look.** `Read` two or three PNGs from `app/frontend/app/playwright-report/data/`, including an "after" checkpoint for the scenario the PR changes most. *(before/after)* Read the `side-by-side/*.png` files instead. Done when each one you open shows the change itself: not a covering modal, a login wall, an error page, or a clipped badge.
 
@@ -66,9 +66,9 @@ The harness lives beside this file:
    - any data facts you discovered that make a scenario impossible or role-limited (e.g. a NOT NULL column)
    - then offer to promote any spec into `app/frontend/app/tests/`. Promotion is the user's call. Leave everything uncommitted.
 
-9. **Publish.** Skip this step if no scenario passed or failed (all ⏭️), or if there is no open PR (`gh pr view`). Collect the media first: *(before/after)* `$SPEC_DIR/side-by-side/*.png`, otherwise the PNGs the Look step opened; plus each scenario's `video.webm` under `app/frontend/app/test-results/**/`. Copy them to a temp dir with names like `<key>-<scenario slug>.png|webm`, and keep to the files that show a scenario's outcome.
+9. **Publish.** Skip this step if no scenario passed or failed (all ⏭️), or if there is no open PR (`gh pr view`). Collect the media first: *(before/after)* `$SPEC_DIR/side-by-side/*.png`, otherwise the PNGs the Look step opened; plus each scenario's `video.webm` under `app/frontend/app/test-results/**/` only if the user asked for video. Copy them to a temp dir with names like `<key>-<scenario slug>.png|webm`, and keep to the files that show a scenario's outcome.
    - **Jira.** Upload every file as an attachment: `curl -sS -u "$JIRA_EMAIL:$JIRA_API_TOKEN" -H "X-Atlassian-Token: no-check" -F "file=@<path>" "$JIRA_BASE_URL/rest/api/3/issue/$TICKET/attachments"`. If an attach operation turns up via `mcp__atlassian__discover`, use that instead. If the env vars are unset and no operation exists, say so and skip Jira. Then add one comment with `mcp__atlassian__addOrEditJiraIssueComment` listing the scenario results and the attachment names.
-   - **PR.** Upload with the `gh image` extension (drogers0/gh-image): `gh image <files>` prints one markdown reference per file, using GitHub's own user-attachments hosting, so images render inline in the description. Run `gh image check-token` first. If it fails, tell the user to sign in to GitHub in their browser (or set `GH_SESSION_TOKEN`) and skip the PR. If `gh image` rejects a file (probably a video), upload that one as an asset on a draft release instead: `gh release create pr-<number>-demo --draft --title "PR <number> demo" --notes ""` (reuse it if it exists), then `gh release upload pr-<number>-demo <file> --clobber`, and link it. Put the step 8 results and the markdown references in the **PR description**, not a comment: read the body with `gh pr view --json body -q .body`, then write it back with `gh pr edit --body-file <file>`. Keep the author's existing text. Wrap the section in `<!-- pr-playwright:start -->` / `<!-- pr-playwright:end -->` markers under a `## Playwright demo` heading, and replace the text between the markers if they already exist, so re-runs don't stack duplicates; otherwise append the section at the end. The description is the only thing written to the PR; post no comment.
+   - **PR.** Upload with the `gh image` extension (drogers0/gh-image): `gh image <files>` prints one markdown reference per file, using GitHub's own user-attachments hosting, so images render inline in the description. Run `gh image check-token` first. If it fails, tell the user to sign in to GitHub in their browser (or set `GH_SESSION_TOKEN`) and skip the PR. If `gh image` rejects a file (only a video should), upload that one as an asset on a draft release instead: `gh release create pr-<number>-demo --draft --title "PR <number> demo" --notes ""` (reuse it if it exists), then `gh release upload pr-<number>-demo <file> --clobber`, and link it. Put the step 8 results and the markdown references in the **PR description**, not a comment: read the body with `gh pr view --json body -q .body`, then write it back with `gh pr edit --body-file <file>`. Keep the author's existing text. Wrap the section in `<!-- pr-playwright:start -->` / `<!-- pr-playwright:end -->` markers under a `## Playwright demo` heading, and replace the text between the markers if they already exist, so re-runs don't stack duplicates; otherwise append the section at the end. The description is the only thing written to the PR; post no comment.
    - **Slack.** Find the user's own Slack ID with `slack_search_users` (their email from the session context), then call `slack_send_message_draft` to that ID, never `slack_send_message`. The draft reads: the PR title and URL, the Jira link, the ✅/❌/⏭️ summary, and a "review this PR" ask. Tell the user the draft is waiting in Slack; they send it themselves.
    - Report the Jira attachment names, the PR URL, and that the Slack draft exists. If a destination failed, say which one and why.
 
@@ -78,12 +78,13 @@ The harness lives beside this file:
 - **File header:** one comment naming the ticket, the branch, and what this layer makes observable. Then:
 
   ```ts
-  test.use({ video: "on", trace: "on" });
+  test.use({ trace: "on" });
   test.describe.configure({ mode: "default" }); // sequential: tests share local DB rows
   ```
 
   Put `test.use` at the top level of the file, never inside a `describe`.
 - **Before and after screenshots:** call `checkpoint(page, "before: ...")` and `checkpoint(page, "after: ...")` around the action. Call `dismissDialogs(page)` before the "after" one.
+- *(before/after)* **Backend changes get their own scenes.** When the diff touches backend code (models, serializers, views, admin, tasks), add a scene that shows the diff where a person would see it: the Django Admin page for the affected row (`loginAs(page, "staff")`, `page.goto(\`${API_BASE}/admin/<app>/<model>/<id>/change/\`)`), or the API response (`page.goto` the endpoint as staff; the browser renders the JSON) and `shoot` the form or `body`. `highlight` the changed field or key on each side. Seed the data in `beforeEach` so both phases look at the same row.
 - *(before/after)* **One `shoot(page, locator, scene)` per test**, where `scene` is `{ key, title, before, after }`: a numbered file key, the scenario title, and one caption per side saying what to look for. Keep the scene objects in a `SCENES` array at the top of the spec.
   - Shoot an element (the card or panel that changes), not the page.
   - Branch on `PHASE`: assert the old behaviour when `PHASE === "before"` (proves the comparison is real) and the new behaviour otherwise. Unchanged scenarios assert the same thing in both.
@@ -92,6 +93,10 @@ The harness lives beside this file:
 - **Reset in `beforeEach`** through `djangoJson(python)`. Delete every row that would turn the action into a no-op or a toggle-off (existing membership, overrides, reactions, sync rows), and have it print JSON with the IDs and names the assertions need. Pick data at runtime, from an API call through `page.request` or a DB query.
 - **Network assertions:** start `page.waitForResponse` *before* the click, then assert status, headers, and body (see `responseTo` in the example).
 - **Node type-stripping rules:** use explicit `.ts` import extensions, `import type` for type-only imports, and no enums, namespaces, or parameter properties. Import the harness with `from "../support.ts"`.
+
+## Video (opt-in)
+
+Never record video unless the user explicitly asks for a video or recording. Screenshots and side-by-sides are the deliverable. When asked, change the header to `test.use({ video: "on", trace: "on" });` (still top level) and include the `video.webm` files in Publish.
 
 ## Harness (`support.ts`)
 
@@ -112,7 +117,7 @@ Change the harness in `$SKILL_DIR`, never in `tests/pr/`: `setup.sh` overwrites 
 ## Gotchas
 
 - **Keep the env var:** without `PW_DISABLE_TS_ESM=1`, Playwright hangs indefinitely, even for `--list`. With it, Node 24 loads the specs natively, which is why the type-stripping rules exist.
-- **Always pass a spec path.** Loading the whole `tests/` dir can die on unrelated files: a git-excluded local spec with `test.use({ video })` inside a `describe` fails with "forces a new worker".
+- **Always pass a spec path.** Loading the whole `tests/` dir can die on unrelated files: a git-excluded local spec with `test.use({ video })` inside a `describe` fails with "forces a new worker". Keep any `test.use` at file top level.
 - **`--reporter=line` alone replaces the config's `html` reporter** and no report gets written. Keep `line,html`.
 - **Keep `PW_TEST_HTML_REPORT_OPEN=never`.** Otherwise, after any failure, the `html` reporter serves the report and blocks until Ctrl+C, so the command never exits.
 - **Log in with `loginAs`.** `POST /api/rest-auth/login/` with `{email, password}` returns 500 (the throttle reads `request.data["username"]`). The UI login is throttled at 40 attempts per hour, keyed by IP alone: the frontend sends `email`, so the throttle's `username` is empty, and the on-success reset never clears that key. `loginAs` reuses a saved session so that repeated runs don't trip it.

@@ -12,7 +12,7 @@ import {
     loginAs,
 } from "../support.ts";
 
-test.use({ video: "on", trace: "on" });
+test.use({ trace: "on" });
 test.describe.configure({ mode: "default" });
 
 const { email, teamId } = USERS.user;

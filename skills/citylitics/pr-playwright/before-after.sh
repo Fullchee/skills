@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Runs tests/pr/<TICKET>/ twice: PR_PHASE=before with the PR's frontend files reverted to the
-# merge base, then PR_PHASE=after on HEAD. The dev server hot-reloads in between.
+# Runs tests/pr/<TICKET>/ twice: PR_PHASE=before with every file the PR changed under app/ (frontend
+# and backend) reverted to the merge base, then PR_PHASE=after on HEAD. The dev server and Django
+# reload in between.
 # Then composes shots/{before,after}/*.png into side-by-side/*.png and side-by-side/index.html.
 # Usage: tests/pr/before-after.sh <TICKET> [BASE]   (BASE defaults to the PR's base branch, else main)
 set -euo pipefail
@@ -13,16 +14,14 @@ spec_dir="tests/pr/$ticket"
 base="${2:-$(gh pr view --json baseRefName -q .baseRefName 2>/dev/null || echo main)}"
 merge_base="$(git merge-base "$base" HEAD)"
 
-# Frontend only: swapping backend files under a running Django risks model/migration skew.
+# Everything the PR changed under app/, so the before phase is the base branch as a whole.
+# Caveat: the local DB keeps the PR's migrations applied; additive ones are harmless to base code.
 files=()
-while IFS= read -r f; do files+=("$repo/$f"); done < <(git diff --name-only "$merge_base" HEAD -- "$repo/app/frontend/app/src")
-((${#files[@]})) || { echo "no frontend src changes between $merge_base and HEAD" >&2; exit 1; }
+while IFS= read -r f; do files+=("$repo/$f"); done < <(git diff --name-only "$merge_base" HEAD -- "$repo/app")
+((${#files[@]})) || { echo "no app changes between $merge_base and HEAD" >&2; exit 1; }
 if ! git diff --quiet HEAD -- "${files[@]}"; then
-    echo "uncommitted changes in the PR's frontend files; commit or stash them first" >&2
+    echo "uncommitted changes in the PR's files; commit or stash them first" >&2
     exit 1
-fi
-if git diff --name-only "$merge_base" HEAD -- "$repo/app" | grep -qv '^app/frontend/'; then
-    echo "note: backend changes are NOT reverted for the before phase" >&2
 fi
 
 # Puts each file at <rev>'s version, deleting files that don't exist at <rev>.
@@ -38,10 +37,11 @@ checkout_at() {
     git reset -q -- "${files[@]}" 2>/dev/null || true
 }
 
-# Polls until the dev server serves a page again after the swap triggers a rebuild.
+# Polls until the dev server and Django answer again after the swap triggers reloads.
 wait_for_rebuild() {
     sleep 3
     until curl -sf -o /dev/null --max-time 5 "$web_base"; do sleep 1; done
+    until curl -s -o /dev/null --max-time 5 "http://localhost/api/rest-auth/user/"; do sleep 1; done
     sleep 5
 }
 
