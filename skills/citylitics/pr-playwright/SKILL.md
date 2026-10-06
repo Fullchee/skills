@@ -14,10 +14,10 @@ Turn the branch's Jira ticket plus its PR diff into throwaway Playwright specs, 
 The harness lives beside this file:
 
 - `setup.sh`: preflight, and installs the files below into `app/frontend/app/tests/pr/`.
-- `support.ts`: login, Django shell, screenshots, and before/after shots.
+- `support.ts`: login, Django shell, screenshots, before/after shots, and the scene record (steps, API call).
 - `reset-local-password.sh`: called by `loginAs`.
 - `before-after.sh`: runs the specs on the base branch, then on the PR's branch (all changes, backend included), then `compose.ts`.
-- `compose.ts`: lays each before/after pair side by side with captions.
+- `compose.ts`: lays each before/after pair side by side under the scene's steps, API box, and captions.
 - `example.spec.ts`: a worked example (DEV-4896).
 
 `$SKILL_DIR` below means this skill's base directory, shown as "Base directory for this skill" when it loads.
@@ -39,7 +39,7 @@ The harness lives beside this file:
    - Everything else gets no test. Record it as ⏭️ with a one-line reason naming what the diff lacks, e.g. "no toast renderer in this diff; only the `X-Radar-Added` header".
    - Done when every scenario carries one of the two labels.
 
-4. **Map each in-scope flow.** Find the route, the clickable elements (test id, role and name, or text), any modal steps, and the endpoint the action hits.
+4. **Map each in-scope flow.** Find the route, the clickable elements (test id, role and name, or text), any modal steps, and the endpoint the action hits, plus the page and component that call it (a scene's `api.from`).
    - Use CodeGraph (`codegraph explore`) first.
    - Delegate to an Explore agent when there are more than about 3 flows.
    - Pick the role per scenario. `user` is the default for anything a customer does: staff get 401 on feedback, and like, bullseye, and Add to List are disabled for them.
@@ -67,8 +67,21 @@ The harness lives beside this file:
    - then offer to promote any spec into `app/frontend/app/tests/`. Promotion is the user's call. Leave everything uncommitted.
 
 9. **Publish.** Skip this step if no scenario passed or failed (all ⏭️), or if there is no open PR (`gh pr view`). Collect the media first: *(before/after)* `$SPEC_DIR/side-by-side/*.png`, otherwise the PNGs the Look step opened; plus each scenario's `video.webm` under `app/frontend/app/test-results/**/` only if the user asked for video. Copy them to a temp dir with names like `<key>-<scenario slug>.png|webm`, and keep to the files that show a scenario's outcome.
-   - **Jira.** Upload every file as an attachment: `curl -sS -u "$JIRA_EMAIL:$JIRA_API_TOKEN" -H "X-Atlassian-Token: no-check" -F "file=@<path>" "$JIRA_BASE_URL/rest/api/3/issue/$TICKET/attachments"`. If an attach operation turns up via `mcp__atlassian__discover`, use that instead. If the env vars are unset and no operation exists, say so and skip Jira. Then add one comment with `mcp__atlassian__addOrEditJiraIssueComment` listing the scenario results and the attachment names.
-   - **PR.** Upload with the `gh image` extension (drogers0/gh-image): `gh image <files>` prints one markdown reference per file, using GitHub's own user-attachments hosting, so images render inline in the description. Run `gh image check-token` first. If it fails, tell the user to sign in to GitHub in their browser (or set `GH_SESSION_TOKEN`) and skip the PR. If `gh image` rejects a file (only a video should), upload that one as an asset on a draft release instead: `gh release create pr-<number>-demo --draft --title "PR <number> demo" --notes ""` (reuse it if it exists), then `gh release upload pr-<number>-demo <file> --clobber`, and link it. Put the step 8 results and the markdown references in the **PR description**, not a comment: read the body with `gh pr view --json body -q .body`, then write it back with `gh pr edit --body-file <file>`. Keep the author's existing text. Wrap the section in `<!-- pr-playwright:start -->` / `<!-- pr-playwright:end -->` markers under a `## Playwright demo` heading, and replace the text between the markers if they already exist, so re-runs don't stack duplicates; otherwise append the section at the end. The description is the only thing written to the PR; post no comment.
+   - **Scenario write-up** (Jira comment and PR description use the same one). Build it from `$SPEC_DIR/shots/scenes.json`, keeping only keys in the spec's `SCENES`. For each scenario, in order:
+     - a heading: ✅/❌/⏭️ and the scenario title
+     - for ✅/❌, the scene's `steps` as a numbered list, so a reviewer can repeat it by hand:
+
+       ```markdown
+       1. Log in as `user` (market-sales-demo@citylitics.com)
+       2. Go to `/intfeeds/priority/opportunity/1234?team_id=995`
+       3. Click **Like**
+       4. See the **REX AI** tag appear without a reload
+       ```
+
+     - when the scene has `api`, one line: **API:** `<who>` → `<call>`, from <from>
+     - the scene's image (Jira: the attachment name; PR: the `gh image` markdown), then the ❌ assertion error or the ⏭️ reason
+   - **Jira.** Upload every file as an attachment: `curl -sS -u "$JIRA_EMAIL:$JIRA_API_TOKEN" -H "X-Atlassian-Token: no-check" -F "file=@<path>" "$JIRA_BASE_URL/rest/api/3/issue/$TICKET/attachments"`. If an attach operation turns up via `mcp__atlassian__discover`, use that instead. If the env vars are unset and no operation exists, say so and skip Jira. Then add one comment with `mcp__atlassian__addOrEditJiraIssueComment` holding the scenario write-up.
+   - **PR.** Upload with the `gh image` extension (drogers0/gh-image): `gh image <files>` prints one markdown reference per file, using GitHub's own user-attachments hosting, so images render inline in the description. Run `gh image check-token` first. If it fails, tell the user to sign in to GitHub in their browser (or set `GH_SESSION_TOKEN`) and skip the PR. If `gh image` rejects a file (only a video should), upload that one as an asset on a draft release instead: `gh release create pr-<number>-demo --draft --title "PR <number> demo" --notes ""` (reuse it if it exists), then `gh release upload pr-<number>-demo <file> --clobber`, and link it. Put the scenario write-up in the **PR description**, not a comment: read the body with `gh pr view --json body -q .body`, then write it back with `gh pr edit --body-file <file>`. Keep the author's existing text. Wrap the section in `<!-- pr-playwright:start -->` / `<!-- pr-playwright:end -->` markers under a `## Playwright demo` heading, and replace the text between the markers if they already exist, so re-runs don't stack duplicates; otherwise append the section at the end. The description is the only thing written to the PR; post no comment.
    - **Slack.** Find the user's own Slack ID with `slack_search_users` (their email from the session context), then call `slack_send_message_draft` to that ID, never `slack_send_message`. The draft reads: the PR title and URL, the Jira link, the ✅/❌/⏭️ summary, and a "review this PR" ask. Tell the user the draft is waiting in Slack; they send it themselves.
    - Report the Jira attachment names, the PR URL, and that the Slack draft exists. If a destination failed, say which one and why.
 
@@ -84,8 +97,13 @@ The harness lives beside this file:
 
   Put `test.use` at the top level of the file, never inside a `describe`.
 - **Before and after screenshots:** call `checkpoint(page, "before: ...")` and `checkpoint(page, "after: ...")` around the action. Call `dismissDialogs(page)` before the "after" one.
-- *(before/after)* **Backend changes get their own scenes.** When the diff touches backend code (models, serializers, views, admin, tasks), add a scene that shows the diff where a person would see it: the Django Admin page for the affected row (`loginAs(page, "staff")`, `page.goto(\`${API_BASE}/admin/<app>/<model>/<id>/change/\`)`), or the API response (`page.goto` the endpoint as staff; the browser renders the JSON) and `shoot` the form or `body`. `highlight` the changed field or key on each side. Seed the data in `beforeEach` so both phases look at the same row.
-- *(before/after)* **One `shoot(page, locator, scene)` per test**, where `scene` is `{ key, title, before, after }`: a numbered file key, the scenario title, and one caption per side saying what to look for. Keep the scene objects in a `SCENES` array at the top of the spec.
+- **Every test records a scene.** Keep one scene object per test in a `SCENES` constant at the top of the spec, and call `shoot(page, locator, scene)` once per test (plain runs too) so the Publish step can read it from `shots/scenes.json`. A scene is `{ key, title, steps, api?, before, after }`:
+  - `key`: a numbered file key, e.g. `"2-bulk-sync"`. `title`: the scenario title.
+  - `steps`: what the test does, as numbered instructions a person could follow by hand: which user logs in (role and email), the URL it goes to (path with query, not `localhost:<port>`), each click, hover, or field it fills (by its visible label), and what to look at. Mirror the test's actions; keep `beforeEach` DB resets out, except a one-line "Data: ..." step when the scene depends on seeded state.
+  - `api`: set it whenever the screenshot or assertion is about a request or response (JSON body, header, status). `who` is the role and email whose session made it; `call` is the method and path with query; `from` is the page and control that fire it in the real app (find it in step 4), plus how the test made it if different (e.g. "the Sync to CRM dialog's Submit on /intfeeds/priority; this test opened the URL directly as staff"). `compose.ts` renders it above the side-by-side, so a JSON screenshot is never a bare blob.
+  - `before` / `after`: one caption per side saying what to look for. Plain runs still need them; only before/after shows both.
+- *(before/after)* **Backend changes get their own scenes.** When the diff touches backend code (models, serializers, views, admin, tasks), add a scene that shows the diff where a person would see it: the Django Admin page for the affected row (`loginAs(page, "staff")`, `page.goto(\`${API_BASE}/admin/<app>/<model>/<id>/change/\`)`), or the API response (`page.goto` the endpoint as staff; the browser renders the JSON) and `shoot` the form or `body`. `highlight` the changed field or key on each side, and set the scene's `api` (for the Admin page, `call` is the admin URL). Seed the data in `beforeEach` so both phases look at the same row.
+- *(before/after)* **Shooting:**
   - Shoot an element (the card or panel that changes), not the page.
   - Branch on `PHASE`: assert the old behaviour when `PHASE === "before"` (proves the comparison is real) and the new behaviour otherwise. Unchanged scenarios assert the same thing in both.
   - Annotate with `highlight(locator, { color, note })` before shooting: red `#d32f2f` "hidden after"/"changed" on the before side for what the PR removes or changes, green `#2e7d32` on the after side for what's new or kept, orange `#ed6c02` for "unchanged" callouts. Put badges in a wide element (a value cell, not a narrow label cell) or they clip.
@@ -109,7 +127,7 @@ Never record video unless the user explicitly asks for a video or recording. Scr
 | `checkpoint(page, name)` | Attaches a full-page screenshot to the HTML report. |
 | `dismissDialogs(page)` | Presses Escape until no dialog is visible. |
 | `PHASE` | `"before"`, `"after"`, or `undefined` (plain run), from `PR_PHASE`. |
-| `shoot(page, locator, scene)` | Element screenshot attached to the report; with `PHASE` set, also saved to `shots/<PHASE>/<key>.png` and its captions to `shots/scenes.json` for `compose.ts`. |
+| `shoot(page, locator, scene)` | Element screenshot attached to the report. Always records the scene (steps, `api`, captions) in `shots/scenes.json`; with `PHASE` set, also saves `shots/<PHASE>/<key>.png` for `compose.ts`. |
 | `highlight(locator, { color, note })` | Outlines every match and appends a coloured badge. Returns the match count. |
 
 Change the harness in `$SKILL_DIR`, never in `tests/pr/`: `setup.sh` overwrites those copies on every run.

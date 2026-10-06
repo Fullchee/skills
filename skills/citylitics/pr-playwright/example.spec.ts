@@ -10,7 +10,9 @@ import {
     dismissDialogs,
     djangoJson,
     loginAs,
+    shoot,
 } from "../support.ts";
+import type { Scene } from "../support.ts";
 
 test.use({ trace: "on" });
 test.describe.configure({ mode: "default" });
@@ -105,6 +107,87 @@ async function openActionsMenuItem(page: Page, item: string) {
     await page.getByRole("menuitem", { name: item }).click();
 }
 
+const LOGIN = `Log in as user (${email})`;
+const OPPORTUNITY_PAGE = `/intfeeds/priority/opportunity/<id>?team_id=${teamId}`;
+const HEADER = "the X-Radar-Added response header";
+
+// One scene per test: the steps a reviewer repeats by hand, and the request the screenshot is about.
+const SCENES = {
+    trigger: (name: string, path: string, index: number): Scene => ({
+        key: `1${String.fromCharCode(97 + index)}-${name.toLowerCase().replace(/\W+/g, "-")}`,
+        title: `Scenario 1: ${name} announces the Radar add and shows the Radar tag`,
+        steps: [
+            LOGIN,
+            "Data: pick the top Priority opportunity that is not on the Radar List",
+            `Go to ${OPPORTUNITY_PAGE}`,
+            `Do "${name}" on the opportunity`,
+            `See ${HEADER} name the opportunity, and the REX AI tag appear without a reload`,
+        ],
+        api: {
+            who: `user (${email})`,
+            call: `POST ${path}`,
+            from: `the "${name}" control on the opportunity page; the test clicks it in the browser`,
+        },
+        before: "No X-Radar-Added header; no REX AI tag",
+        after: "Header names the opportunity; REX AI tag shown",
+    }),
+    bulkSync: {
+        key: "2-bulk-sync",
+        title: "Scenario 2: Bulk sync of N Opportunities announces a count, not a name",
+        steps: [
+            LOGIN,
+            `Go to /intfeeds/priority?team_id=${teamId}`,
+            "Tick the checkbox on the first 3 rows",
+            'Hover "3 Insights Selected" and click "Sync Opportunities to CRM"',
+            'Click "Submit" in the dialog',
+            `See ${HEADER} carry count 3 and no opportunity name`,
+        ],
+        api: {
+            who: `user (${email})`,
+            call: "POST /api/target_reports/sync_to_crm/",
+            from: "the bulk Sync to CRM dialog on the Priority feed; the test clicks Submit in the browser",
+        },
+        before: "No X-Radar-Added header",
+        after: "Header count is 3, opportunity_name is null",
+    },
+    alreadyOnRadar: {
+        key: "6-already-on-radar",
+        title: "Scenario 6: Syncing an Opportunity already on the Radar List announces nothing",
+        steps: [
+            LOGIN,
+            `Go to ${OPPORTUNITY_PAGE}`,
+            'Click "Like" and see the REX AI tag appear',
+            'Hover "Actions", click "Sync Opportunity to CRM", then "Submit"',
+            `See no ${HEADER} on the sync response`,
+        ],
+        api: {
+            who: `user (${email})`,
+            call: "POST /api/target_reports/sync_to_crm/",
+            from: "the Actions menu's Sync to CRM dialog on the opportunity page; the test clicks Submit in the browser",
+        },
+        before: "REX AI tag, no header",
+        after: "REX AI tag, still no header",
+    },
+    manualToggle: {
+        key: "8-manual-toggle",
+        title: "Scenario 8: Manually adding or removing via the Radar List checkbox announces nothing",
+        steps: [
+            LOGIN,
+            `Go to ${OPPORTUNITY_PAGE}`,
+            'Click "Add to List", tick "Radar List", click "OK"',
+            "See the REX AI tag and no X-Radar-Added header",
+            "Repeat to untick it; see the tag go and still no header",
+        ],
+        api: {
+            who: `user (${email})`,
+            call: "POST /api/target_reports/lists/opportunity/",
+            from: "the Add to List popover on the opportunity page; the test clicks OK in the browser",
+        },
+        before: "Tag toggles, no header",
+        after: "Tag toggles, still no header",
+    },
+} satisfies Record<string, Scene | ((...args: never[]) => Scene)>;
+
 let opportunityId: number;
 let opportunityName: string;
 let radarListId: number;
@@ -181,7 +264,7 @@ const triggers: { name: string; path: string; perform: (page: Page) => Promise<v
 ];
 
 test.describe("Scenario 1: Trigger event announces the Opportunity was added to the Radar List", () => {
-    for (const trigger of triggers) {
+    for (const [index, trigger] of triggers.entries()) {
         test(`${trigger.name} announces the Radar add and shows the Radar tag`, async ({
             page,
         }) => {
@@ -203,6 +286,7 @@ test.describe("Scenario 1: Trigger event announces the Opportunity was added to 
             await expect(radarTag(page)).toBeVisible({ timeout: 20_000 });
             await dismissDialogs(page);
             await checkpoint(page, "after: Radar tag without a reload");
+            await shoot(page, page.locator("main"), SCENES.trigger(trigger.name, trigger.path, index));
         });
     }
 });
@@ -239,6 +323,7 @@ test("Scenario 2: Bulk sync of N Opportunities announces a count, not a name", a
     });
     await dismissDialogs(page);
     await checkpoint(page, "after bulk sync");
+    await shoot(page, page.locator("main"), SCENES.bulkSync);
 });
 
 test("Scenario 6: Syncing an Opportunity already on the Radar List announces nothing", async ({
@@ -261,6 +346,7 @@ test("Scenario 6: Syncing an Opportunity already on the Radar List announces not
     expect(radarAdded(sync)).toBeUndefined();
     await dismissDialogs(page);
     await checkpoint(page, "after sync: still on Radar, nothing announced");
+    await shoot(page, page.locator("main"), SCENES.alreadyOnRadar);
 });
 
 test("Scenario 8: Manually adding or removing via the Radar List checkbox announces nothing", async ({
@@ -283,4 +369,5 @@ test("Scenario 8: Manually adding or removing via the Radar List checkbox announ
     expect(radarAdded(remove)).toBeUndefined();
     await expect(radarTag(page)).toHaveCount(0, { timeout: 20_000 });
     await checkpoint(page, "manually removed");
+    await shoot(page, page.locator("main"), SCENES.manualToggle);
 });

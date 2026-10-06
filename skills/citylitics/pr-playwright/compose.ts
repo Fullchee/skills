@@ -30,9 +30,24 @@ const column = (phase: "before" | "after", caption: string, image: string) => `
         ${image ? `<img src="${image}">` : `<div class="missing">no ${phase} screenshot</div>`}
     </div>`;
 
+// The API box answers "who called what, from where" so a JSON screenshot isn't a bare blob.
+const apiBox = (scene: Scene) =>
+    scene.api
+        ? `<dl class="api">
+            <dt>Who</dt><dd>${escape(scene.api.who)}</dd>
+            <dt>Call</dt><dd><code>${escape(scene.api.call)}</code></dd>
+            <dt>From</dt><dd>${escape(scene.api.from)}</dd>
+        </dl>`
+        : "";
+
+const stepList = (scene: Scene) =>
+    scene.steps?.length ? `<ol class="steps">${scene.steps.map((s) => `<li>${escape(s)}</li>`).join("")}</ol>` : "";
+
 const panel = (scene: Scene) => `
     <section>
         <h2>${escape(scene.title)}</h2>
+        ${stepList(scene)}
+        ${apiBox(scene)}
         <div class="row">
             ${column("before", scene.before, dataUrl(`${specDir}/shots/before/${scene.key}.png`))}
             ${column("after", scene.after, dataUrl(`${specDir}/shots/after/${scene.key}.png`))}
@@ -44,6 +59,11 @@ const page = (body: string) => `<!doctype html><html><head><meta charset="utf-8"
     h1 { margin: 0 0 16px; font-size: 20px; }
     section { margin-bottom: 32px; }
     h2 { font-size: 17px; margin: 0 0 12px; }
+    .steps { margin: 0 0 12px; padding-left: 22px; line-height: 1.5; }
+    .api { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0 0 12px; padding: 10px 12px; background: #fff; border-left: 4px solid #1565c0; border-radius: 4px; }
+    .api dt { font-weight: 700; color: #1565c0; }
+    .api dd { margin: 0; }
+    code { font: 13px ui-monospace, Menlo, monospace; }
     .row { display: flex; gap: 20px; align-items: flex-start; }
     .col { flex: 1; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 3px #0002; }
     .head { padding: 8px 12px; font-weight: 700; letter-spacing: .04em; color: #fff; }

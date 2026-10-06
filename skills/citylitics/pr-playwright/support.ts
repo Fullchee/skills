@@ -127,24 +127,37 @@ export async function checkpoint(page: Page, name: string): Promise<void> {
 // Set by before-after.sh: "before" runs against the base branch's frontend, "after" against HEAD.
 export const PHASE = process.env.PR_PHASE as "before" | "after" | undefined;
 
+// Who made which request, and where it comes from in the app, for scenes that show an API response.
+export interface ApiCall {
+    who: string; // role and email whose session cookie made it, e.g. "staff (devops@citylitics.com)"
+    call: string; // method and path with query, e.g. "GET /api/target_reports/opportunity/123/"
+    from: string; // the page and control that fire it in the app, and how this test made it
+}
+
 export interface Scene {
     key: string; // file name, e.g. "1-empty-summary"
     title: string;
+    steps: string[]; // what the test does, as a person would repeat it: "Log in as user (...)", "Go to /...", "Click ..."
+    api?: ApiCall;
     before: string; // caption for the base-branch side
     after: string; // caption for this branch's side
 }
 
-// Element screenshot into <spec dir>/shots/<PHASE>/<key>.png for compose.ts, plus a report
-// attachment. Element shots, because app pages scroll an inner container and fullPage cuts off.
+// Element screenshot attached to the report. The scene (steps, API call, captions) is always
+// recorded in <spec dir>/shots/scenes.json for compose.ts and the Publish step; with PHASE set,
+// the PNG also goes to shots/<PHASE>/<key>.png. Element shots, because app pages scroll an
+// inner container and fullPage cuts off.
 export async function shoot(page: Page, target: Locator, scene: Scene): Promise<void> {
     await dismissDialogs(page);
     const label = `${PHASE ?? "shot"}: ${scene.key}`;
     const body = await target.screenshot();
     await test.info().attach(label, { body, contentType: "image/png" });
-    if (!PHASE) return;
     const shots = `${dirname(test.info().file)}/shots`;
-    mkdirSync(`${shots}/${PHASE}`, { recursive: true });
-    writeFileSync(`${shots}/${PHASE}/${scene.key}.png`, body);
+    mkdirSync(shots, { recursive: true });
+    if (PHASE) {
+        mkdirSync(`${shots}/${PHASE}`, { recursive: true });
+        writeFileSync(`${shots}/${PHASE}/${scene.key}.png`, body);
+    }
     const index = `${shots}/scenes.json`;
     const scenes: Record<string, Scene> = existsSync(index)
         ? JSON.parse(readFileSync(index, "utf8"))
