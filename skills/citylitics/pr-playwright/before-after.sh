@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# Runs tests/pr/<TICKET>/ twice: PR_PHASE=before with the PR's frontend files reverted to the
+# merge base, then PR_PHASE=after on HEAD. The :3000 dev server hot-reloads in between.
+# Then composes shots/{before,after}/*.png into side-by-side/*.png and side-by-side/index.html.
+# Usage: tests/pr/before-after.sh <TICKET> [BASE]   (BASE defaults to the PR's base branch, else main)
+set -euo pipefail
+
+ticket="${1:?usage: before-after.sh <TICKET> [BASE]}"
+repo="$(git rev-parse --show-toplevel)"
+cd "$repo/app/frontend/app"
+spec_dir="tests/pr/$ticket"
+base="${2:-$(gh pr view --json baseRefName -q .baseRefName 2>/dev/null || echo main)}"
+merge_base="$(git merge-base "$base" HEAD)"
+
+# Frontend only: swapping backend files under a running Django risks model/migration skew.
+files=()
+while IFS= read -r f; do files+=("$repo/$f"); done < <(git diff --name-only "$merge_base" HEAD -- "$repo/app/frontend/app/src")
+((${#files[@]})) || { echo "no frontend src changes between $merge_base and HEAD" >&2; exit 1; }
+if ! git diff --quiet HEAD -- "${files[@]}"; then
+    echo "uncommitted changes in the PR's frontend files; commit or stash them first" >&2
+    exit 1
+fi
+if git diff --name-only "$merge_base" HEAD -- "$repo/app" | grep -qv '^app/frontend/'; then
+    echo "note: backend changes are NOT reverted for the before phase" >&2
+fi
+
+# Puts each file at <rev>'s version, deleting files that don't exist at <rev>.
+checkout_at() {
+    local rev="$1" f
+    for f in "${files[@]}"; do
+        if git cat-file -e "$rev:${f#"$repo"/}" 2>/dev/null; then
+            git checkout "$rev" -- "$f"
+        else
+            rm -f "$f"
+        fi
+    done
+    git reset -q -- "${files[@]}" 2>/dev/null || true
+}
+
+# Polls until the dev server serves a page again after the swap triggers a rebuild.
+wait_for_rebuild() {
+    sleep 3
+    until curl -sf -o /dev/null --max-time 5 http://localhost:3000; do sleep 1; done
+    sleep 5
+}
+
+run_phase() {
+    rm -rf "$spec_dir/shots/$1" "$spec_dir/report-$1"
+    PR_PHASE="$1" PW_DISABLE_TS_ESM=1 PW_TEST_HTML_REPORT_OPEN=never \
+        pnpm exec playwright test "$spec_dir/" --project=chromium --reporter=line,html \
+        --output "test-results/$ticket-$1" || status=1
+    cp -R playwright-report "$spec_dir/report-$1"
+}
+
+trap 'checkout_at HEAD' EXIT
+status=0
+rm -f "$spec_dir/shots/scenes.json"
+
+checkout_at "$merge_base"
+wait_for_rebuild
+run_phase before
+
+checkout_at HEAD
+wait_for_rebuild
+run_phase after
+
+PW_DISABLE_TS_ESM=1 node tests/pr/compose.ts "$spec_dir" "$ticket"
+exit "$status"

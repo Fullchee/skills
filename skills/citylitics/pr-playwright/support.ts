@@ -1,13 +1,11 @@
 // Copied to app/frontend/app/tests/pr/support.ts by setup.sh on every run; edit the
-// skill's copy (.claude/skills/pr-playwright/support.ts), never the copy in tests/pr/.
+// skill's copy, never the copy in tests/pr/.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
-
-import { loginWithCredentials } from "../helpers.ts";
+import type { Locator, Page } from "@playwright/test";
 
 export const USERS = {
     staff: { email: "devops@citylitics.com", teamId: 1 },
@@ -20,12 +18,10 @@ export type Role = keyof typeof USERS;
 export const API_BASE = "http://localhost";
 
 const LOCAL_PASSWORD = "localpassword";
-const REPO_ROOT = execFileSync("git", ["rev-parse", "--show-toplevel"], {
-    encoding: "utf8",
-}).trim();
-const RESET_PASSWORD_SCRIPT = `${REPO_ROOT}/.claude/skills/pr-playwright/reset-local-password.sh`;
+const HERE = dirname(new URL(import.meta.url).pathname);
+const RESET_PASSWORD_SCRIPT = `${HERE}/reset-local-password.sh`;
 
-const sessionFile = (role: Role) => `${REPO_ROOT}/app/frontend/app/tests/pr/.auth/${role}.json`;
+const sessionFile = (role: Role) => `${HERE}/.auth/${role}.json`;
 
 // Reuses a saved session cookie because the login throttle allows only 40 attempts/hour.
 export async function loginAs(page: Page, role: Role): Promise<void> {
@@ -41,11 +37,20 @@ export async function loginAs(page: Page, role: Role): Promise<void> {
     await context.storageState({ path: sessionFile(role) });
 }
 
+// Self-contained so the harness doesn't depend on tests/helpers.* (its name and
+// type-stripping compatibility vary by branch). "Sign In" is exact to skip "Sign in with Microsoft".
+async function submitLogin(page: Page, email: string): Promise<void> {
+    await page.goto("/login");
+    await page.getByPlaceholder("Work Email Address").fill(email);
+    await page.getByPlaceholder("Password").fill(LOCAL_PASSWORD);
+    await page.getByRole("button", { name: "Sign In", exact: true }).click();
+}
+
 // Recovers once from each local-only failure: a restored real hash, or a tripped throttle.
 async function loginThroughUi(page: Page, email: string): Promise<void> {
     const recovered = new Set<string>();
     for (;;) {
-        await loginWithCredentials(page, email, LOCAL_PASSWORD);
+        await submitLogin(page, email);
         const outcome = await Promise.race([
             page
                 .waitForURL((url) => !url.pathname.startsWith("/login"), {
@@ -106,4 +111,57 @@ export async function checkpoint(page: Page, name: string): Promise<void> {
         body: await page.screenshot({ fullPage: true }),
         contentType: "image/png",
     });
+}
+
+// Set by before-after.sh: "before" runs against the base branch's frontend, "after" against HEAD.
+export const PHASE = process.env.PR_PHASE as "before" | "after" | undefined;
+
+export interface Scene {
+    key: string; // file name, e.g. "1-empty-summary"
+    title: string;
+    before: string; // caption for the base-branch side
+    after: string; // caption for this branch's side
+}
+
+// Element screenshot into <spec dir>/shots/<PHASE>/<key>.png for compose.ts, plus a report
+// attachment. Element shots, because app pages scroll an inner container and fullPage cuts off.
+export async function shoot(page: Page, target: Locator, scene: Scene): Promise<void> {
+    await dismissDialogs(page);
+    const label = `${PHASE ?? "shot"}: ${scene.key}`;
+    const body = await target.screenshot();
+    await test.info().attach(label, { body, contentType: "image/png" });
+    if (!PHASE) return;
+    const shots = `${dirname(test.info().file)}/shots`;
+    mkdirSync(`${shots}/${PHASE}`, { recursive: true });
+    writeFileSync(`${shots}/${PHASE}/${scene.key}.png`, body);
+    const index = `${shots}/scenes.json`;
+    const scenes: Record<string, Scene> = existsSync(index)
+        ? JSON.parse(readFileSync(index, "utf8"))
+        : {};
+    scenes[scene.key] = scene;
+    writeFileSync(index, JSON.stringify(scenes, null, 2));
+}
+
+// Outlines every match and tags it with a badge, e.g. red "hidden after" on the before side.
+export async function highlight(
+    target: Locator,
+    { color, note }: { color: string; note: string }
+): Promise<number> {
+    const elements = await target.elementHandles();
+    for (const element of elements) {
+        await element.evaluate(
+            (el, { color, note }) => {
+                const h = el as HTMLElement;
+                h.style.outline = `3px solid ${color}`;
+                h.style.outlineOffset = "2px";
+                h.style.background = `${color}22`;
+                const badge = document.createElement("span");
+                badge.textContent = note;
+                badge.style.cssText = `margin-left:8px;padding:1px 6px;border-radius:4px;font:600 11px sans-serif;color:#fff;background:${color};white-space:nowrap`;
+                h.appendChild(badge);
+            },
+            { color, note }
+        );
+    }
+    return elements.length;
 }

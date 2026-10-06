@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Preflight for pr-playwright: checks the local stack serves this checkout, then
-# installs tests/pr/support.ts and prints the ticket, diff base, and spec dir.
+# Preflight for pr-playwright: checks the local stack serves this checkout, then installs
+# the harness into tests/pr/ and prints the ticket, diff base, and spec dir.
+# Usage: setup.sh [TICKET-ID]   (any other argument text is ignored; the ticket defaults to the branch's)
 set -euo pipefail
 
+skill="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(git rev-parse --show-toplevel)"
 frontend="$repo/app/frontend/app"
-skill="$repo/.claude/skills/pr-playwright"
 problems=()
 
 curl -sf -o /dev/null --max-time 10 http://localhost:3000 ||
@@ -25,9 +26,6 @@ if [[ -n "$dev_pid" ]]; then
         problems+=(":3000 dev server runs from '$dev_cwd', not $frontend")
 fi
 
-[[ -f "$frontend/tests/helpers.ts" ]] ||
-    problems+=("tests/helpers.ts missing: land the helpers.tsx -> helpers.ts fix (explicit .ts imports, exact 'Sign In' match) first")
-
 if ((${#problems[@]})); then
     printf 'pr-playwright preflight failed:\n' >&2
     printf '  - %s\n' "${problems[@]}" >&2
@@ -38,13 +36,16 @@ exclude="$(git rev-parse --git-path info/exclude)"
 grep -qxF "/app/frontend/app/tests/pr/" "$exclude" 2>/dev/null ||
     echo "/app/frontend/app/tests/pr/" >>"$exclude"
 
-branch="$(git rev-parse --abbrev-ref HEAD)"
-ticket="$(grep -oE '[A-Z]+-[0-9]+' <<<"$branch" | head -1 || true)"
-ticket="${1:-${ticket:?no ticket in branch name; pass one: setup.sh DEV-1234}}"
+ticket_pattern='[A-Z][A-Z0-9]+-[0-9]+'
+ticket="$(grep -oE "$ticket_pattern" <<<"$*" | head -1 || true)"
+[[ -n "$ticket" ]] || ticket="$(grep -oE "$ticket_pattern" <<<"$(git rev-parse --abbrev-ref HEAD)" | head -1 || true)"
+[[ -n "$ticket" ]] || { echo "no ticket in branch name; pass one: setup.sh DEV-1234" >&2; exit 1; }
 base="$(gh pr view --json baseRefName -q .baseRefName 2>/dev/null || echo main)"
 
 mkdir -p "$frontend/tests/pr/$ticket"
-cp "$skill/support.ts" "$frontend/tests/pr/support.ts"
+cp "$skill/support.ts" "$skill/compose.ts" "$frontend/tests/pr/"
+cp "$skill/reset-local-password.sh" "$skill/before-after.sh" "$frontend/tests/pr/"
+chmod +x "$frontend/tests/pr/reset-local-password.sh" "$frontend/tests/pr/before-after.sh"
 
 echo "TICKET=$ticket"
 echo "BASE=$base"

@@ -1,6 +1,6 @@
 ---
 name: pr-playwright
-description: Generate and run Playwright specs that exercise the current PR's Jira scenarios against the local app, recording video, trace, and screenshots so the change can be seen. Use when asked to demo, visually check, or e2e-test a PR or ticket.
+description: Generate and run Playwright specs that exercise the current PR's Jira scenarios against the local app, recording video, trace, and screenshots (optionally annotated before/after side-by-sides against the base branch) so the change can be seen. Use when asked to demo, visually check, e2e-test, or screenshot before/after for a PR or ticket.
 user-invocable: true
 argument-hint: "[TICKET-ID (default: from branch name)]"
 metadata:
@@ -13,16 +13,21 @@ Turn the branch's Jira ticket plus its PR diff into throwaway Playwright specs, 
 
 The harness lives beside this file:
 
-- `setup.sh`: preflight and install.
-- `support.ts`: login, Django shell, and screenshots.
+- `setup.sh`: preflight, and installs the files below into `app/frontend/app/tests/pr/`.
+- `support.ts`: login, Django shell, screenshots, and before/after shots.
 - `reset-local-password.sh`: called by `loginAs`.
+- `before-after.sh`: runs the specs on the base branch's frontend, then on HEAD, then `compose.ts`.
+- `compose.ts`: lays each before/after pair side by side with captions.
 - `example.spec.ts`: a worked example (DEV-4896).
+
+`$SKILL_DIR` below means this skill's base directory, shown as "Base directory for this skill" when it loads.
 
 ## Steps
 
-1. **Preflight.** Run `.claude/skills/pr-playwright/setup.sh $ARGUMENTS`.
+1. **Preflight.** From the repo root, run `$SKILL_DIR/setup.sh [TICKET]`. Pass only a ticket key (or nothing, to take it from the branch name), never the user's request text.
    - If it exits non-zero, relay its bullet list to the user and stop.
-   - On success it prints `TICKET`, `BASE`, and `SPEC_DIR`. It has also copied `support.ts` to `app/frontend/app/tests/pr/support.ts` and added `tests/pr/` to `.git/info/exclude`.
+   - On success it prints `TICKET`, `BASE`, and `SPEC_DIR`. It has also copied the harness into `app/frontend/app/tests/pr/` and added `tests/pr/` to `.git/info/exclude`.
+   - Note whether the user wants **before/after** comparisons ("before and after", "side by side", "compared to main"). That switches on the extra rules marked *(before/after)* below.
 
 2. **Gather.**
    - Read the ticket with `mcp__atlassian__getJiraIssue` (cloudId `c2dee625-26c4-437d-af7b-8c4a9d771a78`, `issueIdOrKey: $TICKET`).
@@ -51,11 +56,14 @@ The harness lives beside this file:
    - A failure that survives 3 rounds with a correct selector is a finding: a possible PR bug. Report it; don't mask it.
    - Re-run a single test with `-g "<title fragment>"`.
 
-7. **Look.** `Read` two or three PNGs from `app/frontend/app/playwright-report/data/`, including an "after" checkpoint for the scenario the PR changes most. Done when each one you open shows the change itself: not a covering modal, a login wall, or an error page.
+   - *(before/after)* Once the plain run passes, run `tests/pr/before-after.sh $TICKET` from `app/frontend/app` (in the background; it takes two full runs). It reverts the PR's `app/frontend/app/src` files to the merge base, runs with `PR_PHASE=before`, restores them, runs with `PR_PHASE=after`, and composes `$SPEC_DIR/side-by-side/<key>.png` + `index.html`. Reports land in `$SPEC_DIR/report-{before,after}/`. A trap restores the files even on failure; confirm `git status` is clean afterwards.
+
+7. **Look.** `Read` two or three PNGs from `app/frontend/app/playwright-report/data/`, including an "after" checkpoint for the scenario the PR changes most. *(before/after)* Read the `side-by-side/*.png` files instead. Done when each one you open shows the change itself: not a covering modal, a login wall, an error page, or a clipped badge.
 
 8. **Report** in chat:
    - one line per scenario: ✅ passed, ❌ failed (with the assertion error), or ⏭️ not in this PR's diff (with the reason)
-   - then `cd app/frontend/app && pnpm exec playwright show-report`
+   - then `cd app/frontend/app && pnpm exec playwright show-report` (*(before/after)*: `show-report tests/pr/$TICKET/report-after`, and the `side-by-side/` path)
+   - any data facts you discovered that make a scenario impossible or role-limited (e.g. a NOT NULL column)
    - then offer to promote any spec into `app/frontend/app/tests/`. Promotion is the user's call. Leave everything uncommitted.
 
 ## Spec rules
@@ -70,6 +78,11 @@ The harness lives beside this file:
 
   Put `test.use` at the top level of the file, never inside a `describe`.
 - **Before and after screenshots:** call `checkpoint(page, "before: ...")` and `checkpoint(page, "after: ...")` around the action. Call `dismissDialogs(page)` before the "after" one.
+- *(before/after)* **One `shoot(page, locator, scene)` per test**, where `scene` is `{ key, title, before, after }`: a numbered file key, the scenario title, and one caption per side saying what to look for. Keep the scene objects in a `SCENES` array at the top of the spec.
+  - Shoot an element (the card or panel that changes), not the page.
+  - Branch on `PHASE`: assert the old behaviour when `PHASE === "before"` (proves the comparison is real) and the new behaviour otherwise. Unchanged scenarios assert the same thing in both.
+  - Annotate with `highlight(locator, { color, note })` before shooting: red `#d32f2f` "hidden after"/"changed" on the before side for what the PR removes or changes, green `#2e7d32` on the after side for what's new or kept, orange `#ed6c02` for "unchanged" callouts. Put badges in a wide element (a value cell, not a narrow label cell) or they clip.
+  - When a scene needs data the snapshot lacks, mutate a row with `.update()` (no signals) in the test, and restore its saved values in `afterEach`.
 - **Reset in `beforeEach`** through `djangoJson(python)`. Delete every row that would turn the action into a no-op or a toggle-off (existing membership, overrides, reactions, sync rows), and have it print JSON with the IDs and names the assertions need. Pick data at runtime, from an API call through `page.request` or a DB query.
 - **Network assertions:** start `page.waitForResponse` *before* the click, then assert status, headers, and body (see `responseTo` in the example).
 - **Node type-stripping rules:** use explicit `.ts` import extensions, `import type` for type-only imports, and no enums, namespaces, or parameter properties. Import the harness with `from "../support.ts"`.
@@ -84,8 +97,11 @@ The harness lives beside this file:
 | `djangoShell(code)` / `djangoJson<T>(code)` | Pipe Python into `manage.py shell` in `local-dev-django-1`. `djangoJson` parses the last stdout line. |
 | `checkpoint(page, name)` | Attaches a full-page screenshot to the HTML report. |
 | `dismissDialogs(page)` | Presses Escape until no dialog is visible. |
+| `PHASE` | `"before"`, `"after"`, or `undefined` (plain run), from `PR_PHASE`. |
+| `shoot(page, locator, scene)` | Element screenshot attached to the report; with `PHASE` set, also saved to `shots/<PHASE>/<key>.png` and its captions to `shots/scenes.json` for `compose.ts`. |
+| `highlight(locator, { color, note })` | Outlines every match and appends a coloured badge. Returns the match count. |
 
-Change the harness in `.claude/skills/pr-playwright/`. `setup.sh` overwrites `tests/pr/support.ts` on every run.
+Change the harness in `$SKILL_DIR`, never in `tests/pr/`: `setup.sh` overwrites those copies on every run.
 
 ## Gotchas
 
@@ -102,4 +118,11 @@ Change the harness in `.claude/skills/pr-playwright/`. `setup.sh` overwrites `te
   - Modals keep their DOM after closing, so filter dialogs with `{ visible: true }`.
 - **Local data is a GCS snapshot.** Hardcoded opportunity IDs rot. Query for them in `beforeEach`.
 - **LLM-backed features (AI Email) work locally,** but a response takes about 10s; `responseTo` waits up to 90s.
+- **`fullPage` screenshots cut off app pages.** The layout scrolls an inner container, so `page.screenshot({ fullPage: true })` stops at the viewport. Use `shoot()` on an element, and raise the viewport height (`test.use({ viewport: { width: 1280, height: 2400 } })`) for long cards.
+- **Customers only see insights with `delivery_status="ready"`** (`InsightQuerySet.visible_to`). Filter on it when picking data for the `user` role, or the card silently isn't there.
+- **`Update` insights are hidden from non-staff** while `SHOW_UPDATE_INSIGHT` is off (`filter_out_update_insights`). Use `staff` for Update-insight scenarios.
+- **Edit mode isn't on the intfeeds page.** `/intfeeds/.../opportunity/:id` hardcodes `OpportunityTypeEnum.INDICATOR`, so its Edit toggle never renders, and `/opportunities/:id` redirects home. As `staff`, open the intfeeds page, read the "Original Opportunity" link's `href` (`/intrpt/opportunity?opportunity_id=…&team_id=<opportunity's own team>`), `page.goto` it, then click the "Edit" button.
+- **`Insight.display_date` is NOT NULL.** An empty Date can't happen; don't build a scene around it.
+- **Snapshot-wide ORM queries take minutes.** Narrow first (`.order_by("-id").values_list("id", flat=True)[:500]` with team and status filters), then inspect the slice in Python.
+- **`--reporter=line` output is full of `ESC[1A` escapes.** To summarise a run, grep for `[0-9]+ (passed|failed)` instead of filtering out escape lines.
 - **REX answers never reach Django from the browser.** The browser calls rex-agent on :5555 (usually not running), and rex-agent then calls Django. Treat REX outcomes as unobservable unless rex-agent is up.
