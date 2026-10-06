@@ -69,15 +69,15 @@ The harness lives beside this file:
 9. **Publish.** Skip this step if no scenario passed or failed (all ⏭️), or if there is no open PR (`gh pr view`). Collect the media first: *(before/after)* `$SPEC_DIR/side-by-side/*.png`, otherwise the PNGs the Look step opened; plus each scenario's `video.webm` under `app/frontend/app/test-results/**/` only if the user asked for video. Copy them to a temp dir with names like `<key>-<scenario slug>.png|webm`, and keep to the files that show a scenario's outcome.
    - **Scenario write-up** (Jira comment and PR description use the same one, table included). Build it from `$SPEC_DIR/shots/scenes.json`, keeping only keys in the spec's `SCENES`. Open with a one-line summary of what was compared (the endpoint or page, and the PR number), then a **Who calls what, from where** table with one row per consumer of the changed surface, found by searching the repo (and sibling repos such as the Airflow DAGs when they call the API) for its callers:
 
-     | Caller | Where it lives | Call | Auth | <what changes for them after this PR> | Screenshot |
-     |---|---|---|---|---|---|
+     | Screenshot | Diff | Caller | Call | Auth |
+     |---|---|---|---|---|
 
+     - *Screenshot* comes first, and every row has one (see below)
+     - *Diff*: one short sentence on what this PR changes for that caller, e.g. "Accepted. The DAGs don't send it yet."
      - *Caller*: who or what makes the call (bot, React modal, staff user)
-     - *Where it lives*: repo-relative file or component, in `code` style
      - *Call*: the method and path, or the form POST when it isn't the API
-     - *Auth*: token, session, or permission
-     - the effect column: one short sentence per caller, e.g. "Accepted. The DAGs don't send it yet."
-     - *Screenshot*: every row has one. It is the image of the scene that exercises that caller (Jira: inline media from the attachment; PR: `![<alt>](./<file>)`), or, when the user asked for video, the scene's `video.webm` (still alongside the image). Rows may share a scene only when one test truly drives both callers. If a row has no scene, go back to the spec and add one before publishing; if the caller can't be driven (e.g. an Airflow DAG outside this repo), play its role in a scene (the request, response and DB row, as for backend changes) rather than leaving the cell empty
+     - *Auth*: token, session, or permission. Include this column only when the rows differ; if every row has the same value, drop the column
+     - *Screenshot* detail: it is the image of the scene that exercises that caller (Jira: inline media from the attachment; PR: `![<alt>](./<file>)`), or, when the user asked for video, the scene's `video.webm` (still alongside the image). Rows may share a scene only when one test truly drives both callers. If a row has no scene, go back to the spec and add one before publishing; if the caller can't be driven (e.g. an Airflow DAG outside this repo), play its role in a scene (the request, response and DB row, as for backend changes) rather than leaving the cell empty
 
      Then, for each scenario, in order:
      - a heading: ✅/❌/⏭️ and the scenario title
