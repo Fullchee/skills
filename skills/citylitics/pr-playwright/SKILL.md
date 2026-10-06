@@ -9,7 +9,7 @@ metadata:
 
 # PR Playwright
 
-Turn the branch's Jira ticket plus its PR diff into throwaway Playwright specs, run them against the local stack, and report each scenario. Paths are relative to the repo root. Nothing gets committed.
+Turn the branch's Jira ticket plus its PR diff into throwaway Playwright specs, run them against the local stack, and report each scenario. Paths are relative to the repo root. Nothing gets committed. The last step publishes the media to Jira and the PR and drafts a Slack message to the user.
 
 The harness lives beside this file:
 
@@ -65,6 +65,12 @@ The harness lives beside this file:
    - then `cd app/frontend/app && pnpm exec playwright show-report` (*(before/after)*: `show-report tests/pr/$TICKET/report-after`, and the `side-by-side/` path)
    - any data facts you discovered that make a scenario impossible or role-limited (e.g. a NOT NULL column)
    - then offer to promote any spec into `app/frontend/app/tests/`. Promotion is the user's call. Leave everything uncommitted.
+
+9. **Publish.** Skip this step if no scenario passed or failed (all ⏭️), or if there is no open PR (`gh pr view`). Collect the media first: *(before/after)* `$SPEC_DIR/side-by-side/*.png`, otherwise the PNGs the Look step opened; plus each scenario's `video.webm` under `app/frontend/app/test-results/**/`. Copy them to a temp dir with names like `<key>-<scenario slug>.png|webm`, and keep to the files that show a scenario's outcome.
+   - **Jira.** Upload every file as an attachment: `curl -sS -u "$JIRA_EMAIL:$JIRA_API_TOKEN" -H "X-Atlassian-Token: no-check" -F "file=@<path>" "$JIRA_BASE_URL/rest/api/3/issue/$TICKET/attachments"`. If an attach operation turns up via `mcp__atlassian__discover`, use that instead. If the env vars are unset and no operation exists, say so and skip Jira. Then add one comment with `mcp__atlassian__addOrEditJiraIssueComment` listing the scenario results and the attachment names.
+   - **PR.** Upload with the `gh image` extension (drogers0/gh-image): `gh image <files>` prints one markdown reference per file, using GitHub's own user-attachments hosting, so images render inline in the comment. Run `gh image check-token` first. If it fails, tell the user to sign in to GitHub in their browser (or set `GH_SESSION_TOKEN`) and skip the PR. If `gh image` rejects a file (probably a video), upload that one as an asset on a draft release instead: `gh release create pr-<number>-demo --draft --title "PR <number> demo" --notes ""` (reuse it if it exists), then `gh release upload pr-<number>-demo <file> --clobber`, and link it. Post one PR comment (`gh pr comment`) with the step 8 results and the markdown references. The comment is the only thing written to the PR.
+   - **Slack.** Find the user's own Slack ID with `slack_search_users` (their email from the session context), then call `slack_send_message_draft` to that ID, never `slack_send_message`. The draft reads: the PR title and URL, the Jira link, the ✅/❌/⏭️ summary, and a "review this PR" ask. Tell the user the draft is waiting in Slack; they send it themselves.
+   - Report the Jira attachment names, the PR comment URL, and that the Slack draft exists. If a destination failed, say which one and why.
 
 ## Spec rules
 
