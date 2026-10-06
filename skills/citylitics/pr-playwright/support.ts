@@ -134,11 +134,21 @@ export interface ApiCall {
     from: string; // the page and control that fire it in the app, and how this test made it
 }
 
+// A line in the PR's diff that a scene's screenshot shows the effect of; the Publish step posts the
+// side-by-side as a review comment there. RIGHT is the PR's version of the file, LEFT the base's.
+export interface DiffLine {
+    path: string; // repo-relative, e.g. "app/backend/target_reports/views.py"
+    line: number; // line number on that side, inside one of the diff's hunks
+    side?: "RIGHT" | "LEFT"; // default RIGHT; LEFT only for a deleted line
+}
+
 export interface Scene {
     key: string; // file name, e.g. "1-empty-summary"
     title: string;
     steps: string[]; // what the test does, as a person would repeat it: "Log in as user (...)", "Go to /...", "Click ..."
     api?: ApiCall;
+    lines?: DiffLine[]; // the changed lines this scene demonstrates
+
     before: string; // caption for the base-branch side
     after: string; // caption for this branch's side
 }
