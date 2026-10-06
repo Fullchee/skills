@@ -26,7 +26,7 @@ The harness lives beside this file:
 
 1. **Preflight.** From the repo root, run `$SKILL_DIR/setup.sh [TICKET]`. Pass only a ticket key (or nothing, to take it from the branch name), never the user's request text.
    - If it exits non-zero, relay its bullet list to the user and stop.
-   - On success it prints `TICKET`, `BASE`, and `SPEC_DIR`. It has also copied the harness into `app/frontend/app/tests/pr/` and added `tests/pr/` to `.git/info/exclude`.
+   - On success it prints `TICKET`, `BASE`, `STACK`, `CONFIG`, and `SPEC_DIR`. It has also copied the harness into `app/frontend/app/tests/pr/` and added `tests/pr/` to `.git/info/exclude`.
    - Note whether the user wants **before/after** comparisons ("before and after", "side by side", "compared to main"). That switches on the extra rules marked *(before/after)* below.
 
 2. **Gather.**
@@ -49,7 +49,7 @@ The harness lives beside this file:
 6. **Run and iterate.** From `app/frontend/app`:
 
    ```bash
-   PW_DISABLE_TS_ESM=1 PW_TEST_HTML_REPORT_OPEN=never pnpm exec playwright test tests/pr/$TICKET/ --project=chromium --reporter=line,html
+   PW_DISABLE_TS_ESM=1 PW_TEST_HTML_REPORT_OPEN=never pnpm exec playwright test -c tests/pr/playwright.config.ts tests/pr/$TICKET/ --project=chromium --reporter=line,html
    ```
 
    - Fix selector, timing, and state-reset failures for up to **3 rounds**. Keep each assertion as strict as the scenario's "Then".
@@ -100,7 +100,7 @@ The harness lives beside this file:
 | `loginAs(page, "staff" \| "user")` | Reuses the role's saved session cookie (`tests/pr/.auth/<role>.json`) while `/api/rest-auth/user/` accepts it. Otherwise it signs in through the UI and recovers once from each of: "email or password ... not correct" (runs `reset-local-password.sh`) and "Too many login attempts" (clears the `throttle_login_*` cache keys). |
 | `USERS` | `staff` is devops@citylitics.com on team 1; `user` is market-sales-demo@citylitics.com on team 995 (not staff). Both use `localpassword`. |
 | `API_BASE` | `http://localhost` (Django). The `page.request` calls share the login cookies. |
-| `djangoShell(code)` / `djangoJson<T>(code)` | Pipe Python into `manage.py shell` in `local-dev-django-1`. `djangoJson` parses the last stdout line. |
+| `djangoShell(code)` / `djangoJson<T>(code)` | Pipe Python into `manage.py shell` in this checkout's Django container (`stack.json`). `djangoJson` parses the last stdout line. |
 | `checkpoint(page, name)` | Attaches a full-page screenshot to the HTML report. |
 | `dismissDialogs(page)` | Presses Escape until no dialog is visible. |
 | `PHASE` | `"before"`, `"after"`, or `undefined` (plain run), from `PR_PHASE`. |
@@ -116,7 +116,7 @@ Change the harness in `$SKILL_DIR`, never in `tests/pr/`: `setup.sh` overwrites 
 - **`--reporter=line` alone replaces the config's `html` reporter** and no report gets written. Keep `line,html`.
 - **Keep `PW_TEST_HTML_REPORT_OPEN=never`.** Otherwise, after any failure, the `html` reporter serves the report and blocks until Ctrl+C, so the command never exits.
 - **Log in with `loginAs`.** `POST /api/rest-auth/login/` with `{email, password}` returns 500 (the throttle reads `request.data["username"]`). The UI login is throttled at 40 attempts per hour, keyed by IP alone: the frontend sends `email`, so the throttle's `username` is empty, and the on-success reset never clears that key. `loginAs` reuses a saved session so that repeated runs don't trip it.
-- **No proxy on `:3000`.** The frontend calls `http://localhost` (Django on :80), so raw API calls need `API_BASE`.
+- **Ports differ per worktree.** `setup.sh` finds the Django container mounting this checkout and the node dev server whose cwd is its frontend, then writes `tests/pr/stack.json` and a `tests/pr/playwright.config.ts` whose `baseURL` is that dev server. Always run with `-c tests/pr/playwright.config.ts`, or specs hit the repo default `:3000`. The dev server has no API proxy, so raw API calls need `API_BASE`.
 - **`toBeVisible()` ignores occlusion.** An AI Email output modal sat over the tag being asserted: the test passed, but the screenshot showed only the modal.
 - **antd patterns:**
   - "Actions" and "N Insights Selected" menus open on **hover**, not click.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs tests/pr/<TICKET>/ twice: PR_PHASE=before with the PR's frontend files reverted to the
-# merge base, then PR_PHASE=after on HEAD. The :3000 dev server hot-reloads in between.
+# merge base, then PR_PHASE=after on HEAD. The dev server hot-reloads in between.
 # Then composes shots/{before,after}/*.png into side-by-side/*.png and side-by-side/index.html.
 # Usage: tests/pr/before-after.sh <TICKET> [BASE]   (BASE defaults to the PR's base branch, else main)
 set -euo pipefail
@@ -8,6 +8,7 @@ set -euo pipefail
 ticket="${1:?usage: before-after.sh <TICKET> [BASE]}"
 repo="$(git rev-parse --show-toplevel)"
 cd "$repo/app/frontend/app"
+web_base="$(node -p 'require("./tests/pr/stack.json").webBase')"
 spec_dir="tests/pr/$ticket"
 base="${2:-$(gh pr view --json baseRefName -q .baseRefName 2>/dev/null || echo main)}"
 merge_base="$(git merge-base "$base" HEAD)"
@@ -40,14 +41,14 @@ checkout_at() {
 # Polls until the dev server serves a page again after the swap triggers a rebuild.
 wait_for_rebuild() {
     sleep 3
-    until curl -sf -o /dev/null --max-time 5 http://localhost:3000; do sleep 1; done
+    until curl -sf -o /dev/null --max-time 5 "$web_base"; do sleep 1; done
     sleep 5
 }
 
 run_phase() {
     rm -rf "$spec_dir/shots/$1" "$spec_dir/report-$1"
     PR_PHASE="$1" PW_DISABLE_TS_ESM=1 PW_TEST_HTML_REPORT_OPEN=never \
-        pnpm exec playwright test "$spec_dir/" --project=chromium --reporter=line,html \
+        pnpm exec playwright test -c tests/pr/playwright.config.ts "$spec_dir/" --project=chromium --reporter=line,html \
         --output "test-results/$ticket-$1" || status=1
     cp -R playwright-report "$spec_dir/report-$1"
 }

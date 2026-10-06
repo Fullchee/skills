@@ -14,11 +14,19 @@ export const USERS = {
 
 export type Role = keyof typeof USERS;
 
-// The API isn't proxied through the :3000 dev server; call Django directly.
-export const API_BASE = "http://localhost";
+const HERE = dirname(new URL(import.meta.url).pathname);
+
+// Written by setup.sh: this checkout's Django container and ports (worktrees run on different ones).
+const STACK = JSON.parse(readFileSync(`${HERE}/stack.json`, "utf8")) as {
+    container: string;
+    apiBase: string;
+    webBase: string;
+};
+
+// The API isn't proxied through the dev server; call Django directly.
+export const API_BASE = STACK.apiBase;
 
 const LOCAL_PASSWORD = "localpassword";
-const HERE = dirname(new URL(import.meta.url).pathname);
 const RESET_PASSWORD_SCRIPT = `${HERE}/reset-local-password.sh`;
 
 const sessionFile = (role: Role) => `${HERE}/.auth/${role}.json`;
@@ -72,7 +80,10 @@ async function loginThroughUi(page: Page, email: string): Promise<void> {
         }
         recovered.add(outcome);
         if (outcome === "rejected") {
-            execFileSync(RESET_PASSWORD_SCRIPT, [email], { stdio: "inherit" });
+            execFileSync(RESET_PASSWORD_SCRIPT, [email], {
+                stdio: "inherit",
+                env: { ...process.env, DJANGO_CONTAINER: STACK.container },
+            });
         } else {
             djangoShell(`from django.core.cache import cache\ncache.delete_pattern("throttle_login_*")\n`);
         }
@@ -83,7 +94,7 @@ async function loginThroughUi(page: Page, email: string): Promise<void> {
 export function djangoShell(code: string): string {
     return execFileSync(
         "docker",
-        ["exec", "-i", "local-dev-django-1", "python", "manage.py", "shell"],
+        ["exec", "-i", STACK.container, "python", "manage.py", "shell"],
         { input: code, encoding: "utf8" }
     );
 }
