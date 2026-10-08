@@ -16,6 +16,7 @@ The harness lives beside this file:
 - `setup.sh`: preflight, and installs the files below into `app/frontend/app/tests/pr/`.
 - `support.ts`: login, Django shell, screenshots, before/after shots, and the scene record (steps, API call).
 - `reset-local-password.sh`: called by `loginAs`.
+- `bundle.sh`: zips the spec with the harness files it needs, for Publish.
 - `before-after.sh`: runs the specs on the base branch, then on the PR's branch (all changes, backend included), then `compose.ts`.
 - `compose.ts`: lays each before/after pair side by side under the scene's steps, API box, and captions.
 - `example.spec.ts`: a worked example (DEV-4896).
@@ -66,7 +67,28 @@ The harness lives beside this file:
    - any data facts you discovered that make a scenario impossible or role-limited (e.g. a NOT NULL column)
    - then offer to promote any spec into `app/frontend/app/tests/`. Promotion is the user's call. Leave everything uncommitted.
 
-9. **Publish.** Skip this step if no scenario passed or failed (all ⏭️), or if there is no open PR (`gh pr view`). Collect the media first: *(before/after)* `$SPEC_DIR/side-by-side/*.png`, otherwise the PNGs the Look step opened; plus each scenario's `video.webm` under `app/frontend/app/test-results/**/` only if the user asked for video. Copy them to a temp dir with names like `<key>-<scenario slug>.png|webm`, and keep to the files that show a scenario's outcome.
+9. **Publish.** Skip this step if no scenario passed or failed (all ⏭️), or if there is no open PR (`gh pr view`). Collect the media first: *(before/after)* `$SPEC_DIR/side-by-side/*.png`, otherwise the PNGs the Look step opened; plus each scenario's `video.webm` under `app/frontend/app/test-results/**/` only if the user asked for video. Copy them to a temp dir with names like `<key>-<scenario slug>.png|webm`, and keep to the files that show a scenario's outcome. Also build the runnable bundle into that temp dir with `$SKILL_DIR/bundle.sh $TICKET <temp dir>`, which writes `<TICKET>-playwright.zip` (not media, so exempt from the "outcome" filter). It unpacks at `app/frontend/app` into `tests/pr/setup.sh`, `support.ts`, `reset-local-password.sh`, and `<TICKET>/<TICKET>.spec.ts`: the spec plus every harness file it imports. `stack.json` and `playwright.config.ts` are left out because they hold per-checkout ports; the bundled `setup.sh` regenerates them.
+   - **Run it yourself section** (appended to the end of the scenario write-up, so the Jira comment and PR description both carry it). It is a prompt the reviewer can paste into Claude Code, plus the manual commands. Substitute the real ticket key:
+
+     ````markdown
+     ### Run the scenarios yourself
+
+     Paste this into Claude Code from your checkout of this PR's branch:
+
+     > Download `<TICKET>-playwright.zip` from <link to the attachment>, unzip it into `app/frontend/app` (it creates `tests/pr/`), then from the repo root run `app/frontend/app/tests/pr/setup.sh <TICKET>` and fix anything its preflight reports (the local Django stack and `pnpm start` dev server must be running from this checkout). Then run `cd app/frontend/app && PW_DISABLE_TS_ESM=1 pnpm exec playwright test -c tests/pr/playwright.config.ts tests/pr/<TICKET>/ --project=chromium --ui`.
+
+     Or by hand:
+
+     ```bash
+     cd app/frontend/app
+     unzip -o ~/Downloads/<TICKET>-playwright.zip          # creates tests/pr/
+     tests/pr/setup.sh <TICKET>                            # preflight + writes stack.json and playwright.config.ts
+     PW_DISABLE_TS_ESM=1 pnpm exec playwright test -c tests/pr/playwright.config.ts tests/pr/<TICKET>/ --project=chromium --ui
+     ```
+
+     `tests/pr/` is git-excluded by `setup.sh`, so nothing shows up in `git status`.
+     ````
+
    - **Scenario write-up** (Jira comment and PR description use the same one, table included). Build it from `$SPEC_DIR/shots/scenes.json`, keeping only keys in the spec's `SCENES`. Open with a one-line summary of what was compared (the endpoint or page, and the PR number), then a **Who calls what, from where** table with one row per consumer of the changed surface, found by searching the repo (and sibling repos such as the Airflow DAGs when they call the API) for its callers:
 
      | Screenshot | Diff | Caller | Call | Auth |
@@ -92,8 +114,8 @@ The harness lives beside this file:
 
      - when the scene has `api`, one line: **API:** `<who>` → `<call>`, from <from>
      - the scene's image (Jira: the attachment name; PR: `![<scenario title>](./<file>)`, using the temp-dir filename), then the ❌ assertion error or the ⏭️ reason
-   - **Jira.** Upload every file as an attachment: `curl -sS -u "$JIRA_EMAIL:$JIRA_API_TOKEN" -H "X-Atlassian-Token: no-check" -F "file=@<path>" "$JIRA_BASE_URL/rest/api/3/issue/$TICKET/attachments"`. If an attach operation turns up via `mcp__atlassian__discover`, use that instead. If the env vars are unset and no operation exists, say so and skip Jira. Then add one comment with `mcp__atlassian__addOrEditJiraIssueComment` holding the scenario write-up, with the table's Screenshot cells holding the uploaded files as inline media, and keep the new comment's id so the PR can link to it: `<jira base URL>/browse/$TICKET?focusedCommentId=<comment id>`.
-   - **PR.** Put the scenario write-up, with the same table, in the **PR description**, not a comment, and let `gh` upload the media: it accepts images and videos through `--attach`, and rewrites any `![alt](./<file>)` reference in the body to the uploaded asset. Read the body with `gh pr view --json body -q .body` and keep the author's existing text. Wrap the section in `<!-- pr-playwright:start -->` / `<!-- pr-playwright:end -->` markers under a `## Playwright demo` heading, and replace the text between the markers if they already exist, so re-runs don't stack duplicates; otherwise append the section at the end. Add a link to the Jira comment that holds the same media (the `focusedCommentId` URL from the Jira step); if the Jira step was skipped or failed, omit it. Write the body to a file whose `./<file>` references resolve from the working directory, run from the temp dir holding the media, then `gh pr edit --body-file <file> --attach './<file>#<alt text>'` once per file (up to 50 per command). Reference each file in the body so it renders where it belongs; an attached file the body doesn't reference is appended at the end. If some attachments fail, `gh` still updates the PR, so check the body afterwards and say which files are missing. A re-run replaces the section, and the new uploads are not deduplicated.
+   - **Jira.** Upload every file, the bundle zip included, as an attachment: `curl -sS -u "$JIRA_EMAIL:$JIRA_API_TOKEN" -H "X-Atlassian-Token: no-check" -F "file=@<path>" "$JIRA_BASE_URL/rest/api/3/issue/$TICKET/attachments"`. If an attach operation turns up via `mcp__atlassian__discover`, use that instead. If the env vars are unset and no operation exists, say so and skip Jira. Then add one comment with `mcp__atlassian__addOrEditJiraIssueComment` holding the scenario write-up (including the run-it-yourself section, which links the attached zip), with the table's Screenshot cells holding the uploaded files as inline media, and keep the new comment's id so the PR can link to it: `<jira base URL>/browse/$TICKET?focusedCommentId=<comment id>`.
+   - **PR.** Put the scenario write-up, with the same table, in the **PR description**, not a comment, and let `gh` upload the media: it accepts images and videos through `--attach`, and rewrites any `![alt](./<file>)` reference in the body to the uploaded asset. Read the body with `gh pr view --json body -q .body` and keep the author's existing text. Wrap the section in `<!-- pr-playwright:start -->` / `<!-- pr-playwright:end -->` markers under a `## Playwright demo` heading, and replace the text between the markers if they already exist, so re-runs don't stack duplicates; otherwise append the section at the end. Also attach the zip: try `--attach './<TICKET>-playwright.zip#<TICKET>-playwright.zip'` and link it from the run-it-yourself section as `[<TICKET>-playwright.zip](./<TICKET>-playwright.zip)`. If GitHub rejects the zip, link the Jira attachment instead (and, when Jira was skipped too, put the spec in a collapsed `<details>` block as a fenced `ts` code block), and say which route was used. Add a link to the Jira comment that holds the same media (the `focusedCommentId` URL from the Jira step); if the Jira step was skipped or failed, omit it. Write the body to a file whose `./<file>` references resolve from the working directory, run from the temp dir holding the media, then `gh pr edit --body-file <file> --attach './<file>#<alt text>'` once per file (up to 50 per command). Reference each file in the body so it renders where it belongs; an attached file the body doesn't reference is appended at the end. If some attachments fail, `gh` still updates the PR, so check the body afterwards and say which files are missing. A re-run replaces the section, and the new uploads are not deduplicated.
      - **Then link each image to its permanent URL.** In a private repo, GitHub wraps a plain `![alt](https://github.com/user-attachments/assets/<id>)` in a link to a `private-user-images…?jwt=` URL signed at render time; it expires 5 minutes later, so clicking a screenshot on a page that's been open longer gives a 404. An image you wrap yourself keeps your href, and `github.com/user-attachments/assets/<id>` redirects signed-in viewers to a freshly signed copy on every click. So after the `--attach` edit, read the body back, wrap every embed, and save it again without `--attach`:
 
        ```bash
@@ -111,7 +133,7 @@ The harness lives beside this file:
 
      Done when every scene with `lines` has a comment on each of them; check with the comments list from 2.
    - **Slack.** Find the user's own Slack ID with `slack_search_users` (their email from the session context), then call `slack_send_message_draft` to that ID, never `slack_send_message`. The draft reads: the PR title and URL, the Jira link, the ✅/❌/⏭️ summary, and a "review this PR" ask. Tell the user the draft is waiting in Slack; they send it themselves.
-   - Report the Jira attachment names, the PR URL, how many line comments were posted, and that the Slack draft exists. If a destination failed, say which one and why.
+   - Report the Jira attachment names (bundle zip included), the PR URL, how many line comments were posted, and that the Slack draft exists. If a destination failed, say which one and why.
 
 ## Spec rules
 

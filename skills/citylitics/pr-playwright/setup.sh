@@ -59,8 +59,11 @@ ticket="$(grep -oE "$ticket_pattern" <<<"$*" | head -1 || true)"
 base="$(gh pr view --json baseRefName -q .baseRefName 2>/dev/null || echo main)"
 
 mkdir -p "$frontend/tests/pr/$ticket"
-cp "$skill/support.ts" "$skill/compose.ts" "$frontend/tests/pr/"
-cp "$skill/reset-local-password.sh" "$skill/before-after.sh" "$frontend/tests/pr/"
+# Skipped when run from an unzipped bundle (bundle.sh), where $skill is already tests/pr/.
+if [[ "$skill" != "$frontend/tests/pr" ]]; then
+    cp "$skill/support.ts" "$skill/compose.ts" "$frontend/tests/pr/"
+    cp "$skill/reset-local-password.sh" "$skill/before-after.sh" "$frontend/tests/pr/"
+fi
 chmod +x "$frontend/tests/pr/reset-local-password.sh" "$frontend/tests/pr/before-after.sh"
 
 cat >"$frontend/tests/pr/stack.json" <<JSON
