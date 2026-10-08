@@ -68,7 +68,7 @@ The harness lives beside this file:
    - then offer to promote any spec into `app/frontend/app/tests/`. Promotion is the user's call. Leave everything uncommitted.
 
 9. **Publish.** Skip this step if no scenario passed or failed (all ⏭️), or if there is no open PR (`gh pr view`). Collect the media first: *(before/after)* `$SPEC_DIR/side-by-side/*.png`, otherwise the PNGs the Look step opened; plus each scenario's `video.webm` under `app/frontend/app/test-results/**/` only if the user asked for video. Copy them to a temp dir with names like `<key>-<scenario slug>.png|webm`, and keep to the files that show a scenario's outcome. Also build the runnable bundle into that temp dir with `$SKILL_DIR/bundle.sh $TICKET <temp dir>`, which writes `<TICKET>-playwright.zip` (not media, so exempt from the "outcome" filter). It unpacks at `app/frontend/app` into `tests/pr/setup.sh`, `support.ts`, `reset-local-password.sh`, and `<TICKET>/<TICKET>.spec.ts`: the spec plus every harness file it imports. `stack.json` and `playwright.config.ts` are left out because they hold per-checkout ports; the bundled `setup.sh` regenerates them.
-   - **Run it yourself section** (appended to the end of the scenario write-up, so the Jira comment and PR description both carry it). It is a prompt the reviewer can paste into Claude Code, plus the manual commands. Substitute the real ticket key:
+   - **Run it yourself section** (appended to the end of the scenario write-up, so the Jira comment and PR description both carry it). It is a prompt the reviewer can paste into Claude Code that's in the watrhub-django repo, plus the manual commands. Substitute the real ticket key:
 
      ````markdown
      ### Run the scenarios yourself
