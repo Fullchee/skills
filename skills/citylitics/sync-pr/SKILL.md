@@ -1,8 +1,7 @@
 ---
 name: sync-pr
-description: Ensure a .plans/ file exists for the current branch, then create or update the PR description via create-pr. Use when the plan or PR description is missing/stale; creates the PR if none exists yet.
+description: Ensure a .plans/ file exists for the current branch, then update the existing PR's description via create-pr. Use when the plan or PR description is missing/stale; exits if no PR exists.
 user-invocable: true
-argument-hint: "[base-branch (default: main)]"
 ---
 
 # Sync PR
@@ -15,11 +14,9 @@ Ensure a plan file exists for this branch, then refresh the PR description.
 
 Run `git fetch` first.
 
-If `$ARGUMENTS` given, use it.
-
-Else check for existing PR: `gh pr view --json baseRefName`.
-PR found → use its `baseRefName`.
-No PR → use `origin/main`.
+Check for an existing PR: `gh pr view --json baseRefName`.
+PR found → use its `baseRefName` as the base (ignore `$ARGUMENTS`).
+No PR → log an error that no PR exists for this branch and exit.
 
 ### 2. Extract ticket ID
 
@@ -77,22 +74,9 @@ Base it on the plan TLDR and the diff, not the Jira summary.
 - Bad: `[DEV-4903] Print deploy notes instead of posting to Slack`
 - Good: `[DEV-4903] ci(update-changelog): Don't post changelog to Slack`
 
-### 6. Create or update the PR
+### 6. Update the PR
 
-```
-gh pr view --json number
-```
-
-If **no PR exists**, create a draft PR with the script in this skill's directory, passing
-the base from Step 1 and the title from Step 5:
-
-```
-<this-skill-dir>/create-pr.sh <base> "<title>"
-```
-
-The script rejects titles that aren't `[<TICKET>] type(scope): ...` or are 65+ chars — fix the title and rerun.
-
-If a PR exists, first save the current PR body (`gh pr view --json body -q .body`) and extract the Playwright demo section (the `pr-playwright` heading and everything under it, up to the next heading of the same or higher level). Then invoke the `create-pr` skill with the argument `update` to regenerate the PR body from the current diff and the plan file. The regenerated body must keep the Playwright demo section **exactly as it was** — never rewrite, reformat, or drop it. If the regenerated body lacks it, re-insert the saved section verbatim at its original position; if the PR had none, don't add one. Then set the title from Step 5, and make the body's first line `# <title>` to match:
+The PR is guaranteed to exist (Step 1 exits otherwise). First save the current PR body (`gh pr view --json body -q .body`) and extract the Playwright demo section (the `pr-playwright` heading and everything under it, up to the next heading of the same or higher level). Then invoke the `create-pr` skill with the argument `update` to regenerate the PR body from the current diff and the plan file. The regenerated body must keep the Playwright demo section **exactly as it was** — never rewrite, reformat, or drop it. If the regenerated body lacks it, re-insert the saved section verbatim at its original position; if the PR had none, don't add one. Then set the title from Step 5, and make the body's first line `# <title>` to match:
 
 ```
 gh pr edit --title "<title>"
