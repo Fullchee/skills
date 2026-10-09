@@ -5,7 +5,6 @@
 //   node writeup.ts <spec dir> [--video] [--attachment-id N [--zip-link URL]]   scenario sections (+ run-it-yourself)
 //     [--changed k1,k2]   a re-run's Jira comment: scenes not in the list get one line linking the
 //                         comment that last showed them (from last-run.json) instead of their image
-//   node writeup.ts <spec dir> --prompt --attachment-id N                         the reviewer prompt alone
 // The ticket is the spec dir's name. ⏭️ scenarios have no test, so add them by hand.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -19,7 +18,6 @@ const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
         video: { type: "boolean" },
-        prompt: { type: "boolean" },
         "attachment-id": { type: "string" },
         "zip-link": { type: "string" },
         changed: { type: "string" },
@@ -39,12 +37,6 @@ const prompt = () =>
         BRANCH: branch,
         ATTACHMENT_ID: values["attachment-id"] ?? "",
     });
-
-if (values.prompt) {
-    if (!values["attachment-id"]) throw new Error("--prompt needs --attachment-id (the zip's Jira attachment id)");
-    console.log(prompt());
-    process.exit(0);
-}
 
 const file = resultsFile(specDir);
 if (!file) throw new Error(`no results.json under ${specDir}: run the specs with run.sh first`);
