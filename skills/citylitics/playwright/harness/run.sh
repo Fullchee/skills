@@ -20,9 +20,10 @@ if [[ " $* " == *" --ui "* ]]; then
 fi
 
 # HTML_REPORT_OPEN=never: a failure would otherwise
-# serve the report and block. `line` alone would replace the config's html reporter, so list all three.
+# serve the report and block. JSON_OUTPUT_FILE, not _NAME: _NAME resolves against the config's dir (tests/pr/),
+# nesting the file under tests/pr/tests/pr/. `line` alone would replace the config's html reporter, so list all three.
 status=0
-PW_DISABLE_TS_ESM=1 PW_TEST_HTML_REPORT_OPEN=never PLAYWRIGHT_JSON_OUTPUT_NAME="$results" \
+PW_DISABLE_TS_ESM=1 PW_TEST_HTML_REPORT_OPEN=never PLAYWRIGHT_JSON_OUTPUT_FILE="$PWD/$results" \
     pnpm exec playwright test -c tests/pr/playwright.config.ts "$spec_dir/" --project=chromium \
     --reporter=line,html,json --output "test-results/$ticket$suffix" "$@" >"$spec_dir/run$suffix.log" 2>&1 ||
     status=$?
