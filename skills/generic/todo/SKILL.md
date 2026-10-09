@@ -29,11 +29,15 @@ gh issue list --state all --limit 20 --search "<two or three keywords>" --json n
 
 Sort each hit into one of three piles from its title (open the body with `gh issue view` only when the title is ambiguous):
 
-- **Duplicate** — an open issue already covering this → `gh issue comment <n>` with the new angle, report that URL, done.
+- **Duplicate** — an open issue already covering this → update it (below) instead of opening another, report that URL, done.
 - **Related** — overlaps, touches the same area, would be informed by this, or is prior art (closed counts) → keep its number and a half-line on how it relates.
 - **Noise** — drop it.
 
 No duplicate → continue, carrying the related list forward.
+
+**Updating a duplicate.** Read it with `gh issue view <n> --json body` and diff the new idea against it. Nothing new → leave it untouched. Otherwise fold in only the delta, section by section: sharper wording in **Idea**, new questions under **Open questions**, a skill from step 3 the new angle calls for under **Recommended skills**, the other hits under **Related issues**, and this conversation under **Context**. Never drop or reword what's already there beyond tightening **Idea** — someone may have answered or acted on it. Write it back with `gh issue edit <n> --body-file -`.
+
+If the body doesn't follow the template below (a human wrote it), don't restructure it — `gh issue comment <n>` with the new angle instead.
 
 ### 3. Pick the recommended skills
 
@@ -98,4 +102,4 @@ Links, the area of the codebase, a quote from the conversation that started it �
 
 ### 5. Hand back
 
-Reply with the issue URL and the numbers it links to in one line and return to whatever was in flight. Capturing the idea is the whole job; the work on it starts in its own session.
+Reply with the issue URL and the numbers it links to in one line — for a duplicate, say whether it was updated, commented on, or already covered it — and return to whatever was in flight. Capturing the idea is the whole job; the work on it starts in its own session.
