@@ -21,6 +21,7 @@
       "source": "./",
       "description": "Generic skills for Fullchee Zhang",
       "skills": [
+        "./skills/generic/explain-diff",
         "./skills/generic/todo"
       ]
     }
