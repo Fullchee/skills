@@ -62,7 +62,7 @@ The skill's files are grouped by when they run:
    - A failure that survives 3 rounds with a correct selector is a finding: a possible PR bug. Report it; don't mask it.
    - Re-run a single test with `run.sh $TICKET -g "<title fragment>"`; extra arguments go to `playwright test`.
 
-   - *(before/after)* Once the plain run passes, run `tests/pr/before-after.sh $TICKET` from `app/frontend/app` (in the background; it takes two full runs). It reverts every file the PR changed under `app/` (frontend and backend) to the merge base, runs with `PR_PHASE=before`, restores them, runs with `PR_PHASE=after`, and composes `$SPEC_DIR/side-by-side/<key>.png` + `index.html`. Reports land in `$SPEC_DIR/report-{before,after}/`. A trap restores the files even on failure; confirm `git status` is clean afterwards.
+   - *(before/after)* Once the plain run passes, run `tests/pr/before-after.sh $TICKET` from `app/frontend/app` (in the background; it takes two full runs). It reverts every file the PR changed under `app/` (frontend and backend) to the merge base, runs with `PR_PHASE=before`, restores them, runs with `PR_PHASE=after`, and composes `$SPEC_DIR/side-by-side/<key>.png` + `index.html`. Reports land in `app/frontend/app/test-results/$TICKET-report-{before,after}/` (outside `tests/`, which tsconfig type-checks). A trap restores the files even on failure; confirm `git status` is clean afterwards.
 
 7. **Look.** `Read` two or three PNGs from `$SPEC_DIR/shots/plain/`, including an "after" checkpoint for the scenario the PR changes most. *(before/after)* Read the `side-by-side/*.png` files instead. Done when each one you open shows the change itself: not a covering modal, a login wall, an error page, or a clipped badge.
 
@@ -101,7 +101,7 @@ The skill's files are grouped by when they run:
 
 9. **Report** in chat, once, after Publish:
    - one line per scenario: ✅ passed, ❌ failed (with the assertion error), or ⏭️ not in this PR's diff (with the reason)
-   - then `app/frontend/app/tests/pr/run.sh $TICKET --ui` to open the Playwright UI, or `cd app/frontend/app && pnpm exec playwright show-report` (*(before/after)*: `show-report tests/pr/$TICKET/report-after`, and the `side-by-side/` path)
+   - then `app/frontend/app/tests/pr/run.sh $TICKET --ui` to open the Playwright UI, or `cd app/frontend/app && pnpm exec playwright show-report` (*(before/after)*: `show-report test-results/$TICKET-report-after`, and the `side-by-side/` path)
    - any data facts you discovered that make a scenario impossible or role-limited (e.g. a NOT NULL column)
    - on a re-run: which scenes were reshot and why, which were kept, and the commit they're unchanged since
    - what Publish did: the Jira attachment names (bundle zip included), the PR URL, how many line comments were posted, and that the Slack draft exists. If a destination failed or Publish was skipped, say which and why.

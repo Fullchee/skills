@@ -53,9 +53,11 @@ wait_for_rebuild() {
 
 run_phase() {
     (($# > 1)) || rm -rf "$spec_dir/shots/$1"
-    rm -rf "$spec_dir/report-$1"
+    # Outside tests/pr/: tsconfig includes tests/**, and the report's trace JS declares globals like `it`.
+    local report="test-results/$ticket-report-$1"
+    rm -rf "$report"
     PR_PHASE="$1" tests/pr/run.sh "$ticket" "${@:2}" || status=1
-    cp -R playwright-report "$spec_dir/report-$1"
+    cp -R playwright-report "$report"
 }
 
 trap 'checkout_at HEAD' EXIT
