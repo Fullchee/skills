@@ -10,6 +10,7 @@ ticket="${1:?usage: before-after.sh <TICKET> [BASE]}"
 repo="$(git rev-parse --show-toplevel)"
 cd "$repo/app/frontend/app"
 web_base="$(node -p 'require("./tests/pr/stack.json").webBase')"
+api_base="$(node -p 'require("./tests/pr/stack.json").apiBase')"
 spec_dir="tests/pr/$ticket"
 base="${2:-$(gh pr view --json baseRefName -q .baseRefName 2>/dev/null || echo main)}"
 merge_base="$(git merge-base "$base" HEAD)"
@@ -41,15 +42,13 @@ checkout_at() {
 wait_for_rebuild() {
     sleep 3
     until curl -sf -o /dev/null --max-time 5 "$web_base"; do sleep 1; done
-    until curl -s -o /dev/null --max-time 5 "http://localhost/api/rest-auth/user/"; do sleep 1; done
+    until curl -s -o /dev/null --max-time 5 "$api_base/api/rest-auth/user/"; do sleep 1; done
     sleep 5
 }
 
 run_phase() {
     rm -rf "$spec_dir/shots/$1" "$spec_dir/report-$1"
-    PR_PHASE="$1" PW_DISABLE_TS_ESM=1 PW_TEST_HTML_REPORT_OPEN=never \
-        pnpm exec playwright test -c tests/pr/playwright.config.ts "$spec_dir/" --project=chromium --reporter=line,html \
-        --output "test-results/$ticket-$1" || status=1
+    PR_PHASE="$1" tests/pr/run.sh "$ticket" || status=1
     cp -R playwright-report "$spec_dir/report-$1"
 }
 

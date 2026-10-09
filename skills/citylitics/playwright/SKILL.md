@@ -13,13 +13,16 @@ Turn the branch's Jira ticket plus its PR diff into throwaway Playwright specs, 
 
 The harness lives beside this file:
 
-- `setup.sh`: preflight, and installs the files below into `app/frontend/app/tests/pr/`.
+- `setup.sh`: preflight, and installs the run-time files into `app/frontend/app/tests/pr/`.
+- `run.sh`: runs a ticket's specs with the flags they always need and prints ✅/❌ per test.
 - `support.ts`: login, Django shell, screenshots, before/after shots, and the scene record (steps, API call).
+- `results.ts`: reads the run's JSON results and recorded scenes; `node results.ts <spec dir>` prints the summary.
 - `reset-local-password.sh`: called by `loginAs`.
-- `bundle.sh`: zips the spec with the harness files it needs, for Publish.
 - `before-after.sh`: runs the specs on the base branch, then on the PR's branch (all changes, backend included), then `compose.ts`.
 - `compose.ts`: lays each before/after pair side by side under the scene's steps, API box, and captions.
 - `example.spec.ts`: a worked example (DEV-4896).
+
+Publish scripts, run from `$SKILL_DIR` at the repo root: `collect.sh` (media + `bundle.sh` zip), `jira-attach.sh`, `writeup.ts` (scenario sections, plus `run-yourself.md` and `reviewer-prompt.txt` filled in), `pr-body.sh`, `pr-comments.ts`. Each one's header comment gives its usage.
 
 `$SKILL_DIR` below means this skill's base directory, shown as "Base directory for this skill" when it loads.
 
@@ -27,7 +30,7 @@ The harness lives beside this file:
 
 1. **Preflight.** From the repo root, run `$SKILL_DIR/setup.sh [TICKET]`. Pass only a ticket key (or nothing, to take it from the branch name), never the user's request text.
    - If it exits non-zero, relay its bullet list to the user and stop.
-   - On success it prints `TICKET`, `BASE`, `STACK`, `CONFIG`, and `SPEC_DIR`. It has also copied the harness into `app/frontend/app/tests/pr/` and added `tests/pr/` to `.git/info/exclude`.
+   - On success it prints `TICKET`, `BASE`, `STACK`, `CONFIG`, `SPEC_DIR`, and, for Publish, `BRANCH`, `PR` (number or `none`), `HEAD_PUSHED` (`yes` when local HEAD is the PR's head), and `JIRA` (`env` when the `JIRA_*` vars are set). It has also copied the harness into `app/frontend/app/tests/pr/` and added `tests/pr/` to `.git/info/exclude`.
    - Note whether the user wants **before/after** comparisons ("before and after", "side by side", "compared to main"). That switches on the extra rules marked *(before/after)* below.
 
 2. **Gather.**
@@ -47,110 +50,51 @@ The harness lives beside this file:
 
 5. **Write** `$SPEC_DIR/$TICKET.spec.ts` following [Spec rules](#spec-rules). Model it on `example.spec.ts`.
 
-6. **Run and iterate.** From `app/frontend/app`:
-
-   ```bash
-   PW_DISABLE_TS_ESM=1 PW_TEST_HTML_REPORT_OPEN=never pnpm exec playwright test -c tests/pr/playwright.config.ts tests/pr/$TICKET/ --project=chromium --reporter=line,html
-   ```
+6. **Run and iterate** with `app/frontend/app/tests/pr/run.sh $TICKET`. It prints ✅/❌ per test with the first error line; the full output is in `tests/pr/$TICKET/run.log`.
 
    - Fix selector, timing, and state-reset failures for up to **3 rounds**. Keep each assertion as strict as the scenario's "Then".
    - A failure that survives 3 rounds with a correct selector is a finding: a possible PR bug. Report it; don't mask it.
-   - Re-run a single test with `-g "<title fragment>"`.
+   - Re-run a single test with `run.sh $TICKET -g "<title fragment>"`; extra arguments go to `playwright test`.
 
    - *(before/after)* Once the plain run passes, run `tests/pr/before-after.sh $TICKET` from `app/frontend/app` (in the background; it takes two full runs). It reverts every file the PR changed under `app/` (frontend and backend) to the merge base, runs with `PR_PHASE=before`, restores them, runs with `PR_PHASE=after`, and composes `$SPEC_DIR/side-by-side/<key>.png` + `index.html`. Reports land in `$SPEC_DIR/report-{before,after}/`. A trap restores the files even on failure; confirm `git status` is clean afterwards.
 
-7. **Look.** `Read` two or three PNGs from `app/frontend/app/playwright-report/data/`, including an "after" checkpoint for the scenario the PR changes most. *(before/after)* Read the `side-by-side/*.png` files instead. Done when each one you open shows the change itself: not a covering modal, a login wall, an error page, or a clipped badge.
+7. **Look.** `Read` two or three PNGs from `$SPEC_DIR/shots/plain/`, including an "after" checkpoint for the scenario the PR changes most. *(before/after)* Read the `side-by-side/*.png` files instead. Done when each one you open shows the change itself: not a covering modal, a login wall, an error page, or a clipped badge.
 
 8. **Report** in chat:
    - one line per scenario: ✅ passed, ❌ failed (with the assertion error), or ⏭️ not in this PR's diff (with the reason)
-   - then `cd app/frontend/app && pnpm exec playwright show-report` (*(before/after)*: `show-report tests/pr/$TICKET/report-after`, and the `side-by-side/` path)
+   - then `app/frontend/app/tests/pr/run.sh $TICKET --ui` to open the Playwright UI, or `cd app/frontend/app && pnpm exec playwright show-report` (*(before/after)*: `show-report tests/pr/$TICKET/report-after`, and the `side-by-side/` path)
    - any data facts you discovered that make a scenario impossible or role-limited (e.g. a NOT NULL column)
    - then offer to promote any spec into `app/frontend/app/tests/`. Promotion is the user's call. Leave everything uncommitted.
 
-9. **Publish.** Skip this step if no scenario passed or failed (all ⏭️), or if there is no open PR (`gh pr view`). Collect the media first: *(before/after)* `$SPEC_DIR/side-by-side/*.png`, otherwise the PNGs the Look step opened; plus each scenario's `video.webm` under `app/frontend/app/test-results/**/` only if the user asked for video. Copy them to a temp dir with names like `<key>-<scenario slug>.png|webm`, and keep to the files that show a scenario's outcome. Also build the runnable bundle into that temp dir with `$SKILL_DIR/bundle.sh $TICKET <temp dir>`, which writes `<TICKET>-playwright.zip` (not media, so exempt from the "outcome" filter). It unpacks at `app/frontend/app` into `tests/pr/setup.sh`, `support.ts`, `reset-local-password.sh`, and `<TICKET>/<TICKET>.spec.ts`: the spec plus every harness file it imports. `stack.json` and `playwright.config.ts` are left out because they hold per-checkout ports; the bundled `setup.sh` regenerates them.
-   - **Run it yourself section** (appended to the end of the scenario write-up, so the Jira comment and PR description both carry it). It points to the Claude Code prompt below and gives the manual commands. Substitute the real ticket key:
+9. **Publish.** Skip this step if no scenario passed or failed (all ⏭️), or if `setup.sh` printed `PR=none`. Work in a new temp dir, `$OUT`. Run each script from the repo root unless noted.
 
-     ````markdown
-     ### Run the scenarios yourself
+   1. **Collect.** `$SKILL_DIR/collect.sh $TICKET $OUT` (add `--video` only if the user asked for video). It copies each scene's image to `$OUT/<TICKET>-<key>.png`: the side-by-side after before/after, otherwise the plain shot. It also writes `<TICKET>-playwright.zip`, the spec plus every harness file it needs, which unpacks into `app/frontend/app/tests/pr/`. `stack.json` and `playwright.config.ts` are left out of the zip because they hold per-checkout ports; the bundled `setup.sh` regenerates them.
+   2. **Attach to Jira.** When `JIRA=env`, run `$SKILL_DIR/jira-attach.sh $TICKET $OUT/*`. It prints `<file>\t<attachment id>` per file. Otherwise use the Atlassian MCP `uploadAttachmentToJiraIssue` (find it with `mcp__atlassian__discover`). If neither works, say so and skip Jira. Note the zip's attachment id.
+      **Never delete or edit anything on the ticket, even on a re-run:** earlier attachments and comments stay as history, and each run adds new ones.
+   3. **Write up.** Run `node $SKILL_DIR/writeup.ts app/frontend/app/tests/pr/$TICKET --attachment-id <zip id>`, adding `--video` if collected. It prints one section per scenario: ✅/❌ heading, the scene's numbered `steps`, the **API:** line, the image as `![<title>](./<TICKET>-<key>.png)`, and the error for ❌. It ends with the run-it-yourself section. Without a Jira zip id, leave the flag out and say the section was skipped. Write `$OUT/section.md` with these parts, in order:
+      - a one-line summary of what was compared (the endpoint or page, and the PR number)
+      - the **Who calls what, from where** table (below)
+      - a ⏭️ heading and reason for each scenario with no test
+      - the script's output
+      - a link to the Jira comment, added after step 4
 
-     Paste the prompt below into Claude Code, opened in your `watrhub-django` checkout on this PR's branch (`<branch>`). The zip is attached to the Jira ticket (`<TICKET>-playwright.zip`).
+      The table has one row per consumer of the changed surface, found by searching the repo (and sibling repos such as the Airflow DAGs when they call the API) for its callers:
 
-     <the prompt, in a ```text code block>
+      | Screenshot | Diff | Caller | Call | Auth |
+      |---|---|---|---|---|
 
-     Or by hand:
-
-     ```bash
-     cd app/frontend/app
-     unzip -o ~/Downloads/<TICKET>-playwright.zip          # creates tests/pr/
-     tests/pr/setup.sh <TICKET>                            # preflight + writes stack.json and playwright.config.ts
-     PW_DISABLE_TS_ESM=1 pnpm exec playwright test -c tests/pr/playwright.config.ts tests/pr/<TICKET>/ --project=chromium --ui
-     ```
-
-     `tests/pr/` is git-excluded by `setup.sh`, so nothing shows up in `git status`.
-     ````
-
-     The prompt, in a `text` code block so it copies cleanly:
-
-     ````text
-     Run the Playwright scenarios for <TICKET> locally in the Playwright UI.
-
-     1. Make sure I'm on branch <branch> in this watrhub-django checkout.
-     2. Using the Atlassian MCP server, download the attachment <TICKET>-playwright.zip from Jira issue <TICKET> (attachment id <zip attachment id>; use downloadJiraIssueAttachment and run the curl command it returns). Put the zip in a new empty temp directory, not in the repo.
-     3. Unzip it into app/frontend/app so it creates app/frontend/app/tests/pr/ (setup.sh, support.ts, reset-local-password.sh, <TICKET>/<TICKET>.spec.ts). It is git-excluded by setup.sh, so nothing should show up in git status.
-     4. From the repo root run app/frontend/app/tests/pr/setup.sh <TICKET>. It checks that the Django container (make start-backend) and the frontend dev server (cd app/frontend/app && pnpm start) are running from this checkout, and writes tests/pr/stack.json and tests/pr/playwright.config.ts. If it reports problems, tell me what to start and wait; don't start long-running servers without asking.
-     5. From app/frontend/app run:
-        PW_DISABLE_TS_ESM=1 pnpm exec playwright test -c tests/pr/playwright.config.ts tests/pr/<TICKET>/ --project=chromium --ui
-        Keep PW_DISABLE_TS_ESM=1 (Playwright hangs without it) and always pass the spec path.
-     6. Tell me when the UI is open, and summarise any failing scenario.
-     ````
-
-     The Jira attachment id comes from the upload step, so it is only known after the zip is attached: upload the zip first, then write this section. The reviewer's Claude needs the Atlassian MCP server to fetch the zip; the by-hand block covers everyone else.
-
-   - **Scenario write-up** (Jira comment and PR description use the same one, table included). Build it from `$SPEC_DIR/shots/scenes.json`, keeping only keys in the spec's `SCENES`. Open with a one-line summary of what was compared (the endpoint or page, and the PR number), then a **Who calls what, from where** table with one row per consumer of the changed surface, found by searching the repo (and sibling repos such as the Airflow DAGs when they call the API) for its callers:
-
-     | Screenshot | Diff | Caller | Call | Auth |
-     |---|---|---|---|---|
-
-     - *Screenshot* comes first, and every row has one (see below)
-     - *Diff*: one short sentence on what this PR changes for that caller, e.g. "Accepted. The DAGs don't send it yet."
-     - *Caller*: who or what makes the call (bot, React modal, staff user)
-     - *Call*: the method and path, or the form POST when it isn't the API
-     - *Auth*: token, session, or permission. Include this column only when the rows differ; if every row has the same value, drop the column
-     - *Screenshot* detail: it is the composed, annotated before/after image (`side-by-side/<key>.png`, with steps, API box, captions, and the `highlight` callouts on both sides) of the scene that exercises that caller, never a lone "after" screenshot from the Look step; in a plain run with no composed image, use the scene's screenshot (Jira: inline media from the attachment; PR: `![<alt>](./<file>)`), or, when the user asked for video, the scene's `video.webm` (still alongside the image). Rows may share a scene only when one test truly drives both callers. If a row has no scene, go back to the spec and add one before publishing; if the caller can't be driven (e.g. an Airflow DAG outside this repo), play its role in a scene (the request, response and DB row, as for backend changes) rather than leaving the cell empty
-
-     Then, for each scenario, in order:
-     - a heading: ✅/❌/⏭️ and the scenario title
-     - for ✅/❌, the scene's `steps` as a numbered list, so a reviewer can repeat it by hand:
-
-       ```markdown
-       1. Log in as `user` (market-sales-demo@citylitics.com)
-       2. Go to `/intfeeds/priority/opportunity/1234?team_id=995`
-       3. Click **Like**
-       4. See the **REX AI** tag appear without a reload
-       ```
-
-     - when the scene has `api`, one line: **API:** `<who>` → `<call>`, from <from>
-     - the scene's image (Jira: the attachment name; PR: `![<scenario title>](./<file>)`, using the temp-dir filename), then the ❌ assertion error or the ⏭️ reason
-   - **Jira.** Upload every file, the bundle zip included, as an attachment (before writing the run-it-yourself section, which needs the zip's attachment id; with the Atlassian MCP route, `uploadAttachmentToJiraIssue` returns it as `attachmentId`): `curl -sS -u "$JIRA_EMAIL:$JIRA_API_TOKEN" -H "X-Atlassian-Token: no-check" -F "file=@<path>" "$JIRA_BASE_URL/rest/api/3/issue/$TICKET/attachments"`. If an attach operation turns up via `mcp__atlassian__discover`, use that instead. If the env vars are unset and no operation exists, say so and skip Jira. **Never delete or edit anything on the ticket, even on a re-run for the same ticket and PR:** earlier attachments and comments stay as history, and this run adds new ones (a re-run may leave same-named attachments; the new comment's links point at the new ids). Then add one comment with `mcp__atlassian__addOrEditJiraIssueComment` holding the scenario write-up (including the run-it-yourself section, which links the attached zip), with the table's Screenshot cells holding the uploaded files as inline media, then post the prompt again as its own short comment (heading, one line on where to paste it, the `text` code block) so it is easy to find and copy; Jira's `<pre><code class="language-text">` renders it as a code block. Keep the first comment's id so the PR can link to it: `<jira base URL>/browse/$TICKET?focusedCommentId=<comment id>`.
-   - **PR.** Put the scenario write-up, with the same table, in the **PR description**, not a comment, and let `gh` upload the media: it accepts images and videos through `--attach`, and rewrites any `![alt](./<file>)` reference in the body to the uploaded asset. Read the body with `gh pr view --json body -q .body` and keep the author's existing text. Wrap the section in `<!-- pr-playwright:start -->` / `<!-- pr-playwright:end -->` markers under a `## Playwright demo` heading, and replace the text between the markers if they already exist, so re-runs don't stack duplicates; otherwise append the section at the end. Also attach the zip: try `--attach './<TICKET>-playwright.zip#<TICKET>-playwright.zip'` and link it from the run-it-yourself section as `[<TICKET>-playwright.zip](./<TICKET>-playwright.zip)`. If GitHub rejects the zip, link the Jira attachment instead (and, when Jira was skipped too, put the spec in a collapsed `<details>` block as a fenced `ts` code block), and say which route was used. Add a link to the Jira comment that holds the same media (the `focusedCommentId` URL from the Jira step); if the Jira step was skipped or failed, omit it. Write the body to a file whose `./<file>` references resolve from the working directory, run from the temp dir holding the media, then `gh pr edit --body-file <file> --attach './<file>#<alt text>'` once per file (up to 50 per command). Reference each file in the body so it renders where it belongs; an attached file the body doesn't reference is appended at the end. If some attachments fail, `gh` still updates the PR, so check the body afterwards and say which files are missing. A re-run overrides the section (the markers make this the only part of the description that changes), and the new uploads are not deduplicated.
-     - **Then link each image to its permanent URL.** In a private repo, GitHub wraps a plain `![alt](https://github.com/user-attachments/assets/<id>)` in a link to a `private-user-images…?jwt=` URL signed at render time; it expires 5 minutes later, so clicking a screenshot on a page that's been open longer gives a 404. An image you wrap yourself keeps your href, and `github.com/user-attachments/assets/<id>` redirects signed-in viewers to a freshly signed copy on every click. So after the `--attach` edit, read the body back, wrap every embed, and save it again without `--attach`:
-
-       ```bash
-       gh pr view --json body -q .body \
-         | perl -0pe 's{(?<!\[)!\[([^\]]*)\]\((https://github\.com/user-attachments/assets/[^)\s]+)\)}{[![$1]($2)]($2)}g' > linked.md
-       gh pr edit --body-file linked.md
-       ```
-
-       The lookbehind makes it idempotent and it leaves the author's text alone. GitHub strips `target="_blank"` from authored links, so the image opens in the same tab (Cmd-click for a new one); nothing in markdown or HTML can force a new tab. Done when `gh api repos/{owner}/{repo}/pulls/<n> -H "Accept: application/vnd.github.html+json" -q .body_html` shows every screenshot's `<a href>` as `https://github.com/user-attachments/assets/…`, not `private-user-images`. If `gh pr edit` fails with a GraphQL "Something went wrong" error, `PATCH repos/{owner}/{repo}/pulls/<n>` with `--input` a `{"body": …}` JSON file is the REST fallback; if that also returns 500, GitHub is failing, so retry later and tell the user the links are still unwrapped.
-   - **PR line comments.** After the description is updated, post the side-by-sides as review comments on the lines they demonstrate, so a reviewer reading the diff sees each change's effect beside it. Skip this when no scene has `lines`, or when local `HEAD` differs from the PR's `headRefOid` (`gh pr view --json headRefOid`): the line numbers would point at the wrong code, so say so instead.
-     1. Reuse the uploads from the description rather than uploading again: `gh pr view --json body -q .body | grep -oE '!\[[^]]*\]\(https://github.com/user-attachments/assets/[^)]+\)'` prints each embed with its alt text (the scenario title), which maps it back to its scene.
-     2. Delete the previous run's comments (always, on a re-run for the same PR; the Jira ticket is the one place old output is kept): list `gh api --paginate repos/{owner}/{repo}/pulls/<n>/comments`, keep those whose `user.login` is yours (`gh api user -q .login`) and whose body contains `<!-- pr-playwright:`, and `gh api -X DELETE repos/{owner}/{repo}/pulls/comments/<id>` each.
-     3. Write one review to a JSON file and post it with `gh api repos/{owner}/{repo}/pulls/<n>/reviews --input <file>`: `{"commit_id": "<headRefOid>", "event": "COMMENT", "comments": [...]}`, one comment per entry in each scene's `lines`, `{"path", "line", "side", "body"}` (side defaults to `RIGHT`). Each body is `<!-- pr-playwright:<key> -->`, the ✅/❌ and scenario title in bold, the image embed from step 1 wrapped as `[![alt](<url>)](<url>)` (same reason as in the description), then `Before: <before caption> → After: <after caption>`.
-     4. A 422 naming a line that "could not be resolved" means it fell outside the diff's hunks and rejects the whole review: move that comment onto a changed line in the same hunk, or drop it, and post again.
-
-     Done when every scene with `lines` has a comment on each of them; check with the comments list from 2.
-   - **Slack.** Find the user's own Slack ID with `slack_search_users` (their email from the session context), then call `slack_send_message_draft` to that ID, never `slack_send_message`. The draft reads: the PR title and URL, the Jira link, the ✅/❌/⏭️ summary, and a "review this PR" ask. Tell the user the draft is waiting in Slack; they send it themselves.
-   - Report the Jira attachment names (bundle zip included), the PR URL, how many line comments were posted, and that the Slack draft exists. If a destination failed, say which one and why.
+      - *Screenshot*: the scene's `./<TICKET>-<key>.png`, the same reference the write-up uses. Every row has one. Rows may share a scene only when one test truly drives both callers. If a row has no scene, go back to the spec and add one. If the caller can't be driven (e.g. an Airflow DAG outside this repo), play its role in a scene (the request, response and DB row, as for backend changes).
+      - *Diff*: one short sentence on what this PR changes for that caller, e.g. "Accepted. The DAGs don't send it yet."
+      - *Caller*: who or what makes the call (bot, React modal, staff user).
+      - *Call*: the method and path, or the form POST when it isn't the API.
+      - *Auth*: token, session, or permission. Include this column only when the rows differ.
+   4. **Jira comment.** Post `section.md` with `mcp__atlassian__addOrEditJiraIssueComment`. Swap each `./<file>` image for the uploaded attachment as inline media, and point the zip link at its attachment. Then post the reviewer prompt alone as a second short comment, from `node $SKILL_DIR/writeup.ts <spec dir> --prompt --attachment-id <zip id>`: a heading, one line on where to paste it, and the prompt in a `text` code block. Keep the first comment's id for the PR link: `<jira base URL>/browse/$TICKET?focusedCommentId=<comment id>`.
+   5. **PR description.** Add that Jira link to `section.md`, then run `$SKILL_DIR/pr-body.sh $OUT/section.md $OUT`. It puts the section between `<!-- pr-playwright:start/end -->` markers under `## Playwright demo`, replacing an earlier run's section or appending, and never touches the author's text. It uploads every `./<file>` the section references, and wraps each image as `[![alt](url)](url)`. (In private repos, GitHub's own image link expires after 5 minutes; this link redirects to a fresh copy.) It prints the PR URL.
+      - Exit 3 lists the files GitHub rejected. If the zip is one of them, rerun with the zip link pointing at the Jira attachment. When Jira was skipped too, put the spec in a collapsed `<details>` block as a fenced `ts` code block instead. Say which route was used.
+      - A warning about `private-user-images` links means GitHub is failing. Retry later, and tell the user the links are still unwrapped.
+   6. **PR line comments.** Run `node $SKILL_DIR/pr-comments.ts app/frontend/app/tests/pr/$TICKET`. For each scene with `lines`, it posts the image from the description (matched by alt text) as review comments on those lines. Before posting, it deletes this skill's comments from the previous run. If local HEAD isn't the PR's head, it posts nothing and exits 1; report that the line numbers would be wrong. A 422 naming a line that "could not be resolved" means the line falls outside the diff's hunks. Move that `lines` entry to a changed line in the same hunk, or drop it, then rerun.
+   7. **Slack.** Find the user's own Slack ID with `slack_search_users` (their email from the session context), then call `slack_send_message_draft` to that ID, never `slack_send_message`. The draft reads: the PR title and URL, the Jira link, the ✅/❌/⏭️ summary, and a "review this PR" ask. Tell the user the draft is waiting in Slack; they send it themselves.
+   8. Report the Jira attachment names (bundle zip included), the PR URL, how many line comments were posted, and that the Slack draft exists. If a destination failed, say which one and why.
 
 ## Spec rules
 
@@ -195,19 +139,16 @@ Never record video unless the user explicitly asks for a video or recording. Scr
 | `checkpoint(page, name)` | Attaches a full-page screenshot to the HTML report. |
 | `dismissDialogs(page)` | Presses Escape until no dialog is visible. |
 | `PHASE` | `"before"`, `"after"`, or `undefined` (plain run), from `PR_PHASE`. |
-| `shoot(page, locator, scene)` | Element screenshot attached to the report. Always records the scene (steps, `api`, `lines`, captions) in `shots/scenes.json`; with `PHASE` set, also saves `shots/<PHASE>/<key>.png` for `compose.ts`. |
+| `shoot(page, locator, scene)` | Element screenshot attached to the report and saved to `shots/<PHASE or plain>/<key>.png`. Records the scene (steps, `api`, `lines`, captions), its test's title, and its video path in `shots/scenes.json`. The Publish scripts match scenes to results by that title. |
 | `highlight(locator, { color, note })` | Outlines every match and appends a coloured badge. Returns the match count. |
 
 Change the harness in `$SKILL_DIR`, never in `tests/pr/`: `setup.sh` overwrites those copies on every run.
 
 ## Gotchas
 
-- **Keep the env var:** without `PW_DISABLE_TS_ESM=1`, Playwright hangs indefinitely, even for `--list`. With it, Node 24 loads the specs natively, which is why the type-stripping rules exist.
-- **Always pass a spec path.** Loading the whole `tests/` dir can die on unrelated files: a git-excluded local spec with `test.use({ video })` inside a `describe` fails with "forces a new worker". Keep any `test.use` at file top level.
-- **`--reporter=line` alone replaces the config's `html` reporter** and no report gets written. Keep `line,html`.
-- **Keep `PW_TEST_HTML_REPORT_OPEN=never`.** Otherwise, after any failure, the `html` reporter serves the report and blocks until Ctrl+C, so the command never exits.
+- **Run Playwright through `run.sh`.** Its flags are each load-bearing. Without `PW_DISABLE_TS_ESM=1`, Playwright hangs, even for `--list`; with it, Node 24 loads the specs natively, which is why the type-stripping rules exist. A run without the spec path loads all of `tests/` and can die on unrelated local specs. `PW_TEST_HTML_REPORT_OPEN=never` stops a failed run from serving its report and blocking.
 - **Log in with `loginAs`.** `POST /api/rest-auth/login/` with `{email, password}` returns 500 (the throttle reads `request.data["username"]`). The UI login is throttled at 40 attempts per hour, keyed by IP alone: the frontend sends `email`, so the throttle's `username` is empty, and the on-success reset never clears that key. `loginAs` reuses a saved session so that repeated runs don't trip it.
-- **Ports differ per worktree.** `setup.sh` finds the Django container mounting this checkout and the node dev server whose cwd is its frontend, then writes `tests/pr/stack.json` and a `tests/pr/playwright.config.ts` whose `baseURL` is that dev server. Always run with `-c tests/pr/playwright.config.ts`, or specs hit the repo default `:3000`. The dev server has no API proxy, so raw API calls need `API_BASE`.
+- **Ports differ per worktree.** `setup.sh` finds the Django container mounting this checkout and the node dev server whose cwd is its frontend, then writes `tests/pr/stack.json` and a `tests/pr/playwright.config.ts` whose `baseURL` is that dev server. `run.sh` passes `-c tests/pr/playwright.config.ts`; without it, specs hit the repo default `:3000`. The dev server has no API proxy, so raw API calls need `API_BASE`.
 - **`toBeVisible()` ignores occlusion.** An AI Email output modal sat over the tag being asserted: the test passed, but the screenshot showed only the modal.
 - **antd patterns:**
   - "Actions" and "N Insights Selected" menus open on **hover**, not click.
@@ -221,5 +162,4 @@ Change the harness in `$SKILL_DIR`, never in `tests/pr/`: `setup.sh` overwrites 
 - **Edit mode isn't on the intfeeds page.** `/intfeeds/.../opportunity/:id` hardcodes `OpportunityTypeEnum.INDICATOR`, so its Edit toggle never renders, and `/opportunities/:id` redirects home. As `staff`, open the intfeeds page, read the "Original Opportunity" link's `href` (`/intrpt/opportunity?opportunity_id=…&team_id=<opportunity's own team>`), `page.goto` it, then click the "Edit" button.
 - **`Insight.display_date` is NOT NULL.** An empty Date can't happen; don't build a scene around it.
 - **Snapshot-wide ORM queries take minutes.** Narrow first (`.order_by("-id").values_list("id", flat=True)[:500]` with team and status filters), then inspect the slice in Python.
-- **`--reporter=line` output is full of `ESC[1A` escapes.** To summarise a run, grep for `[0-9]+ (passed|failed)` instead of filtering out escape lines.
 - **REX answers never reach Django from the browser.** The browser calls rex-agent on :5555 (usually not running), and rex-agent then calls Django. Treat REX outcomes as unobservable unless rex-agent is up.

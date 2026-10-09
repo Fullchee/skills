@@ -52,19 +52,24 @@ exclude="$(git rev-parse --git-path info/exclude)"
 grep -qxF "/app/frontend/app/tests/pr/" "$exclude" 2>/dev/null ||
     echo "/app/frontend/app/tests/pr/" >>"$exclude"
 
+branch="$(git rev-parse --abbrev-ref HEAD)"
 ticket_pattern='[A-Z][A-Z0-9]+-[0-9]+'
 ticket="$(grep -oE "$ticket_pattern" <<<"$*" | head -1 || true)"
-[[ -n "$ticket" ]] || ticket="$(grep -oE "$ticket_pattern" <<<"$(git rev-parse --abbrev-ref HEAD)" | head -1 || true)"
+[[ -n "$ticket" ]] || ticket="$(grep -oE "$ticket_pattern" <<<"$branch" | head -1 || true)"
 [[ -n "$ticket" ]] || { echo "no ticket in branch name; pass one: setup.sh DEV-1234" >&2; exit 1; }
-base="$(gh pr view --json baseRefName -q .baseRefName 2>/dev/null || echo main)"
+# One gh call answers the Publish step's questions too: is there a PR, and is local HEAD what it shows.
+read -r base pr head_oid < <(gh pr view --json baseRefName,number,headRefOid \
+    -q '"\(.baseRefName) \(.number) \(.headRefOid)"' 2>/dev/null || echo "main none none")
+pushed="$([[ "$head_oid" == "$(git rev-parse HEAD)" ]] && echo yes || echo no)"
+jira="$([[ -n "${JIRA_EMAIL:-}" && -n "${JIRA_API_TOKEN:-}" && -n "${JIRA_BASE_URL:-}" ]] && echo env || echo missing)"
 
 mkdir -p "$frontend/tests/pr/$ticket"
 # Skipped when run from an unzipped bundle (bundle.sh), where $skill is already tests/pr/.
 if [[ "$skill" != "$frontend/tests/pr" ]]; then
-    cp "$skill/support.ts" "$skill/compose.ts" "$frontend/tests/pr/"
-    cp "$skill/reset-local-password.sh" "$skill/before-after.sh" "$frontend/tests/pr/"
+    cp "$skill/support.ts" "$skill/compose.ts" "$skill/results.ts" "$frontend/tests/pr/"
+    cp "$skill/reset-local-password.sh" "$skill/before-after.sh" "$skill/run.sh" "$frontend/tests/pr/"
 fi
-chmod +x "$frontend/tests/pr/reset-local-password.sh" "$frontend/tests/pr/before-after.sh"
+chmod +x "$frontend/tests/pr/"*.sh
 
 cat >"$frontend/tests/pr/stack.json" <<JSON
 {"container": "$container", "apiBase": "$api_base", "webBase": "http://localhost:$web_port"}
@@ -83,5 +88,9 @@ TS
 echo "TICKET=$ticket"
 echo "STACK=$container api=$api_base web=http://localhost:$web_port"
 echo "BASE=$base"
+echo "BRANCH=$branch"
+echo "PR=$pr"
+echo "HEAD_PUSHED=$pushed"
+echo "JIRA=$jira"
 echo "CONFIG=tests/pr/playwright.config.ts"
 echo "SPEC_DIR=app/frontend/app/tests/pr/$ticket"

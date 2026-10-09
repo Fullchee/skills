@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Packs a ticket's spec with everything needed to run it into a zip that unpacks at app/frontend/app.
 # Usage: bundle.sh TICKET OUT_DIR   (run from the repo root, after setup.sh)
-# The zip holds tests/pr/{setup.sh,support.ts,reset-local-password.sh} and tests/pr/TICKET/TICKET.spec.ts.
+# The zip holds tests/pr/{setup.sh,run.sh,support.ts,results.ts,reset-local-password.sh} and tests/pr/TICKET/TICKET.spec.ts.
 # stack.json and playwright.config.ts are left out: they are per-checkout, and setup.sh regenerates them.
 set -euo pipefail
 
@@ -15,8 +15,9 @@ spec="$frontend/tests/pr/$ticket/$ticket.spec.ts"
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 mkdir -p "$stage/tests/pr/$ticket"
-cp "$skill/setup.sh" "$skill/support.ts" "$skill/reset-local-password.sh" "$stage/tests/pr/"
+cp "$skill/setup.sh" "$skill/run.sh" "$skill/support.ts" "$skill/results.ts" "$skill/reset-local-password.sh" \
+    "$stage/tests/pr/"
 cp "$spec" "$stage/tests/pr/$ticket/"
-chmod +x "$stage/tests/pr/setup.sh" "$stage/tests/pr/reset-local-password.sh"
+chmod +x "$stage/tests/pr/"*.sh
 (cd "$stage" && zip -qr "$out/$ticket-playwright.zip" tests)
 echo "$out/$ticket-playwright.zip"

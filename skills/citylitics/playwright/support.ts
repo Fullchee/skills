@@ -153,26 +153,32 @@ export interface Scene {
     after: string; // caption for this branch's side
 }
 
+// What shoot() writes to scenes.json: the scene plus the test that recorded it (so the Publish
+// scripts can match it to its pass/fail result) and the test's video, when one is recorded.
+export interface RecordedScene extends Scene {
+    test: string;
+    video?: string;
+}
+
 // Element screenshot attached to the report. The scene (steps, API call, captions) is always
-// recorded in <spec dir>/shots/scenes.json for compose.ts and the Publish step; with PHASE set,
-// the PNG also goes to shots/<PHASE>/<key>.png. Element shots, because app pages scroll an
-// inner container and fullPage cuts off.
+// recorded in <spec dir>/shots/scenes.json for compose.ts and the Publish step, and the PNG goes
+// to shots/<PHASE or "plain">/<key>.png. Element shots, because app pages scroll an inner
+// container and fullPage cuts off.
 export async function shoot(page: Page, target: Locator, scene: Scene): Promise<void> {
     await dismissDialogs(page);
     const label = `${PHASE ?? "shot"}: ${scene.key}`;
     const body = await target.screenshot();
     await test.info().attach(label, { body, contentType: "image/png" });
     const shots = `${dirname(test.info().file)}/shots`;
-    mkdirSync(shots, { recursive: true });
-    if (PHASE) {
-        mkdirSync(`${shots}/${PHASE}`, { recursive: true });
-        writeFileSync(`${shots}/${PHASE}/${scene.key}.png`, body);
-    }
+    mkdirSync(`${shots}/${PHASE ?? "plain"}`, { recursive: true });
+    writeFileSync(`${shots}/${PHASE ?? "plain"}/${scene.key}.png`, body);
     const index = `${shots}/scenes.json`;
-    const scenes: Record<string, Scene> = existsSync(index)
+    const scenes: Record<string, RecordedScene> = existsSync(index)
         ? JSON.parse(readFileSync(index, "utf8"))
         : {};
-    scenes[scene.key] = scene;
+    // The runner saves the video here when the context closes (page.video().path() is a temp file).
+    const video = page.video() ? test.info().outputPath("video.webm") : undefined;
+    scenes[scene.key] = { ...scene, test: test.info().title, video };
     writeFileSync(index, JSON.stringify(scenes, null, 2));
 }
 
