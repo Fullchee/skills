@@ -11,24 +11,24 @@ metadata:
 
 Turn the branch's Jira ticket plus its PR diff into throwaway Playwright specs, run them against the local stack, and report each scenario. The default output is screenshots (side-by-sides for before/after); video is opt-in, see [Video](#video-opt-in). Paths are relative to the repo root. Nothing gets committed. The last step publishes the media to Jira and the PR and drafts a Slack message to the user.
 
-The harness lives beside this file:
+The skill's files are grouped by when they run:
 
-- `setup.sh`: preflight, and installs the run-time files into `app/frontend/app/tests/pr/`.
-- `run.sh`: runs a ticket's specs with the flags they always need and prints ✅/❌ per test.
-- `support.ts`: login, Django shell, screenshots, before/after shots, and the scene record (steps, API call).
-- `results.ts`: reads the run's JSON results and recorded scenes; `node results.ts <spec dir>` prints the summary.
-- `reset-local-password.sh`: called by `loginAs`.
-- `before-after.sh`: runs the specs on the base branch, then on the PR's branch (all changes, backend included), then `compose.ts`.
-- `compose.ts`: lays each before/after pair side by side under the scene's steps, API box, and captions.
-- `example.spec.ts`: a worked example (DEV-4896).
-
-Publish scripts, run from `$SKILL_DIR` at the repo root: `collect.sh` (media + `bundle.sh` zip), `jira-attach.sh`, `writeup.ts` (scenario sections, plus `run-yourself.md` and `reviewer-prompt.txt` filled in), `pr-body.sh`, `pr-comments.ts`. Each one's header comment gives its usage.
+- `harness/`: copied into `app/frontend/app/tests/pr/` by `setup.sh` and run from there.
+  - `setup.sh`: preflight, and installs the run-time files into `app/frontend/app/tests/pr/`.
+  - `run.sh`: runs a ticket's specs with the flags they always need and prints ✅/❌ per test.
+  - `support.ts`: login, Django shell, screenshots, before/after shots, and the scene record (steps, API call).
+  - `results.ts`: reads the run's JSON results and recorded scenes; `node results.ts <spec dir>` prints the summary.
+  - `reset-local-password.sh`: called by `loginAs`.
+  - `before-after.sh`: runs the specs on the base branch, then on the PR's branch (all changes, backend included), then `compose.ts`.
+  - `compose.ts`: lays each before/after pair side by side under the scene's steps, API box, and captions.
+- `examples/example.spec.ts`: a worked example (DEV-4896).
+- `publish/`: the Publish scripts, run from the repo root: `collect.sh` (media + `bundle.sh` zip), `jira-attach.sh`, `writeup.ts` (scenario sections, plus `templates/run-yourself.md` and `templates/reviewer-prompt.txt` filled in), `pr-body.sh`, `pr-comments.ts`. Each one's header comment gives its usage.
 
 `$SKILL_DIR` below means this skill's base directory, shown as "Base directory for this skill" when it loads.
 
 ## Steps
 
-1. **Preflight.** From the repo root, run `$SKILL_DIR/setup.sh [TICKET]`. Pass only a ticket key (or nothing, to take it from the branch name), never the user's request text.
+1. **Preflight.** From the repo root, run `$SKILL_DIR/harness/setup.sh [TICKET]`. Pass only a ticket key (or nothing, to take it from the branch name), never the user's request text.
    - If it exits non-zero, relay its bullet list to the user and stop.
    - On success it prints `TICKET`, `BASE`, `STACK`, `CONFIG`, `SPEC_DIR`, and, for Publish, `BRANCH`, `PR` (number or `none`), `HEAD_PUSHED` (`yes` when local HEAD is the PR's head), and `JIRA` (`env` when the `JIRA_*` vars are set). It has also copied the harness into `app/frontend/app/tests/pr/` and added `tests/pr/` to `.git/info/exclude`.
    - Note whether the user wants **before/after** comparisons ("before and after", "side by side", "compared to main"). That switches on the extra rules marked *(before/after)* below.
@@ -48,7 +48,7 @@ Publish scripts, run from `$SKILL_DIR` at the repo root: `collect.sh` (media + `
    - Delegate to an Explore agent when there are more than about 3 flows.
    - Pick the role per scenario. `user` is the default for anything a customer does: staff get 401 on feedback, and like, bullseye, and Add to List are disabled for them.
 
-5. **Write** `$SPEC_DIR/$TICKET.spec.ts` following [Spec rules](#spec-rules). Model it on `example.spec.ts`.
+5. **Write** `$SPEC_DIR/$TICKET.spec.ts` following [Spec rules](#spec-rules). Model it on `examples/example.spec.ts`.
 
 6. **Run and iterate** with `app/frontend/app/tests/pr/run.sh $TICKET`. It prints ✅/❌ per test with the first error line; the full output is in `tests/pr/$TICKET/run.log`.
 
@@ -68,10 +68,10 @@ Publish scripts, run from `$SKILL_DIR` at the repo root: `collect.sh` (media + `
 
 9. **Publish.** Skip this step if no scenario passed or failed (all ⏭️), or if `setup.sh` printed `PR=none`. Work in a new temp dir, `$OUT`. Run each script from the repo root unless noted.
 
-   1. **Collect.** `$SKILL_DIR/collect.sh $TICKET $OUT` (add `--video` only if the user asked for video). It copies each scene's image to `$OUT/<TICKET>-<key>.png`: the side-by-side after before/after, otherwise the plain shot. It also writes `<TICKET>-playwright.zip`, the spec plus every harness file it needs, which unpacks into `app/frontend/app/tests/pr/`. `stack.json` and `playwright.config.ts` are left out of the zip because they hold per-checkout ports; the bundled `setup.sh` regenerates them.
-   2. **Attach to Jira.** When `JIRA=env`, run `$SKILL_DIR/jira-attach.sh $TICKET $OUT/*`. It prints `<file>\t<attachment id>` per file. Otherwise use the Atlassian MCP `uploadAttachmentToJiraIssue` (find it with `mcp__atlassian__discover`). If neither works, say so and skip Jira. Note the zip's attachment id.
+   1. **Collect.** `$SKILL_DIR/publish/collect.sh $TICKET $OUT` (add `--video` only if the user asked for video). It copies each scene's image to `$OUT/<TICKET>-<key>.png`: the side-by-side after before/after, otherwise the plain shot. It also writes `<TICKET>-playwright.zip`, the spec plus every harness file it needs, which unpacks into `app/frontend/app/tests/pr/`. `stack.json` and `playwright.config.ts` are left out of the zip because they hold per-checkout ports; the bundled `setup.sh` regenerates them.
+   2. **Attach to Jira.** When `JIRA=env`, run `$SKILL_DIR/publish/jira-attach.sh $TICKET $OUT/*`. It prints `<file>\t<attachment id>` per file. Otherwise use the Atlassian MCP `uploadAttachmentToJiraIssue` (find it with `mcp__atlassian__discover`). If neither works, say so and skip Jira. Note the zip's attachment id.
       **Never delete or edit anything on the ticket, even on a re-run:** earlier attachments and comments stay as history, and each run adds new ones.
-   3. **Write up.** Run `node $SKILL_DIR/writeup.ts app/frontend/app/tests/pr/$TICKET --attachment-id <zip id>`, adding `--video` if collected. It prints one section per scenario: ✅/❌ heading, the scene's numbered `steps`, the **API:** line, the image as `![<title>](./<TICKET>-<key>.png)`, and the error for ❌. It ends with the run-it-yourself section. Without a Jira zip id, leave the flag out and say the section was skipped. Write `$OUT/section.md` with these parts, in order:
+   3. **Write up.** Run `node $SKILL_DIR/publish/writeup.ts app/frontend/app/tests/pr/$TICKET --attachment-id <zip id>`, adding `--video` if collected. It prints one section per scenario: ✅/❌ heading, the scene's numbered `steps`, the **API:** line, the image as `![<title>](./<TICKET>-<key>.png)`, and the error for ❌. It ends with the run-it-yourself section. Without a Jira zip id, leave the flag out and say the section was skipped. Write `$OUT/section.md` with these parts, in order:
       - a one-line summary of what was compared (the endpoint or page, and the PR number)
       - the **Who calls what, from where** table (below)
       - a ⏭️ heading and reason for each scenario with no test
@@ -88,11 +88,11 @@ Publish scripts, run from `$SKILL_DIR` at the repo root: `collect.sh` (media + `
       - *Caller*: who or what makes the call (bot, React modal, staff user).
       - *Call*: the method and path, or the form POST when it isn't the API.
       - *Auth*: token, session, or permission. Include this column only when the rows differ.
-   4. **Jira comment.** Post `section.md` with `mcp__atlassian__addOrEditJiraIssueComment`. Swap each `./<file>` image for the uploaded attachment as inline media, and point the zip link at its attachment. Then post the reviewer prompt alone as a second short comment, from `node $SKILL_DIR/writeup.ts <spec dir> --prompt --attachment-id <zip id>`: a heading, one line on where to paste it, and the prompt in a `text` code block. Keep the first comment's id for the PR link: `<jira base URL>/browse/$TICKET?focusedCommentId=<comment id>`.
-   5. **PR description.** Add that Jira link to `section.md`, then run `$SKILL_DIR/pr-body.sh $OUT/section.md $OUT`. It puts the section between `<!-- pr-playwright:start/end -->` markers under `## Playwright demo`, replacing an earlier run's section or appending, and never touches the author's text. It uploads every `./<file>` the section references, and wraps each image as `[![alt](url)](url)`. (In private repos, GitHub's own image link expires after 5 minutes; this link redirects to a fresh copy.) It prints the PR URL.
+   4. **Jira comment.** Post `section.md` with `mcp__atlassian__addOrEditJiraIssueComment`. Swap each `./<file>` image for the uploaded attachment as inline media, and point the zip link at its attachment. Then post the reviewer prompt alone as a second short comment, from `node $SKILL_DIR/publish/writeup.ts <spec dir> --prompt --attachment-id <zip id>`: a heading, one line on where to paste it, and the prompt in a `text` code block. Keep the first comment's id for the PR link: `<jira base URL>/browse/$TICKET?focusedCommentId=<comment id>`.
+   5. **PR description.** Add that Jira link to `section.md`, then run `$SKILL_DIR/publish/pr-body.sh $OUT/section.md $OUT`. It puts the section between `<!-- pr-playwright:start/end -->` markers under `## Playwright demo`, replacing an earlier run's section or appending, and never touches the author's text. It uploads every `./<file>` the section references, and wraps each image as `[![alt](url)](url)`. (In private repos, GitHub's own image link expires after 5 minutes; this link redirects to a fresh copy.) It prints the PR URL.
       - Exit 3 lists the files GitHub rejected. If the zip is one of them, rerun with the zip link pointing at the Jira attachment. When Jira was skipped too, put the spec in a collapsed `<details>` block as a fenced `ts` code block instead. Say which route was used.
       - A warning about `private-user-images` links means GitHub is failing. Retry later, and tell the user the links are still unwrapped.
-   6. **PR line comments.** Run `node $SKILL_DIR/pr-comments.ts app/frontend/app/tests/pr/$TICKET`. For each scene with `lines`, it posts the image from the description (matched by alt text) as review comments on those lines. Before posting, it deletes this skill's comments from the previous run. If local HEAD isn't the PR's head, it posts nothing and exits 1; report that the line numbers would be wrong. A 422 naming a line that "could not be resolved" means the line falls outside the diff's hunks. Move that `lines` entry to a changed line in the same hunk, or drop it, then rerun.
+   6. **PR line comments.** Run `node $SKILL_DIR/publish/pr-comments.ts app/frontend/app/tests/pr/$TICKET`. For each scene with `lines`, it posts the image from the description (matched by alt text) as review comments on those lines. Before posting, it deletes this skill's comments from the previous run. If local HEAD isn't the PR's head, it posts nothing and exits 1; report that the line numbers would be wrong. A 422 naming a line that "could not be resolved" means the line falls outside the diff's hunks. Move that `lines` entry to a changed line in the same hunk, or drop it, then rerun.
    7. **Slack.** Find the user's own Slack ID with `slack_search_users` (their email from the session context), then call `slack_send_message_draft` to that ID, never `slack_send_message`. The draft reads: the PR title and URL, the Jira link, the ✅/❌/⏭️ summary, and a "review this PR" ask. Tell the user the draft is waiting in Slack; they send it themselves.
    8. Report the Jira attachment names (bundle zip included), the PR URL, how many line comments were posted, and that the Slack draft exists. If a destination failed, say which one and why.
 
@@ -142,7 +142,7 @@ Never record video unless the user explicitly asks for a video or recording. Scr
 | `shoot(page, locator, scene)` | Element screenshot attached to the report and saved to `shots/<PHASE or plain>/<key>.png`. Records the scene (steps, `api`, `lines`, captions), its test's title, and its video path in `shots/scenes.json`. The Publish scripts match scenes to results by that title. |
 | `highlight(locator, { color, note })` | Outlines every match and appends a coloured badge. Returns the match count. |
 
-Change the harness in `$SKILL_DIR`, never in `tests/pr/`: `setup.sh` overwrites those copies on every run.
+Change the harness in `$SKILL_DIR/harness/`, never in `tests/pr/`: `setup.sh` overwrites those copies on every run.
 
 ## Gotchas
 

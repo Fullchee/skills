@@ -1,0 +1,8 @@
+Run the Playwright scenarios for {{TICKET}} locally in the Playwright UI.
+
+1. Make sure I'm on branch {{BRANCH}} in this watrhub-django checkout.
+2. Using the Atlassian MCP server, download the attachment {{TICKET}}-playwright.zip from Jira issue {{TICKET}} (attachment id {{ATTACHMENT_ID}}; use downloadJiraIssueAttachment and run the curl command it returns). Put the zip in a new empty temp directory, not in the repo.
+3. Unzip it into app/frontend/app so it creates app/frontend/app/tests/pr/ (setup.sh, run.sh, support.ts, results.ts, reset-local-password.sh, {{TICKET}}/{{TICKET}}.spec.ts). It is git-excluded by setup.sh, so nothing should show up in git status.
+4. From the repo root run app/frontend/app/tests/pr/setup.sh {{TICKET}}. It checks that the Django container (make start-backend) and the frontend dev server (cd app/frontend/app && pnpm start) are running from this checkout, and writes tests/pr/stack.json and tests/pr/playwright.config.ts. If it reports problems, tell me what to start and wait; don't start long-running servers without asking.
+5. Run app/frontend/app/tests/pr/run.sh {{TICKET}} --ui (it sets PW_DISABLE_TS_ESM=1, without which Playwright hangs, and passes the spec path).
+6. Tell me when the UI is open, and summarise any failing scenario.
