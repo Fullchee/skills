@@ -76,7 +76,7 @@ Base it on the plan TLDR and the diff, not the Jira summary.
 
 ### 6. Update the PR
 
-The PR is guaranteed to exist (Step 1 exits otherwise). First save the current PR body (`gh pr view --json body -q .body`) and extract the Playwright demo section (the `pr-playwright` heading and everything under it, up to the next heading of the same or higher level). Then invoke the `create-pr` skill with the argument `update` to regenerate the PR body from the current diff and the plan file. The regenerated body must keep the Playwright demo section **exactly as it was** — never rewrite, reformat, or drop it. If the regenerated body lacks it, re-insert the saved section verbatim at its original position; if the PR had none, don't add one. Then set the title from Step 5, and make the body's first line `# <title>` to match:
+The PR is guaranteed to exist (Step 1 exits otherwise). First save the current PR body (`gh pr view --json body -q .body`) and extract the Playwright demo section (the `playwright` heading and everything under it, up to the next heading of the same or higher level). Then invoke the `create-pr` skill with the argument `update` to regenerate the PR body from the current diff and the plan file. The regenerated body must keep the Playwright demo section **exactly as it was** — never rewrite, reformat, or drop it. If the regenerated body lacks it, re-insert the saved section verbatim at its original position; if the PR had none, don't add one. Then set the title from Step 5, and make the body's first line `# <title>` to match:
 
 ```
 gh pr edit --title "<title>"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Preflight for pr-playwright: finds the local stack serving this checkout (any ports), then installs
+# Preflight for playwright: finds the local stack serving this checkout (any ports), then installs
 # the harness into tests/pr/ and prints the ticket, diff base, and spec dir.
 # Usage: setup.sh [TICKET-ID]   (any other argument text is ignored; the ticket defaults to the branch's)
 set -euo pipefail
@@ -43,7 +43,7 @@ if [[ -n "$web_port" ]]; then
 fi
 
 if ((${#problems[@]})); then
-    printf 'pr-playwright preflight failed:\n' >&2
+    printf 'playwright preflight failed:\n' >&2
     printf '  - %s\n' "${problems[@]}" >&2
     exit 1
 fi

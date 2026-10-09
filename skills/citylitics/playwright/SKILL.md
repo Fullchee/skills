@@ -1,5 +1,5 @@
 ---
-name: pr-playwright
+name: playwright
 description: Generate and run Playwright specs that exercise the current PR's Jira scenarios against the local app, capturing screenshots and a trace (optionally annotated before/after side-by-sides against the base branch) so the change can be seen. Records video only when the user explicitly asks for a video or recording. Use when asked to demo, visually check, e2e-test, or screenshot before/after for a PR or ticket.
 user-invocable: true
 argument-hint: "[TICKET-ID (default: from branch name)]"

@@ -12,7 +12,7 @@
       "skills": [
         "./skills/citylitics/address-pr-comments",
         "./skills/citylitics/jira",
-        "./skills/citylitics/pr-playwright",
+        "./skills/citylitics/playwright",
         "./skills/citylitics/sync-pr"
       ]
     },
@@ -21,7 +21,6 @@
       "source": "./",
       "description": "Generic skills for Fullchee Zhang",
       "skills": [
-        "./skills/generic/playwright-video",
         "./skills/generic/todo"
       ]
     }
