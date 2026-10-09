@@ -148,6 +148,7 @@ export interface Scene {
     steps: string[]; // what the test does, as a person would repeat it: "Log in as user (...)", "Go to /...", "Click ..."
     api?: ApiCall;
     lines?: DiffLine[]; // the changed lines this scene demonstrates
+    paths?: string[]; // every PR-changed file on this flow's path; a re-run reshoots the scene when one changes
 
     before: string; // caption for the base-branch side
     after: string; // caption for this branch's side

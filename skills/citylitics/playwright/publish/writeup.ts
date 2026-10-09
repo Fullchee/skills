@@ -3,14 +3,17 @@
 // ./<TICKET>-<key>.png, the names collect.sh gives them, which `gh pr edit --attach` rewrites on upload.
 // Usage (from the repo root):
 //   node writeup.ts <spec dir> [--video] [--attachment-id N [--zip-link URL]]   scenario sections (+ run-it-yourself)
+//     [--changed k1,k2]   a re-run's Jira comment: scenes not in the list get one line linking the
+//                         comment that last showed them (from last-run.json) instead of their image
 //   node writeup.ts <spec dir> --prompt --attachment-id N                         the reviewer prompt alone
 // The ticket is the spec dir's name. ⏭️ scenarios have no test, so add them by hand.
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 import { mark, outcomes, resultsFile, scenes } from "../harness/results.ts";
+import type { LastRun } from "../rerun/record.ts";
 
 const { values, positionals } = parseArgs({
     allowPositionals: true,
@@ -19,6 +22,7 @@ const { values, positionals } = parseArgs({
         prompt: { type: "boolean" },
         "attachment-id": { type: "string" },
         "zip-link": { type: "string" },
+        changed: { type: "string" },
     },
 });
 const specDir = resolve(positionals[0] ?? ".");
@@ -47,9 +51,18 @@ if (!file) throw new Error(`no results.json under ${specDir}: run the specs with
 const ran = outcomes(file);
 const recorded = scenes(specDir, ran);
 const sections: string[] = [];
+const changed = values.changed ? new Set(values.changed.split(",")) : undefined;
+const stateFile = `${specDir}/last-run.json`;
+const last = changed && existsSync(stateFile) ? (JSON.parse(readFileSync(stateFile, "utf8")) as LastRun) : undefined;
 
 for (const scene of recorded) {
     const outcome = ran.find((o) => o.title === scene.test);
+    if (changed && !changed.has(scene.key)) {
+        const earlier = last?.scenes[scene.key];
+        const where = earlier?.jira ? `; screenshot in [the earlier comment](${earlier.jira})` : "";
+        sections.push(`#### ${mark(outcome)} ${scene.title}\n\n_Unchanged since ${earlier?.sha.slice(0, 7) ?? "the last run"}${where}._\n`);
+        continue;
+    }
     const lines = [`#### ${mark(outcome)} ${scene.title}`, ""];
     lines.push(...scene.steps.map((step, i) => `${i + 1}. ${step}`), "");
     if (scene.api) lines.push(`**API:** ${scene.api.who} → \`${scene.api.call}\`, from ${scene.api.from}`, "");

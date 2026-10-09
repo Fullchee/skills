@@ -3,16 +3,21 @@
 # and backend) reverted to the merge base, then PR_PHASE=after on HEAD. The dev server and Django
 # reload in between.
 # Then composes shots/{before,after}/*.png into side-by-side/*.png and side-by-side/index.html.
-# Usage: tests/pr/before-after.sh <TICKET> [BASE]   (BASE defaults to the PR's base branch, else main)
+# Usage: tests/pr/before-after.sh <TICKET> [BASE] [playwright args, e.g. -g "Scenario 2"]
+#   BASE defaults to the PR's base branch, else main. With playwright args (a re-run of some scenes),
+#   the other scenes keep their shots, scenes.json entries, and results.
 set -euo pipefail
 
-ticket="${1:?usage: before-after.sh <TICKET> [BASE]}"
+ticket="${1:?usage: before-after.sh <TICKET> [BASE] [playwright args]}"
+shift
+base_arg=""
+[[ $# -gt 0 && "$1" != -* ]] && { base_arg="$1"; shift; }
 repo="$(git rev-parse --show-toplevel)"
 cd "$repo/app/frontend/app"
 web_base="$(node -p 'require("./tests/pr/stack.json").webBase')"
 api_base="$(node -p 'require("./tests/pr/stack.json").apiBase')"
 spec_dir="tests/pr/$ticket"
-base="${2:-$(gh pr view --json baseRefName -q .baseRefName 2>/dev/null || echo main)}"
+base="${base_arg:-$(gh pr view --json baseRefName -q .baseRefName 2>/dev/null || echo main)}"
 merge_base="$(git merge-base "$base" HEAD)"
 
 # Everything the PR changed under app/, so the before phase is the base branch as a whole.
@@ -47,22 +52,23 @@ wait_for_rebuild() {
 }
 
 run_phase() {
-    rm -rf "$spec_dir/shots/$1" "$spec_dir/report-$1"
-    PR_PHASE="$1" tests/pr/run.sh "$ticket" || status=1
+    (($# > 1)) || rm -rf "$spec_dir/shots/$1"
+    rm -rf "$spec_dir/report-$1"
+    PR_PHASE="$1" tests/pr/run.sh "$ticket" "${@:2}" || status=1
     cp -R playwright-report "$spec_dir/report-$1"
 }
 
 trap 'checkout_at HEAD' EXIT
 status=0
-rm -f "$spec_dir/shots/scenes.json"
+(($#)) || rm -f "$spec_dir/shots/scenes.json"
 
 checkout_at "$merge_base"
 wait_for_rebuild
-run_phase before
+run_phase before "$@"
 
 checkout_at HEAD
 wait_for_rebuild
-run_phase after
+run_phase after "$@"
 
 PW_DISABLE_TS_ESM=1 node tests/pr/compose.ts "$spec_dir" "$ticket"
 exit "$status"

@@ -1,7 +1,8 @@
 // Reads the JSON reports run.sh writes (<spec dir>/results[-<phase>].json) and the scenes shoot()
 // recorded, so the Publish scripts know each scenario's ✅/❌ without re-reading the run log.
 // Usage (prints a one-line-per-test summary): node results.ts <spec dir | results.json>
-import { existsSync, readFileSync, statSync } from "node:fs";
+//        (run.sh, after a -g run):            node results.ts --merge <prev.json> <results.json> <list.json>
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 
 import type { RecordedScene } from "./support.ts";
 
@@ -62,7 +63,20 @@ export function scenes(specDir: string, ran: Outcome[]): RecordedScene[] {
 
 export const mark = (outcome?: Outcome) => (outcome?.passed ? "✅" : "❌");
 
-if (import.meta.main) {
+// After a run filtered with -g, rewrites NEXT to hold every test the spec still has (LIST, from
+// `--list --reporter=json`): its own result when it just ran, else PREV's. A flat report, which is all
+// outcomes() reads, in the spec's test order.
+export function merge(prev: string, next: string, list: string): void {
+    const read = (file: string) => [...specsOf((JSON.parse(readFileSync(file, "utf8")) as { suites: Suite[] }).suites)];
+    const latest = new Map([...read(prev), ...read(next)].map((spec) => [spec.title, spec]));
+    const specs = read(list).flatMap((spec) => latest.get(spec.title) ?? []);
+    writeFileSync(next, JSON.stringify({ suites: [{ specs }] }, null, 2));
+}
+
+if (import.meta.main && process.argv[2] === "--merge") {
+    const [prev, next, list] = process.argv.slice(3);
+    merge(prev, next, list);
+} else if (import.meta.main) {
     const target = process.argv[2] ?? ".";
     const file = target.endsWith(".json") ? target : resultsFile(target);
     if (!file) throw new Error(`no results.json under ${target}: run the specs with run.sh first`);

@@ -1,18 +1,25 @@
 #!/usr/bin/env bash
 # Puts SECTION.md into the current branch's PR description as the `## Playwright demo` section,
 # uploads every `./<file>` it references from MEDIA_DIR, and links each image to its permanent URL.
-# Usage: pr-body.sh SECTION.md MEDIA_DIR
+# Usage: pr-body.sh SECTION.md MEDIA_DIR [CACHE.json]
 #
 # - Replaces the text between <!-- pr-playwright:start/end --> when present, else appends; the
 #   author's text outside the markers is never touched.
 # - `gh pr edit --attach` rewrites `![alt](./f)` and `[text](./f)` references to the uploaded asset.
 # - In private repos GitHub wraps an image in a `private-user-images…?jwt=` link that expires after
 #   5 minutes; wrapping it ourselves as [![alt](url)](url) keeps a link that re-signs on every click.
+# - CACHE.json maps each uploaded file's sha256 to its URL; a file whose bytes were uploaded before
+#   (a scene a re-run didn't reshoot) gets its earlier URL instead of a new upload.
 # Exits 3 when some references stayed local (an upload GitHub rejected, e.g. a zip) and prints them.
 set -euo pipefail
 
-section="$(cd "$(dirname "${1:?usage: pr-body.sh SECTION.md MEDIA_DIR}")" && pwd)/$(basename "$1")"
-cd "${2:?usage: pr-body.sh SECTION.md MEDIA_DIR}"
+section="$(cd "$(dirname "${1:?usage: pr-body.sh SECTION.md MEDIA_DIR [CACHE.json]}")" && pwd)/$(basename "$1")"
+cache=""
+if [[ -n "${3:-}" ]]; then
+    cache="$(cd "$(dirname "$3")" && pwd)/$(basename "$3")"
+    [[ -f "$cache" ]] || echo '{}' >"$cache"
+fi
+cd "${2:?usage: pr-body.sh SECTION.md MEDIA_DIR [CACHE.json]}"
 number="$(gh pr view --json number -q .number)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
@@ -28,6 +35,9 @@ save_body() {
 }
 
 local_refs() { grep -oE '\]\(\./[^)]+\)' "$1" | sed -E 's/^\]\(\.\/(.*)\)$/\1/' | sort -u || true; }
+# Every link target that is a local file or an uploaded asset, in order, one per line.
+targets() { grep -oE '\]\((\./[^)]+|https://github\.com/user-attachments/assets/[^)[:space:]]+)\)' "$1" | sed -E 's/^\]\((.*)\)$/\1/' || true; }
+hash() { shasum -a 256 "$1" | cut -d' ' -f1; }
 
 {
     echo "<!-- pr-playwright:start -->"
@@ -42,19 +52,46 @@ SECTION="$work/section.md" perl -0pe '
     s{<!-- pr-playwright:start -->.*?<!-- pr-playwright:end -->}{$s}s or $_ = ($_ =~ s/\s*\z//r) . "\n\n$s\n";
 ' "$work/old.md" >"$work/body.md"
 
+if [[ -n "$cache" ]]; then
+    while IFS= read -r f; do
+        [[ -f "$f" ]] || continue
+        url="$(jq -r --arg h "$(hash "$f")" '.[$h] // empty' "$cache")"
+        if [[ -n "$url" ]]; then
+            FROM="](./$f)" TO="]($url)" perl -0pi -e 's/\Q$ENV{FROM}\E/$ENV{TO}/g' "$work/body.md"
+        fi
+    done < <(local_refs "$work/body.md")
+fi
+cp "$work/body.md" "$work/before-upload.md"
+
 # Upload in batches of 50 files (gh's limit; 100 args as --attach pairs); each later batch edits
 # the body the previous one rewrote.
 attach=()
 while IFS= read -r f; do
     if [[ -f "$f" ]]; then attach+=(--attach "./$f"); else echo "not in $(pwd): $f" >&2; fi
 done < <(local_refs "$work/body.md")
-save_body "$work/body.md" "${attach[@]:0:100}" || echo "some uploads failed" >&2
+if ((${#attach[@]})); then
+    save_body "$work/body.md" "${attach[@]:0:100}" || echo "some uploads failed" >&2
+else
+    save_body "$work/body.md" # every file was in the cache
+fi
 for ((i = 100; i < ${#attach[@]}; i += 100)); do
     gh pr view "$number" --json body -q .body >"$work/body.md"
     save_body "$work/body.md" "${attach[@]:i:100}" || echo "some uploads failed" >&2
 done
 
 gh pr view "$number" --json body -q .body >"$work/uploaded.md"
+# gh rewrites each ./ reference in place, so the Nth link target before and after the upload pair up.
+if [[ -n "$cache" ]]; then
+    paste <(targets "$work/before-upload.md") <(targets "$work/uploaded.md") >"$work/pairs.tsv"
+    if [[ "$(targets "$work/before-upload.md" | wc -l)" == "$(targets "$work/uploaded.md" | wc -l)" ]]; then
+        while IFS=$'\t' read -r from to; do
+            [[ "$from" == ./* && "$to" == https://* && -f "$from" ]] || continue
+            jq --arg h "$(hash "$from")" --arg u "$to" '.[$h] = $u' "$cache" >"$work/cache.json" && mv "$work/cache.json" "$cache"
+        done <"$work/pairs.tsv"
+    else
+        echo "warning: link count changed during upload; upload cache not updated" >&2
+    fi
+fi
 perl -0pe 's{(?<!\[)!\[([^\]]*)\]\((https://github\.com/user-attachments/assets/[^)\s]+)\)}{[![$1]($2)]($2)}g' \
     "$work/uploaded.md" >"$work/linked.md"
 cmp -s "$work/uploaded.md" "$work/linked.md" || save_body "$work/linked.md"

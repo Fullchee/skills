@@ -1,7 +1,7 @@
 // Lays <specDir>/shots/before/<key>.png beside shots/after/<key>.png with the captions that
 // shoot() recorded in shots/scenes.json; writes side-by-side/<key>.png and side-by-side/index.html.
 // Usage (from app/frontend/app): node tests/pr/compose.ts tests/pr/<TICKET> [title]
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { chromium } from "@playwright/test";
@@ -80,7 +80,13 @@ writeFileSync(`${out}/index.html`, page(title + scenes.map(panel).join("")));
 
 const browser = await chromium.launch();
 const tab = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+const mtime = (path: string) => (existsSync(path) ? statSync(path).mtimeMs : Infinity);
 for (const scene of scenes) {
+    // A partial re-run leaves the other scenes' shots alone; keeping their side-by-sides byte-identical
+    // lets pr-body.sh reuse the earlier upload.
+    const png = `${out}/${scene.key}.png`;
+    const inputs = ["before", "after"].map((phase) => mtime(`${specDir}/shots/${phase}/${scene.key}.png`));
+    if (existsSync(png) && Math.max(...inputs) < statSync(png).mtimeMs) continue;
     await tab.setContent(page(title + panel(scene)));
     await tab.screenshot({ path: `${out}/${scene.key}.png`, fullPage: true });
     console.log(`${out}/${scene.key}.png`);
