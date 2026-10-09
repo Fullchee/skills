@@ -10,7 +10,7 @@ metadata:
 
 # PR Playwright
 
-Turn the branch's Jira ticket plus its PR diff into throwaway Playwright specs, run them against the local stack, and report each scenario. The default output is screenshots (side-by-sides for before/after); video is opt-in, see [Video](#video-opt-in). Paths are relative to the repo root. Nothing gets committed. Publish then posts the media to Jira and the PR and drafts a Slack message to the user, without asking first.
+Turn the branch's Jira ticket plus its PR diff into throwaway Playwright specs, run them against the local stack, and report each scenario. The default output is screenshots (side-by-sides for before/after); video is opt-in, see [Video](#video-opt-in). Paths are relative to the repo root. Nothing gets committed. Publish then posts the media to Jira and the PR, without asking first.
 
 The skill's files are grouped by when they run:
 
@@ -66,7 +66,7 @@ The skill's files are grouped by when they run:
 
 7. **Look.** `Read` two or three PNGs from `$SPEC_DIR/shots/plain/`, including an "after" checkpoint for the scenario the PR changes most. *(before/after)* Read the `side-by-side/*.png` files instead. Done when each one you open shows the change itself: not a covering modal, a login wall, an error page, or a clipped badge.
 
-8. **Publish.** Run it straight after Look, without asking the user first: publishing is part of every run, and they review the result in Jira, the PR, and the Slack draft. Skip this step only if no scenario passed or failed (all ⏭️), or if `setup.sh` printed `PR=none`. Work in a new temp dir, `$OUT`. Run each script from the repo root unless noted.
+8. **Publish.** Run it straight after Look, without asking the user first: publishing is part of every run, and they review the result in Jira and the PR. Skip this step only if no scenario passed or failed (all ⏭️), or if `setup.sh` printed `PR=none`. Work in a new temp dir, `$OUT`. Run each script from the repo root unless noted.
 
    1. **Collect.** `$SKILL_DIR/publish/collect.sh $TICKET $OUT` (add `--video` only if the user asked for video). It copies each scene's image to `$OUT/<TICKET>-<key>.png`: the side-by-side after before/after, otherwise the plain shot. It also writes `<TICKET>-playwright.zip`, the spec plus every harness file it needs, which unpacks into `app/frontend/app/tests/pr/`. `stack.json` and `playwright.config.ts` are left out of the zip because they hold per-checkout ports; the bundled `setup.sh` regenerates them.
    2. **Attach to Jira.** Upload with the Atlassian MCP's `uploadAttachmentToJiraIssue` (call it through `mcp__atlassian__executeWrite`). It works in two phases: call it with `filePath` to get an `uploadCommand`, run that command in the shell to get a `fileId`, then call it again with the `fileId` to attach the file to the issue.
@@ -96,15 +96,14 @@ The skill's files are grouped by when they run:
       - Exit 3 lists the files GitHub rejected. If the zip is one of them, rerun with the zip link pointing at the Jira attachment. When Jira was skipped too, put the spec in a collapsed `<details>` block as a fenced `ts` code block instead. Say which route was used.
       - A warning about `private-user-images` links means GitHub is failing. Retry later, and tell the user the links are still unwrapped.
    6. **PR line comments.** Run `node $SKILL_DIR/publish/pr-comments.ts app/frontend/app/tests/pr/$TICKET`. For each scene with `lines`, it posts the image from the description (matched by alt text) as review comments on those lines. Before posting, it deletes this skill's comments from the previous run. If local HEAD isn't the PR's head, it posts nothing and exits 1; report that the line numbers would be wrong. A 422 naming a line that "could not be resolved" means the line falls outside the diff's hunks. Move that `lines` entry to a changed line in the same hunk, or drop it, then rerun.
-   7. **Slack.** Find the user's own Slack ID with `slack_search_users` (their email from the session context), then call `slack_send_message_draft` to that ID, never `slack_send_message`. The draft reads: the PR title and URL, the Jira link, the ✅/❌/⏭️ summary, and a "review this PR" ask. Tell the user the draft is waiting in Slack; they send it themselves.
-   8. **Record.** `node $SKILL_DIR/rerun/record.ts $SPEC_DIR --base $BASE --jira <Jira comment link> --section $OUT/section.md` (add `--before-after` if it was). When Publish is skipped, run it after Look without `--jira`/`--section`. The next run builds on this.
+   7. **Record.** `node $SKILL_DIR/rerun/record.ts $SPEC_DIR --base $BASE --jira <Jira comment link> --section $OUT/section.md` (add `--before-after` if it was). When Publish is skipped, run it after Look without `--jira`/`--section`. The next run builds on this.
 
 9. **Report** in chat, once, after Publish:
    - one line per scenario: ✅ passed, ❌ failed (with the assertion error), or ⏭️ not in this PR's diff (with the reason)
    - then `app/frontend/app/tests/pr/run.sh $TICKET --ui` to open the Playwright UI, or `cd app/frontend/app && pnpm exec playwright show-report` (*(before/after)*: `show-report test-results/$TICKET-report-after`, and the `side-by-side/` path)
    - any data facts you discovered that make a scenario impossible or role-limited (e.g. a NOT NULL column)
    - on a re-run: which scenes were reshot and why, which were kept, and the commit they're unchanged since
-   - what Publish did: the Jira attachment names (bundle zip included), the PR URL, how many line comments were posted, and that the Slack draft exists. If a destination failed or Publish was skipped, say which and why.
+   - what Publish did: the Jira attachment names (bundle zip included), the PR URL, how many line comments were posted. If a destination failed or Publish was skipped, say which and why.
    - then offer to promote any spec into `app/frontend/app/tests/`. Promotion is the user's call. Leave everything uncommitted.
 
 ## Re-runs
@@ -126,7 +125,7 @@ Then:
 3. **Run** only those tests: `app/frontend/app/tests/pr/run.sh $TICKET -g "<title>|<title>"` (titles are a regex; escape special characters). Results for the tests it skips carry over from the last run. *(before/after)*: `tests/pr/before-after.sh $TICKET -g "<title>|<title>"`, which keeps the other scenes' shots and side-by-sides. Iterate as in step 6.
 4. **Look** at the reshot scenes' images only.
 5. **Publish** as in step 8, with these changes. Call the reshot and new scene keys `$CHANGED` (comma-separated).
-   - Nothing reshot: skip Collect through Slack. If `LINES` moved anything and `HEAD_PUSHED=yes`, run only `pr-comments.ts`, so the line comments sit on the current lines. Then Record without `--changed`/`--jira`/`--section`.
+   - Nothing reshot: skip Collect through PR line comments. If `LINES` moved anything and `HEAD_PUSHED=yes`, run only `pr-comments.ts`, so the line comments sit on the current lines. Then Record without `--changed`/`--jira`/`--section`.
    - **Attach to Jira:** upload only the `$CHANGED` scenes' images, plus the zip when the spec changed (otherwise reuse the zip attachment id from the last comment, linked in `last-section.md`).
    - **Write up:** start from `$SPEC_DIR/last-section.md` and change only what the edit changed: the summary line, the table rows of reshot or new callers, the ⏭️ reasons. Write the Jira version with `writeup.ts ... --changed $CHANGED`: kept scenes get one line linking the comment that last showed them. Write the PR version (`$OUT/pr-section.md`) without `--changed`: every scene in full. `pr-body.sh` uploads only the reshot images; the kept ones match its cache and reuse their URLs.
    - **Record:** add `--changed $CHANGED`, so kept scenes keep their earlier Jira link, and pass `--section $OUT/pr-section.md`, the full version.
