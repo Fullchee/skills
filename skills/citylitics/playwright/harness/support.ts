@@ -155,10 +155,9 @@ export interface Scene {
 }
 
 // What shoot() writes to scenes.json: the scene plus the test that recorded it (so the Publish
-// scripts can match it to its pass/fail result) and the test's video, when one is recorded.
+// scripts can match it to its pass/fail result).
 export interface RecordedScene extends Scene {
     test: string;
-    video?: string;
 }
 
 // Element screenshot attached to the report. The scene (steps, API call, captions) is always
@@ -177,9 +176,7 @@ export async function shoot(page: Page, target: Locator, scene: Scene): Promise<
     const scenes: Record<string, RecordedScene> = existsSync(index)
         ? JSON.parse(readFileSync(index, "utf8"))
         : {};
-    // The runner saves the video here when the context closes (page.video().path() is a temp file).
-    const video = page.video() ? test.info().outputPath("video.webm") : undefined;
-    scenes[scene.key] = { ...scene, test: test.info().title, video };
+    scenes[scene.key] = { ...scene, test: test.info().title };
     writeFileSync(index, JSON.stringify(scenes, null, 2));
 }
 

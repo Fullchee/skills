@@ -1,6 +1,6 @@
 ---
 name: playwright
-description: Generate and run Playwright specs that exercise the current PR's Jira scenarios against the local app, capturing screenshots and a trace (optionally annotated before/after side-by-sides against the base branch) so the change can be seen. Records video only when the user explicitly asks for a video or recording. Use when asked to demo, visually check, e2e-test, or screenshot before/after for a PR or ticket.
+description: Generate and run Playwright specs that exercise the current PR's Jira scenarios against the local app, capturing screenshots and a trace (optionally annotated before/after side-by-sides against the base branch) so the change can be seen. Never records video. Use when asked to demo, visually check, e2e-test, or screenshot before/after for a PR or ticket.
 user-invocable: true
 disable-model-invocation: true
 argument-hint: "[TICKET-ID (default: from branch name)]"
@@ -10,7 +10,7 @@ metadata:
 
 # PR Playwright
 
-Turn the branch's Jira ticket plus its PR diff into throwaway Playwright specs, run them against the local stack, and report each scenario. The default output is screenshots (side-by-sides for before/after); video is opt-in, see [Video](#video-opt-in). Paths are relative to the repo root. Nothing gets committed. Publish then posts the media to Jira and the PR, without asking first.
+Turn the branch's Jira ticket plus its PR diff into throwaway Playwright specs, run them against the local stack, and report each scenario. The output is screenshots (side-by-sides for before/after), never video: see [No video](#no-video). Paths are relative to the repo root. Nothing gets committed. Publish then posts the media to Jira and the PR, without asking first.
 
 The skill's files are grouped by when they run:
 
@@ -68,13 +68,13 @@ The skill's files are grouped by when they run:
 
 8. **Publish.** Run it straight after Look, without asking the user first: publishing is part of every run, and they review the result in Jira and the PR. Skip this step only if no scenario passed or failed (all ⏭️), or if `setup.sh` printed `PR=none`. Work in a new temp dir, `$OUT`. Run each script from the repo root unless noted.
 
-   1. **Collect.** `$SKILL_DIR/publish/collect.sh $TICKET $OUT` (add `--video` only if the user asked for video). It copies each scene's image to `$OUT/<TICKET>-<key>.png`: the side-by-side after before/after, otherwise the plain shot. It also writes `<TICKET>-playwright.zip`, the spec plus every harness file it needs, which unpacks into `app/frontend/app/tests/pr/`. `stack.json` and `playwright.config.ts` are left out of the zip because they hold per-checkout ports; the bundled `setup.sh` regenerates them.
+   1. **Collect.** `$SKILL_DIR/publish/collect.sh $TICKET $OUT`. It copies each scene's image to `$OUT/<TICKET>-<key>.png`: the side-by-side after before/after, otherwise the plain shot. It also writes `<TICKET>-playwright.zip`, the spec plus every harness file it needs, which unpacks into `app/frontend/app/tests/pr/`. `stack.json` and `playwright.config.ts` are left out of the zip because they hold per-checkout ports; the bundled `setup.sh` regenerates them.
    2. **Attach to Jira.** Upload with the Atlassian MCP's `uploadAttachmentToJiraIssue` (call it through `mcp__atlassian__executeWrite`). It works in two phases: call it with `filePath` to get an `uploadCommand`, run that command in the shell to get a `fileId`, then call it again with the `fileId` to attach the file to the issue.
       - **Images:** run phase 1 only. Keep each `fileId` and its collection for step 4, which embeds them inline in the comment. Don't also run phase 2 for them.
       - **Zip:** run both phases. Then read its numeric attachment id from `getJiraIssue` with `fields: ["attachment"]`; `writeup.ts` needs it for the zip link and the reviewer prompt.
       - If the upload fails, say so and skip Jira.
       **Never delete or edit anything on the ticket, even on a re-run:** earlier attachments and comments stay as history, and each run adds new ones.
-   3. **Write up.** Run `node $SKILL_DIR/publish/writeup.ts app/frontend/app/tests/pr/$TICKET --attachment-id <zip id>`, adding `--video` if collected. It prints one section per scenario: ✅/❌ heading, the scene's numbered `steps`, the **API:** line, the image as `![<title>](./<TICKET>-<key>.png)`, and the error for ❌. It ends with the run-it-yourself section. Without a Jira zip id, leave the flag out and say the section was skipped. Write `$OUT/section.md` with these parts, in order:
+   3. **Write up.** Run `node $SKILL_DIR/publish/writeup.ts app/frontend/app/tests/pr/$TICKET --attachment-id <zip id>`. It prints one section per scenario: ✅/❌ heading, the scene's numbered `steps`, the **API:** line, the image as `![<title>](./<TICKET>-<key>.png)`, and the error for ❌. It ends with the run-it-yourself section. Without a Jira zip id, leave the flag out and say the section was skipped. Write `$OUT/section.md` with these parts, in order:
       - a one-line summary of what was compared (the endpoint or page, and the PR number)
       - the **Who calls what, from where** table (below)
       - a ⏭️ heading and reason for each scenario with no test
@@ -159,9 +159,9 @@ Then:
 - **Network assertions:** start `page.waitForResponse` *before* the click, then assert status, headers, and body (see `responseTo` in the example).
 - **Node type-stripping rules:** use explicit `.ts` import extensions, `import type` for type-only imports, and no enums, namespaces, or parameter properties. Import the harness with `from "../support.ts"`.
 
-## Video (opt-in)
+## No video
 
-Never record video unless the user explicitly asks for a video or recording. Screenshots and side-by-sides are the deliverable. When asked, change the header to `test.use({ video: "on", trace: "on" });` (still top level) and include the `video.webm` files in Publish.
+Never record video, even when the user asks for one: offer screenshots, side-by-sides, and the trace instead, and point to [ADR 0001](../../../docs/adr/0001-playwright-skill-never-records-video.md). Keep `video` out of `test.use`.
 
 ## Harness (`support.ts`)
 
@@ -174,7 +174,7 @@ Never record video unless the user explicitly asks for a video or recording. Scr
 | `checkpoint(page, name)` | Attaches a full-page screenshot to the HTML report. |
 | `dismissDialogs(page)` | Presses Escape until no dialog is visible. |
 | `PHASE` | `"before"`, `"after"`, or `undefined` (plain run), from `PR_PHASE`. |
-| `shoot(page, locator, scene)` | Element screenshot attached to the report and saved to `shots/<PHASE or plain>/<key>.png`. Records the scene (steps, `api`, `lines`, captions), its test's title, and its video path in `shots/scenes.json`. The Publish scripts match scenes to results by that title. |
+| `shoot(page, locator, scene)` | Element screenshot attached to the report and saved to `shots/<PHASE or plain>/<key>.png`. Records the scene (steps, `api`, `lines`, captions) and its test's title in `shots/scenes.json`. The Publish scripts match scenes to results by that title. |
 | `highlight(locator, { color, note })` | Outlines every match and appends a coloured badge. Returns the match count. |
 
 Change the harness in `$SKILL_DIR/harness/`, never in `tests/pr/`: `setup.sh` overwrites those copies on every run.

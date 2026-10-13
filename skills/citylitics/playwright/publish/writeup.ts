@@ -2,7 +2,7 @@
 // summary line and the "Who calls what" table are left to write by hand. Images are referenced as
 // ./<TICKET>-<key>.png, the names collect.sh gives them, which `gh pr edit --attach` rewrites on upload.
 // Usage (from the repo root):
-//   node writeup.ts <spec dir> [--video] [--attachment-id N [--zip-link URL]]   scenario sections (+ run-it-yourself)
+//   node writeup.ts <spec dir> [--attachment-id N [--zip-link URL]]   scenario sections (+ run-it-yourself)
 //     [--changed k1,k2]   a re-run's Jira comment: scenes not in the list get one line linking the
 //                         comment that last showed them (from last-run.json) instead of their image
 // The ticket is the spec dir's name. ⏭️ scenarios have no test, so add them by hand.
@@ -17,7 +17,6 @@ import type { LastRun } from "../rerun/record.ts";
 const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
-        video: { type: "boolean" },
         "attachment-id": { type: "string" },
         "zip-link": { type: "string" },
         changed: { type: "string" },
@@ -59,7 +58,6 @@ for (const scene of recorded) {
     lines.push(...scene.steps.map((step, i) => `${i + 1}. ${step}`), "");
     if (scene.api) lines.push(`**API:** ${scene.api.who} → \`${scene.api.call}\`, from ${scene.api.from}`, "");
     lines.push(`![${scene.title}](./${ticket}-${scene.key}.png)`, "");
-    if (values.video && scene.video) lines.push(`![${scene.title} (video)](./${ticket}-${scene.key}.webm)`, "");
     if (outcome?.error) lines.push("```", outcome.error, "```", "");
     sections.push(lines.join("\n"));
 }
