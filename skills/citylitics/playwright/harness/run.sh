@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Runs tests/pr/<TICKET>/ with the flags it always needs, then prints one line per test.
+# Runs tests/pr/<TICKET>/ with the flags it always needs, then prints one line per test (plus the first
+# lines of the error, ANSI-stripped, for each failure).
 # Usage: run.sh <TICKET> [playwright args, e.g. -g "Scenario 2" or --ui]   (from anywhere in the checkout)
 # Honours PR_PHASE (before-after.sh sets it). Writes the HTML report to playwright-report/, the JSON
 # results to tests/pr/<TICKET>/results[-<PR_PHASE>].json, and artifacts to test-results/<TICKET>[-<PR_PHASE>]/.
@@ -23,6 +24,9 @@ fi
 # HTML_REPORT_OPEN=never: a failure would otherwise
 # serve the report and block. JSON_OUTPUT_FILE, not _NAME: _NAME resolves against the config's dir (tests/pr/),
 # nesting the file under tests/pr/tests/pr/. `line` alone would replace the config's html reporter, so list all three.
+# The log is ANSI-coloured; strip it for anything printed from it.
+tail_log() { tail -40 "$spec_dir/run$suffix.log" | sed $'s/\x1b\\[[0-9;]*[A-Za-z]//g'; }
+
 rm -f "$prev"
 if (($#)) && [[ -f "$results" ]]; then mv "$results" "$prev"; else rm -f "$results"; fi
 status=0
@@ -33,7 +37,7 @@ PW_DISABLE_TS_ESM=1 PW_TEST_HTML_REPORT_OPEN=never PLAYWRIGHT_JSON_OUTPUT_FILE="
 
 if [[ -f "$prev" && ! -f "$results" ]]; then
     mv "$prev" "$results" # the run crashed before reporting: keep the earlier outcomes
-    tail -40 "$spec_dir/run$suffix.log"
+    tail_log
     echo "log: app/frontend/app/$spec_dir/run$suffix.log"
     exit "$status"
 fi
@@ -46,7 +50,7 @@ fi
 if [[ -f "$results" ]]; then
     node tests/pr/results.ts "$results"
 else
-    tail -40 "$spec_dir/run$suffix.log"
+    tail_log
 fi
 echo "log: app/frontend/app/$spec_dir/run$suffix.log"
 exit "$status"

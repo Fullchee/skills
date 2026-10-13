@@ -10,7 +10,7 @@
 #   5 minutes; wrapping it ourselves as [![alt](url)](url) keeps a link that re-signs on every click.
 # - CACHE.json maps each uploaded file's sha256 to its URL; a file whose bytes were uploaded before
 #   (a scene a re-run didn't reshoot) gets its earlier URL instead of a new upload.
-# Exits 3 when some references stayed local (an upload GitHub rejected, e.g. a zip) and prints them.
+# Exits 3 when some references stayed local (an upload GitHub rejected) and prints them.
 set -euo pipefail
 
 section="$(cd "$(dirname "${1:?usage: pr-body.sh SECTION.md MEDIA_DIR [CACHE.json]}")" && pwd)/$(basename "$1")"
@@ -19,8 +19,10 @@ if [[ -n "${3:-}" ]]; then
     cache="$(cd "$(dirname "$3")" && pwd)/$(basename "$3")"
     [[ -f "$cache" ]] || echo '{}' >"$cache"
 fi
-cd "${2:?usage: pr-body.sh SECTION.md MEDIA_DIR [CACHE.json]}"
+# Before the cd: MEDIA_DIR is usually a temp dir, outside the repo gh reads the PR and repo from.
 number="$(gh pr view --json number -q .number)"
+export GH_REPO="${GH_REPO:-$(gh repo view --json nameWithOwner -q .nameWithOwner)}"
+cd "${2:?usage: pr-body.sh SECTION.md MEDIA_DIR [CACHE.json]}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 

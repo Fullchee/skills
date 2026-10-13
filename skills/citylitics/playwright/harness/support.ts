@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
 import { expect, test } from "@playwright/test";
-import type { Locator, Page } from "@playwright/test";
+import type { APIResponse, Locator, Page, Response } from "@playwright/test";
 
 export const USERS = {
     staff: { email: "devops@citylitics.com", teamId: 1 },
@@ -202,4 +202,35 @@ export async function highlight(
         );
     }
     return elements.length;
+}
+
+// Starts waiting before the action so a fast response can't be missed. 90s covers LLM-backed calls.
+export async function responseTo(
+    page: Page,
+    path: string,
+    action: () => Promise<void>,
+    method = "POST"
+): Promise<Response> {
+    const response = page.waitForResponse(
+        (r) => r.request().method() === method && r.url().includes(path),
+        { timeout: 90_000 }
+    );
+    await action();
+    return response;
+}
+
+// page.goto on an API URL renders DRF's browsable API (HTML), not JSON. So this GETs the JSON for
+// assertions, then opens the browsable page for the screenshot. The endpoint is called twice.
+export async function apiGet(page: Page, path: string): Promise<APIResponse> {
+    const url = `${API_BASE}${path}`;
+    const response = await page.request.get(url, { headers: { Accept: "application/json" } });
+    await page.goto(url);
+    return response;
+}
+
+// apiGet, then shoots the browsable page's status, headers, and body as the scene.
+export async function apiShot(page: Page, path: string, scene: Scene): Promise<APIResponse> {
+    const response = await apiGet(page, path);
+    await shoot(page, page.locator(".response-info"), scene);
+    return response;
 }

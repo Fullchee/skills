@@ -3,6 +3,7 @@
 // Usage (prints a one-line-per-test summary): node results.ts <spec dir | results.json>
 //        (run.sh, after a -g run):            node results.ts --merge <prev.json> <results.json> <list.json>
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { basename } from "node:path";
 
 import type { RecordedScene } from "./support.ts";
 
@@ -10,18 +11,21 @@ export interface Outcome {
     title: string;
     passed: boolean;
     error?: string; // first line of the first error, ANSI escapes stripped
+    detail?: string; // its first DETAIL_LINES lines and spec location, for run.sh's failure output
 }
 
 interface Spec {
     title: string;
     ok: boolean;
-    tests: { results: { error?: { message?: string } }[] }[];
+    tests: { results: { error?: { message?: string; location?: { file: string; line: number } } }[] }[];
 }
 
 interface Suite {
     specs?: Spec[];
     suites?: Suite[];
 }
+
+const DETAIL_LINES = 10;
 
 const stripAnsi = (text: string) => text.replace(/\x1b\[[0-9;]*[A-Za-z]/g, "");
 
@@ -42,11 +46,15 @@ export function resultsFile(specDir: string): string | undefined {
 export function outcomes(file: string): Outcome[] {
     const report = JSON.parse(readFileSync(file, "utf8")) as { suites: Suite[] };
     return [...specsOf(report.suites)].map((spec) => {
-        const message = spec.tests.flatMap((t) => t.results).find((r) => r.error?.message)?.error?.message;
+        const error = spec.tests.flatMap((t) => t.results).find((r) => r.error?.message)?.error;
+        if (spec.ok || !error?.message) return { title: spec.title, passed: spec.ok };
+        const lines = stripAnsi(error.message).trim().split("\n");
+        const at = error.location ? `at ${basename(error.location.file)}:${error.location.line}` : "";
         return {
             title: spec.title,
-            passed: spec.ok,
-            error: spec.ok || !message ? undefined : stripAnsi(message).trim().split("\n")[0],
+            passed: false,
+            error: lines[0],
+            detail: [...lines.slice(0, DETAIL_LINES), at].filter(Boolean).join("\n"),
         };
     });
 }
@@ -81,7 +89,7 @@ if (import.meta.main && process.argv[2] === "--merge") {
     const file = target.endsWith(".json") ? target : resultsFile(target);
     if (!file) throw new Error(`no results.json under ${target}: run the specs with run.sh first`);
     const ran = outcomes(file);
-    for (const o of ran) console.log(`${mark(o)} ${o.title}${o.error ? `\n     ${o.error}` : ""}`);
+    for (const o of ran) console.log(`${mark(o)} ${o.title}${o.detail ? `\n${o.detail.replace(/^/gm, "     ")}` : ""}`);
     const failed = ran.filter((o) => !o.passed).length;
     console.log(`${ran.length - failed} passed, ${failed} failed`);
 }

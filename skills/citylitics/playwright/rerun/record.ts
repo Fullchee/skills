@@ -1,8 +1,8 @@
 // Saves what this run covered to <spec dir>/last-run.json, so the next run's delta.ts can reshoot only
 // what changed since: the commit (uncommitted edits included, via `git stash create`, pinned under
 // refs/playwright/<TICKET> so gc keeps it), the merge base, and per scene its lines and Jira comment.
-// Also keeps a copy of the published section as last-section.md, whose table and ⏭️ reasons the next
-// run reuses. Run it last, after Publish (or after Look when Publish is skipped).
+// Also keeps a copy of the published section as last-section.md, which the next
+// run can look back at. Run it last, after Publish (or after Look when Publish is skipped).
 // Usage (from the repo root):
 //   node record.ts <spec dir> --base <BASE> [--before-after] [--changed k1,k2] [--jira URL] [--section FILE]
 //   --changed: the scenes this run reshot; the rest keep their earlier record. Omit after a full run.

@@ -1,4 +1,4 @@
-// Worked example (DEV-4896, PR #3960): Radar triggers asserted via the X-Radar-Added
+// Worked UI example (DEV-4896, PR #3960): Radar triggers asserted via the X-Radar-Added
 // header + Radar tag. Lives at tests/pr/<TICKET>/<TICKET>.spec.ts when generated.
 import { test, expect } from "@playwright/test";
 import type { Page, Response } from "@playwright/test";
@@ -10,6 +10,7 @@ import {
     dismissDialogs,
     djangoJson,
     loginAs,
+    responseTo,
     shoot,
 } from "../support.ts";
 import type { Scene } from "../support.ts";
@@ -62,16 +63,6 @@ print(json.dumps({
 function radarAdded(response: Response): RadarAdded | undefined {
     const raw = response.headers()["x-radar-added"];
     return raw ? JSON.parse(raw) : undefined;
-}
-
-// Starts waiting before the click so a fast response can't be missed.
-async function responseTo(page: Page, path: string, action: () => Promise<void>) {
-    const response = page.waitForResponse(
-        (r) => r.request().method() === "POST" && r.url().includes(path),
-        { timeout: 90_000 }
-    );
-    await action();
-    return response;
 }
 
 interface FeedRow {
@@ -286,7 +277,7 @@ test.describe("Scenario 1: Trigger event announces the Opportunity was added to 
             await expect(radarTag(page)).toBeVisible({ timeout: 20_000 });
             await dismissDialogs(page);
             await checkpoint(page, "after: Radar tag without a reload");
-            await shoot(page, page.locator("main"), SCENES.trigger(trigger.name, trigger.path, index));
+            await shoot(page, page.locator("main").first(), SCENES.trigger(trigger.name, trigger.path, index));
         });
     }
 });
@@ -323,7 +314,7 @@ test("Scenario 2: Bulk sync of N Opportunities announces a count, not a name", a
     });
     await dismissDialogs(page);
     await checkpoint(page, "after bulk sync");
-    await shoot(page, page.locator("main"), SCENES.bulkSync);
+    await shoot(page, page.locator("main").first(), SCENES.bulkSync);
 });
 
 test("Scenario 6: Syncing an Opportunity already on the Radar List announces nothing", async ({
@@ -346,7 +337,7 @@ test("Scenario 6: Syncing an Opportunity already on the Radar List announces not
     expect(radarAdded(sync)).toBeUndefined();
     await dismissDialogs(page);
     await checkpoint(page, "after sync: still on Radar, nothing announced");
-    await shoot(page, page.locator("main"), SCENES.alreadyOnRadar);
+    await shoot(page, page.locator("main").first(), SCENES.alreadyOnRadar);
 });
 
 test("Scenario 8: Manually adding or removing via the Radar List checkbox announces nothing", async ({
@@ -369,5 +360,5 @@ test("Scenario 8: Manually adding or removing via the Radar List checkbox announ
     expect(radarAdded(remove)).toBeUndefined();
     await expect(radarTag(page)).toHaveCount(0, { timeout: 20_000 });
     await checkpoint(page, "manually removed");
-    await shoot(page, page.locator("main"), SCENES.manualToggle);
+    await shoot(page, page.locator("main").first(), SCENES.manualToggle);
 });
