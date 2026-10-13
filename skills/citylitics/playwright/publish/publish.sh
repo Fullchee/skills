@@ -89,7 +89,7 @@ jira_publish() {
     # issue's attachment of that name when the comment is saved; table images are shown as thumbnails.
     pandoc -f markdown_strict+pipe_tables+backtick_code_blocks+fenced_code_attributes+intraword_underscores+autolink_bare_uris-raw_html \
         -t jira "$out/jira.md" |
-        sed -E 's/\{anchor:[^}]*\}//g; s/!([^!|]+)\|alt=[^!]*!/!\1!/g; s/\{code:text\}/{code}/g; /^\|/ s/!([^!|]+)!/!\1|thumbnail!/g' \
+        sed -E 's/\{anchor:[^}]*\}//g; s/!([^!|]+)\|alt=[^!]*!/!\1!/g; s/\{code:(text|diff)\}/{code}/g; /^\|/ s/!([^!|]+)!/!\1|thumbnail!/g' \
             >"$out/jira.wiki" || { jira="failed: pandoc" && return 1; }
     id="$(jq -n --rawfile body "$out/jira.wiki" '{body: $body}' |
         api POST "issue/$ticket/comment" -H 'Content-Type: application/json' --data @- | jq -r .id)" ||
@@ -102,7 +102,7 @@ jira_publish || echo "Jira $jira" >&2
 jira_url="$([[ $jira == https://* ]] && echo "$jira" || true)"
 
 {
-    node "$here/writeup.ts" "$spec_dir" ${zip_id:+--attachment-id "$zip_id"}
+    node "$here/writeup.ts" "$spec_dir" --html ${zip_id:+--attachment-id "$zip_id"}
     if [[ -n $jira_url ]]; then printf '\n[Jira comment for this run](%s)\n' "$jira_url"; fi
 } >"$out/pr-section.md"
 status=0

@@ -96,12 +96,13 @@ Two branches load extra reference:
   test.describe.configure({ mode: "default" }); // sequential: tests share local DB rows
   ```
 
-- **Every test records a scene.** Keep one scene object per test in a `SCENES` constant at the top of the spec. Call `shoot(page, locator, scene)` once per test, or `apiShot` for an API response. A scene is `{ key, title, steps, api?, paths, lines?, before, after }`:
+- **Every test records a scene.** Keep one scene object per test in a `SCENES` constant at the top of the spec. Call `shoot(page, locator, scene)` once per test, or `apiShot` for an API response. A scene is `{ key, title, steps, api?, paths, lines?, mask?, before, after }`:
   - `key`: a numbered file key, e.g. `"2-bulk-sync"`. `title`: the scenario title.
   - `steps`: numbered instructions a person could follow by hand. Cover which user logs in (role and email), the URL (path with query), each click, hover, or field filled (by its visible label), and what to look at. Add a one-line "Data: ..." step when the scene depends on seeded state.
   - `api`: set it whenever the screenshot or assertion is about a request or response. `who` is the role and email whose session made it, and `call` is the method and path with query. `from` is the page and control that fire it in the real app, plus how the test made it if different.
   - `paths`: every PR-changed file on the flow's path, repo-relative. A re-run reshoots the scene when one of them changes.
   - `lines`: one to three `{ path, line, side? }` on the lines that carry the change. Each must sit inside one of the diff's hunks. `line` is numbered in the PR's version of the file; for a deleted line, use `side: "LEFT"` and the base's number. Omit `lines` only when no single changed line explains the scene.
+  - `mask`: response keys, at any depth, whose values differ between phases anyway (`created_at`, `modified`, new ids). Their values are saved as `"<masked>"` so the response diff skips them.
   - `before` / `after`: one caption per side saying what to look for.
 - **Reset in `beforeEach`** through `djangoJson(python)`. Delete every row that would turn the action into a no-op or a toggle-off, and print JSON with the IDs and names the assertions need. Pick data at runtime, from `page.request` or a DB query.
 - **Network assertions:** wrap the action in `responseTo`, then assert status, headers, and body.
@@ -118,7 +119,8 @@ Edit the harness in `$SKILL_DIR/harness/`: `setup.sh` overwrites `tests/pr/` on 
 | `API_BASE` | Django's URL. `page.request` calls share the login cookies. |
 | `djangoShell(code)` / `djangoJson<T>(code)` | Pipe Python into `manage.py shell`. `djangoJson` parses the last stdout line. |
 | `apiGet(page, path)` | Returns the JSON response for assertions, and leaves DRF's browsable page open for the shot. |
-| `apiShot(page, path, scene)` | `apiGet`, then `shoot` of the browsable page's status, headers, and body. |
+| `apiShot(page, path, scene)` | `apiGet`, then `shoot` of the browsable page's status, headers, and body, then `saveResponse`. |
+| `saveResponse(scene, response)` | Writes the response's status, notable headers, and body to `shots/<PHASE or plain>/<key>.json`. Publish diffs the before and after files under the scene's image. |
 | `responseTo(page, path, action, method = "POST")` | Starts waiting for the response before running `action`. |
 | `checkpoint(page, name)` | Attaches a full-page screenshot to the HTML report. |
 | `dismissDialogs(page)` | Presses Escape until no dialog is visible. |

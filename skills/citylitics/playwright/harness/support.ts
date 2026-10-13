@@ -149,6 +149,7 @@ export interface Scene {
     api?: ApiCall;
     lines?: DiffLine[]; // the changed lines this scene demonstrates
     paths?: string[]; // every PR-changed file on this flow's path; a re-run reshoots the scene when one changes
+    mask?: string[]; // response keys (at any depth) whose values differ between phases anyway, e.g. "created_at"
 
     before: string; // caption for the base-branch side
     after: string; // caption for this branch's side
@@ -160,6 +161,8 @@ export interface RecordedScene extends Scene {
     test: string;
 }
 
+const shotsDir = () => `${dirname(test.info().file)}/shots`;
+
 // Element screenshot attached to the report. The scene (steps, API call, captions) is always
 // recorded in <spec dir>/shots/scenes.json for compose.ts and the Publish step, and the PNG goes
 // to shots/<PHASE or "plain">/<key>.png. Element shots, because app pages scroll an inner
@@ -169,7 +172,7 @@ export async function shoot(page: Page, target: Locator, scene: Scene): Promise<
     const label = `${PHASE ?? "shot"}: ${scene.key}`;
     const body = await target.screenshot();
     await test.info().attach(label, { body, contentType: "image/png" });
-    const shots = `${dirname(test.info().file)}/shots`;
+    const shots = shotsDir();
     mkdirSync(`${shots}/${PHASE ?? "plain"}`, { recursive: true });
     writeFileSync(`${shots}/${PHASE ?? "plain"}/${scene.key}.png`, body);
     const index = `${shots}/scenes.json`;
@@ -178,6 +181,58 @@ export async function shoot(page: Page, target: Locator, scene: Scene): Promise<
         : {};
     scenes[scene.key] = { ...scene, test: test.info().title };
     writeFileSync(index, JSON.stringify(scenes, null, 2));
+}
+
+// Headers that change on every request or never with the PR: left out of the saved response.
+const NOISY_HEADERS = new Set([
+    "x-frame-options",
+    "x-content-type-options",
+    "x-request-id",
+    "x-xss-protection",
+    "x-runtime",
+    "x-served-by",
+]);
+
+// Sorts object keys at every depth (arrays keep their order) and masks the scene's keys, so a
+// before/after diff shows only real changes.
+function normalize(value: unknown, mask: Set<string>): unknown {
+    if (Array.isArray(value)) return value.map((item) => normalize(item, mask));
+    if (value === null || typeof value !== "object") return value;
+    return Object.fromEntries(
+        Object.keys(value)
+            .sort()
+            .map((key) => [
+                key,
+                mask.has(key) ? "<masked>" : normalize((value as Record<string, unknown>)[key], mask),
+            ])
+    );
+}
+
+// Writes the response's status, notable headers, and body to shots/<PHASE or "plain">/<key>.json;
+// the Publish write-up diffs the before and after files. apiShot calls it.
+export async function saveResponse(scene: Scene, response: APIResponse | Response): Promise<void> {
+    const headers = Object.fromEntries(
+        Object.entries(response.headers())
+            .map(([name, value]) => [name.toLowerCase(), value] as const)
+            .filter(
+                ([name]) =>
+                    name === "content-type" ||
+                    name === "location" ||
+                    (name.startsWith("x-") && !NOISY_HEADERS.has(name))
+            )
+            .sort(([a], [b]) => a.localeCompare(b))
+    );
+    const text = await response.text();
+    let body: unknown;
+    try {
+        body = JSON.parse(text);
+    } catch {
+        body = text;
+    }
+    const saved = { status: response.status(), headers, body: normalize(body, new Set(scene.mask ?? [])) };
+    const dir = `${shotsDir()}/${PHASE ?? "plain"}`;
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(`${dir}/${scene.key}.json`, `${JSON.stringify(saved, null, 2)}\n`);
 }
 
 // Outlines every match and tags it with a badge, e.g. red "hidden after" on the before side.
@@ -228,9 +283,11 @@ export async function apiGet(page: Page, path: string): Promise<APIResponse> {
     return response;
 }
 
-// apiGet, then shoots the browsable page's status, headers, and body as the scene.
+// apiGet, then shoots the browsable page's status, headers, and body as the scene, and saves the
+// JSON response for the write-up's before/after diff.
 export async function apiShot(page: Page, path: string, scene: Scene): Promise<APIResponse> {
     const response = await apiGet(page, path);
     await shoot(page, page.locator(".response-info"), scene);
+    await saveResponse(scene, response);
     return response;
 }

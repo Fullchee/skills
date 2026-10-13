@@ -6,8 +6,10 @@
 //   node writeup.ts <spec dir> [--attachment-id N]   N: the Jira zip's id; adds the run-it-yourself section
 //     [--changed k1,k2]   a re-run's Jira comment: scenes not in the list get one line linking the
 //                         comment that last showed them (from last-run.json) instead of their image
+//     [--html]            the PR version: response diffs fold into <details> (Jira's converter drops raw HTML)
+// A scene with shots/before/<key>.json and shots/after/<key>.json (saveResponse) gets a response diff.
 // The ticket is the spec dir's name. Warns on stderr about table rows naming a scene this run didn't record.
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -20,6 +22,7 @@ const { values, positionals } = parseArgs({
     options: {
         "attachment-id": { type: "string" },
         changed: { type: "string" },
+        html: { type: "boolean" },
     },
 });
 const specDir = resolve(positionals[0] ?? ".");
@@ -67,6 +70,28 @@ const last = changed && existsSync(stateFile) ? (JSON.parse(readFileSync(stateFi
 const image = (key: string, alt = "") => `![${alt}](./${ticket}-${key}.png)`;
 const kept = (key: string) => changed !== undefined && !changed.has(key);
 
+// The before/after response diff, or undefined when either phase saved no response. Capped so it
+// can't dwarf the screenshot or push the Jira comment past its size limit.
+const MAX_DIFF_LINES = 80;
+const responseDiff = (key: string): string[] | undefined => {
+    const [before, after] = ["before", "after"].map((phase) => `${specDir}/shots/${phase}/${key}.json`);
+    if (!existsSync(before) || !existsSync(after)) return undefined;
+    const diff = spawnSync("git", ["diff", "--no-index", "--no-color", "-U3", before, after], { encoding: "utf8" });
+    if (diff.status === 0) {
+        const { status } = JSON.parse(readFileSync(after, "utf8")) as { status: number };
+        return [`_Response unchanged (status ${status})._`, ""];
+    }
+    if (diff.status !== 1) throw new Error(`git diff of ${key}.json failed: ${diff.stderr}`);
+    const all = diff.stdout.trimEnd().split("\n");
+    const hunks = all.slice(all.findIndex((line) => line.startsWith("@@")));
+    const shown = hunks.slice(0, MAX_DIFF_LINES);
+    if (hunks.length > shown.length) shown.push(`… ${hunks.length - shown.length} more lines`);
+    const block = ["```diff", ...shown, "```"];
+    return values.html
+        ? ["<details><summary>Response diff</summary>", "", ...block, "", "</details>", ""]
+        : ["**Response diff:**", "", ...block, ""];
+};
+
 // "∣", not "\|": Jira's wiki tables have no escape for a pipe, even in code.
 const cell = (text: string) => text.replace(/\|/g, "∣").replace(/\n/g, " ");
 const keys = new Set(recorded.map((scene) => scene.key));
@@ -100,6 +125,7 @@ for (const scene of recorded) {
     lines.push(...scene.steps.map((step, i) => `${i + 1}. ${step}`), "");
     if (scene.api) lines.push(`**API:** ${scene.api.who} → \`${scene.api.call}\`, from ${scene.api.from}`, "");
     lines.push(image(scene.key, scene.title), "");
+    lines.push(...(responseDiff(scene.key) ?? []));
     if (outcome?.error) lines.push("```", outcome.error, "```", "");
     sections.push(lines.join("\n"));
 }
