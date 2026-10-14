@@ -1,9 +1,9 @@
 ---
 name: playwright
-description: Generate and run Playwright specs that exercise the current PR's Jira scenarios against the local app, capturing screenshots and a trace (optionally annotated before/after side-by-sides against the base branch) so the change can be seen. Never records video. Use when asked to demo, visually check, e2e-test, or screenshot before/after for a PR or ticket.
+description: Generate and run Playwright specs that exercise the current PR's Jira scenarios against the local app, capturing screenshots and a trace (optionally annotated before/after side-by-sides against the base branch) so the change can be seen, or a before/after table of DB or API evidence when nothing in the browser changes. Never records video. Use when asked to demo, visually check, e2e-test, or screenshot before/after for a PR or ticket.
 user-invocable: true
 disable-model-invocation: true
-argument-hint: "[TICKET-ID (default: from branch name)]"
+argument-hint: "[TICKET-ID or this branch's PR number (default: from branch name)]"
 metadata:
   scope: repo
 ---
@@ -21,13 +21,13 @@ Turn the branch's Jira ticket plus its PR diff into throwaway Playwright specs, 
 
 Two branches load extra reference:
 
-- **Before/after:** the user asks for "before and after", "side by side", or "compared to main". Read [reference/before-after.md](reference/before-after.md) before step 5.
+- **Before/after:** the user asks for "before and after", "side by side", or "compared to main", or every in-scope scenario is an evidence scene (step 3). Read [reference/before-after.md](reference/before-after.md) before step 5.
 - **UI:** the diff touches `app/frontend/app/src`. Read [reference/ui.md](reference/ui.md) before step 4.
 
 ## Steps
 
-1. **Preflight.** From the repo root, run `$SKILL_DIR/harness/setup.sh [TICKET]`. Pass only a ticket key, or nothing to take it from the branch name.
-   - If it exits non-zero, relay its bullet list to the user and stop.
+1. **Preflight.** From the repo root, run `$SKILL_DIR/harness/setup.sh [TICKET] [PR]`. Pass the user's ticket key or PR number, or nothing to take the ticket from the branch name.
+   - If it exits non-zero, relay its output to the user and stop. The run stays on the branch the user has checked out: a PR number for another branch is theirs to check out.
    - On success it prints `TICKET`, `BASE`, `SPEC_DIR`, `PR` (number or `none`), `HEAD_PUSHED`, and `TICKET_RANGE` with its `--stat`. `TICKET_RANGE` runs from the merge base with the PR's base branch, so a stacked PR's parent tickets and merges from the base drop out.
    - Then run `node $SKILL_DIR/rerun/delta.ts $SPEC_DIR --base $BASE [--before-after]`. If it prints `MODE=partial` or `MODE=none`, read [reference/reruns.md](reference/reruns.md) and follow it instead of steps 2–8. `MODE=full` means do every step.
 
@@ -36,10 +36,12 @@ Two branches load extra reference:
    - Read the diff: `git diff $TICKET_RANGE`.
 
 3. **Scope every scenario.**
-   - Take the ticket's Given/When/Then scenarios. If it has none, derive one per user-visible behaviour change in the diff.
-   - A scenario is **in scope** when the diff touches code on its path *and* its outcome is observable from the browser: DOM, a network response or header, or data the page refetches.
-   - Every other scenario is ⏭️: give a one-line reason naming what the diff lacks.
-   - Done when every scenario is either in scope or ⏭️.
+   - Take the ticket's Given/When/Then scenarios. If it has none, derive one per behaviour change in the diff.
+   - A scenario is **in scope** when the diff touches code on its path *and* its outcome can be read somewhere. Pick the first that shows it:
+     - **screenshot:** the browser shows it: DOM, a network response or header, a Django Admin page, or data the page refetches;
+     - **evidence:** only data shows it: rows a save now writes, a count, a column's values, a response no page renders. It becomes an evidence scene (see [Spec rules](#spec-rules)), and the write-up shows it in a before/after table.
+   - A scenario is ⏭️ only when its outcome can't be read anywhere locally (e.g. a pure refactor, or a service that isn't running). Give a one-line reason naming what's missing.
+   - Done when every scenario is a screenshot, evidence, or ⏭️.
 
 4. **Map each in-scope flow, then write `$SPEC_DIR/scope.json`.**
    - Use CodeGraph (`codegraph explore`) first. Delegate to an Explore agent when there are more than about 3 flows.
@@ -69,7 +71,7 @@ Two branches load extra reference:
    - A failure that survives 3 rounds with a correct selector is a finding, a possible PR bug. Report it as one.
    - To re-run one test: `run.sh $TICKET -g "<title fragment>"`. Extra arguments go to `playwright test`.
 
-7. **Look.** `Read` two or three PNGs from `$SPEC_DIR/shots/plain/`, including the "after" shot for the scenario the PR changes most. Done when each one shows the change itself: not a covering modal, a login wall, an error page, or a clipped badge.
+7. **Look.** `Read` two or three PNGs from `$SPEC_DIR/shots/plain/`, including the "after" shot for the scenario the PR changes most. Done when each one shows the change itself: not a covering modal, a login wall, an error page, or a clipped badge. For evidence scenes, read their `.json` instead: done when the before and after data differ the way the scene's captions say.
 
 8. **Publish.** Run `$SKILL_DIR/publish/publish.sh $TICKET [--before-after]` straight after Look. Skip it when every scenario is ⏭️ or `PR=none`, and run `node $SKILL_DIR/rerun/record.ts $SPEC_DIR --base $BASE` instead.
    - It attaches the images and the spec zip to Jira, posts one comment, writes the PR's `## Playwright demo` section, posts the PR line comments, and records the run. It prints `JIRA=`, `ATTACHED=`, `PR=`, and `LINE_COMMENTS=`.
@@ -97,7 +99,7 @@ Two branches load extra reference:
   test.describe.configure({ mode: "default" }); // sequential: tests share local DB rows
   ```
 
-- **Every test records a scene.** Keep one scene object per test in a `SCENES` constant at the top of the spec. Call `shoot(page, locator, scene)` once per test, or `apiShot` for an API response. A scene is `{ key, title, steps, api?, paths, lines?, mask?, before, after }`:
+- **Every test records a scene.** Keep one scene object per test in a `SCENES` constant at the top of the spec. Call `shoot(page, locator, scene)` once per test, `apiShot` for an API response, or `evidence(scene, source, data)` for an evidence scene. A scene is `{ key, title, steps, api?, paths, lines?, mask?, before, after }`:
   - `key`: a numbered file key, e.g. `"2-bulk-sync"`. `title`: the scenario title.
   - `steps`: numbered instructions a person could follow by hand. Cover which user logs in (role and email), the URL (path with query), each click, hover, or field filled (by its visible label), and what to look at. Add a one-line "Data: ..." step when the scene depends on seeded state.
   - `api`: set it whenever the screenshot or assertion is about a request or response. `who` is the role and email whose session made it, and `call` is the method and path with query. `from` is the page and control that fire it in the real app, plus how the test made it if different.
@@ -105,6 +107,7 @@ Two branches load extra reference:
   - `lines`: one to three `{ path, line, side? }` on the lines that carry the change. Each must sit inside one of the diff's hunks. `line` is numbered in the PR's version of the file; for a deleted line, use `side: "LEFT"` and the base's number. Omit `lines` only when no single changed line explains the scene.
   - `mask`: response keys, at any depth, whose values differ between phases anyway (`created_at`, `modified`, new ids). Their values are saved as `"<masked>"` so the response diff skips them.
   - `before` / `after`: one caption per side saying what to look for.
+- **Evidence scenes** have no screenshot. Do the action (a `page.request` call, an admin form save, a `djangoShell` call of the changed code), then pass `evidence` the data it changed, read with `djangoJson`, plus `source`: the query or call that read it (e.g. ``"`SELECT action, model FROM user_data_accessauditlog`"``). Keep the data small: the rows or counts the "Then" is about, with timestamps and ids in `mask`. The captions become the before/after table's cells, so state each side's result ("no audit rows", "3 rows: create, update, delete").
 - **Reset in `beforeEach`** through `djangoJson(python)`. Delete every row that would turn the action into a no-op or a toggle-off, and print JSON with the IDs and names the assertions need. Pick data at runtime, from `page.request` or a DB query.
 - **Network assertions:** wrap the action in `responseTo`, then assert status, headers, and body.
 - **Node type-stripping:** use explicit `.ts` import extensions, `import type` for type-only imports, and no enums, namespaces, or parameter properties. Import the harness `from "../support.ts"`.
@@ -122,6 +125,7 @@ Edit the harness in `$SKILL_DIR/harness/`: `setup.sh` overwrites `tests/pr/` on 
 | `apiGet(page, path)` | Returns the JSON response for assertions, and leaves DRF's browsable page open for the shot. |
 | `apiShot(page, path, scene)` | `apiGet`, then `shoot` of the browsable page's status, headers, and body (or Django's 404 summary, for a route the base lacks), then `saveResponse`. |
 | `saveResponse(scene, response)` | Writes the response's status, notable headers, and body to `shots/<PHASE or plain>/<key>.json`. Publish diffs the before and after files under the scene's image. |
+| `evidence(scene, source, data)` | Records a scene with no screenshot: saves `data` to `shots/<PHASE or plain>/<key>.json`, which the write-up diffs before/after, with `source` in its table. |
 | `responseTo(page, path, action, method = "POST")` | Starts waiting for the response before running `action`. |
 | `checkpoint(page, name)` | Attaches a full-page screenshot to the HTML report. |
 | `dismissDialogs(page)` | Presses Escape until no dialog is visible. |

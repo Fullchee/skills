@@ -2,7 +2,7 @@
 // recorded, so the Publish scripts know each scenario's ✅/❌ without re-reading the run log.
 // Usage (prints a one-line-per-test summary): node results.ts <spec dir | results.json>
 //        (run.sh, after a -g run):            node results.ts --merge <prev.json> <results.json> <list.json>
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 
 import type { RecordedScene } from "./support.ts";
@@ -67,6 +67,15 @@ export function scenes(specDir: string, ran: Outcome[]): RecordedScene[] {
     return Object.values(JSON.parse(readFileSync(index, "utf8")) as Record<string, RecordedScene>)
         .filter((scene) => titles.has(scene.test))
         .sort((a, b) => a.key.localeCompare(b.key, undefined, { numeric: true }));
+}
+
+// The scene's image as collect.sh picks it (the side-by-side when before-after.sh made any, else the
+// plain shot), or undefined for an evidence() scene, which has none.
+export function imageOf(specDir: string, key: string): string | undefined {
+    const composed = `${specDir}/side-by-side`;
+    const pngs = existsSync(composed) && readdirSync(composed).some((f) => f.endsWith(".png"));
+    const png = `${pngs ? composed : `${specDir}/shots/plain`}/${key}.png`;
+    return existsSync(png) ? png : undefined;
 }
 
 export const mark = (outcome?: Outcome) => (outcome?.passed ? "✅" : "❌");

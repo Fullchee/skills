@@ -150,6 +150,7 @@ export interface Scene {
     lines?: DiffLine[]; // the changed lines this scene demonstrates
     paths?: string[]; // every PR-changed file on this flow's path; a re-run reshoots the scene when one changes
     mask?: string[]; // response keys (at any depth) whose values differ between phases anyway, e.g. "created_at"
+    evidence?: string; // set by evidence(): where a screenshot-less scene's data came from, e.g. the SQL
 
     before: string; // caption for the base-branch side
     after: string; // caption for this branch's side
@@ -175,7 +176,11 @@ export async function shoot(page: Page, target: Locator, scene: Scene): Promise<
     const shots = shotsDir();
     mkdirSync(`${shots}/${PHASE ?? "plain"}`, { recursive: true });
     writeFileSync(`${shots}/${PHASE ?? "plain"}/${scene.key}.png`, body);
-    const index = `${shots}/scenes.json`;
+    recordScene(scene);
+}
+
+function recordScene(scene: Scene): void {
+    const index = `${shotsDir()}/scenes.json`;
     const scenes: Record<string, RecordedScene> = existsSync(index)
         ? JSON.parse(readFileSync(index, "utf8"))
         : {};
@@ -232,10 +237,22 @@ export async function saveResponse(scene: Scene, response: APIResponse | Respons
         const title = /<title>\s*([^<]*?)\s*<\/title>/i.exec(text);
         body = title ? `HTML page: ${title[1]}` : text;
     }
-    const saved = { status: response.status(), headers, body: normalize(body, new Set(scene.mask ?? [])) };
+    saveJson(scene, { status: response.status(), headers, body: normalize(body, new Set(scene.mask ?? [])) });
+}
+
+function saveJson(scene: Scene, saved: unknown): void {
     const dir = `${shotsDir()}/${PHASE ?? "plain"}`;
     mkdirSync(dir, { recursive: true });
     writeFileSync(`${dir}/${scene.key}.json`, `${JSON.stringify(saved, null, 2)}\n`);
+}
+
+// A scene with no screenshot, for a change nothing in the browser shows (rows a save now writes, a
+// count, a column's values). Saves `data` to shots/<PHASE or "plain">/<key>.json, which the write-up
+// shows as a before/after diff (or as-is on a plain run), and records the scene with `source` (the SQL
+// or call that produced it) as its evidence.
+export function evidence(scene: Scene, source: string, data: unknown): void {
+    saveJson(scene, { data: normalize(data, new Set(scene.mask ?? [])) });
+    recordScene({ ...scene, evidence: source });
 }
 
 // Outlines every match and tags it with a badge, e.g. red "hidden after" on the before side.

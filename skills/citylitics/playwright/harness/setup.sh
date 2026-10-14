@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Preflight for playwright: finds the local stack serving this checkout (any ports), then installs
 # the harness into tests/pr/ and prints the ticket, diff base, spec dir, and the PR's own changes.
-# Usage: setup.sh [TICKET-ID]   (any other argument text is ignored; the ticket defaults to the branch's)
+# Usage: setup.sh [TICKET-ID] [PR-NUMBER]   (any other argument text is ignored; the ticket defaults to
+#   the branch's). A PR number must be this branch's PR: setup.sh never switches branches, and fails
+#   when it isn't so the user can check the PR out themselves.
 set -euo pipefail
 
 skill="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -61,6 +63,12 @@ ticket="$(grep -oE "$ticket_pattern" <<<"$*" | head -1 || true)"
 read -r base pr head_oid < <(gh pr view --json baseRefName,number,headRefOid \
     -q '"\(.baseRefName) \(.number) \(.headRefOid)"' 2>/dev/null || echo "main none none")
 pushed="$([[ "$head_oid" == "$(git rev-parse HEAD)" ]] && echo yes || echo no)"
+pr_arg="$(tr ' ' '\n' <<<"$*" | grep -oE '^#?[0-9]+$' | tr -d '#' | head -1 || true)"
+if [[ -n "$pr_arg" && "$pr_arg" != "$pr" ]]; then
+    echo "PR #$pr_arg isn't this branch's PR ($branch is on PR $([[ $pr == none ]] && echo none || echo "#$pr"))." >&2
+    echo "Ask the user to check it out (gh pr checkout $pr_arg) and run again; don't switch branches for them." >&2
+    exit 1
+fi
 
 mkdir -p "$frontend/tests/pr/$ticket"
 # Skipped when run from an unzipped bundle (bundle.sh), where $skill is already tests/pr/.

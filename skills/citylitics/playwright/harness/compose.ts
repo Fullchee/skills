@@ -1,5 +1,6 @@
 // Lays <specDir>/shots/before/<key>.png beside shots/after/<key>.png with the captions that
 // shoot() recorded in shots/scenes.json; writes side-by-side/<key>.png and side-by-side/index.html.
+// An evidence() scene has no PNG: index.html shows its saved JSON per side, and it gets no side-by-side.
 // Usage (from app/frontend/app): node tests/pr/compose.ts tests/pr/<TICKET> [title]
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -23,12 +24,19 @@ const dataUrl = (path: string) =>
 const escape = (text: string) =>
     text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-const column = (phase: "before" | "after", caption: string, image: string) => `
+const json = (path: string) => (existsSync(path) ? `<pre>${escape(readFileSync(path, "utf8"))}</pre>` : "");
+
+const column = (phase: "before" | "after", scene: Scene) => {
+    const shot = `${specDir}/shots/${phase}/${scene.key}`;
+    const image = dataUrl(`${shot}.png`);
+    const body = image ? `<img src="${image}">` : json(`${shot}.json`) || `<div class="missing">no ${phase} screenshot</div>`;
+    return `
     <div class="col ${phase}">
         <div class="head">${phase === "before" ? "BEFORE · base" : "AFTER · this PR"}</div>
-        <div class="caption">${escape(caption)}</div>
-        ${image ? `<img src="${image}">` : `<div class="missing">no ${phase} screenshot</div>`}
+        <div class="caption">${escape(scene[phase])}</div>
+        ${body}
     </div>`;
+};
 
 // The API box answers "who called what, from where" so a JSON screenshot isn't a bare blob.
 const apiBox = (scene: Scene) =>
@@ -49,8 +57,8 @@ const panel = (scene: Scene) => `
         ${stepList(scene)}
         ${apiBox(scene)}
         <div class="row">
-            ${column("before", scene.before, dataUrl(`${specDir}/shots/before/${scene.key}.png`))}
-            ${column("after", scene.after, dataUrl(`${specDir}/shots/after/${scene.key}.png`))}
+            ${column("before", scene)}
+            ${column("after", scene)}
         </div>
     </section>`;
 
@@ -71,6 +79,7 @@ const page = (body: string) => `<!doctype html><html><head><meta charset="utf-8"
     .after .head { background: #2e7d32; }
     .caption { padding: 8px 12px; border-bottom: 1px solid #e5e5e5; background: #fafafa; }
     img { display: block; width: 100%; }
+    pre { margin: 0; padding: 8px 12px; font: 12px ui-monospace, Menlo, monospace; white-space: pre-wrap; }
     .missing { padding: 40px; text-align: center; color: #999; }
 </style></head><body>${body}</body></html>`;
 
@@ -86,6 +95,7 @@ for (const scene of scenes) {
     // lets pr-body.sh reuse the earlier upload.
     const png = `${out}/${scene.key}.png`;
     const inputs = ["before", "after"].map((phase) => mtime(`${specDir}/shots/${phase}/${scene.key}.png`));
+    if (inputs.every((t) => t === Infinity)) continue; // an evidence() scene: the write-up diffs its JSON
     if (existsSync(png) && Math.max(...inputs) < statSync(png).mtimeMs) continue;
     await tab.setContent(page(title + panel(scene)));
     await tab.screenshot({ path: `${out}/${scene.key}.png`, fullPage: true });

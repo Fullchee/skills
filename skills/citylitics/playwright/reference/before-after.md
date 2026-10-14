@@ -9,6 +9,7 @@ Extra rules when the user asks for a comparison with the base branch. Pass `--be
   - or the API response, via `apiShot` as staff.
   
   `highlight` the changed field or key on each side, and set the scene's `api`. Seed the data in `beforeEach` so both phases look at the same row.
+- **Evidence scenes read the DB with raw SQL.** The local DB keeps the PR's migrations applied in both phases, so its new tables and columns exist on the before side, but its models don't import there. Query them with `connection.cursor()` and count only rows the test made (filter on an id or timestamp taken in `beforeEach`).
 - **`beforeEach` and `afterEach` run in both phases.** Seed and restore with models and queries that exist on the base branch; a PR-added import fails the whole before side.
 - **A new route is a 404 on the before side.** `apiShot` shoots Django's 404 summary there and saves only the page title, so assert `404` when `PHASE === "before"`.
 - **Response diffs come with `apiShot`.** The write-up shows each `apiShot` scene's before/after response as a text diff under its image. For a UI scene whose point is a response, also call `saveResponse(scene, await responseTo(...))`. Put timestamps and newly created ids in the scene's `mask`.
@@ -32,5 +33,5 @@ Once the plain run passes, run `tests/pr/before-after.sh $TICKET` from `app/fron
 
 ## Look and Report
 
-- At Look, read the `side-by-side/*.png` files instead of `shots/plain/`.
+- At Look, read the `side-by-side/*.png` files instead of `shots/plain/`, and evidence scenes' `shots/{before,after}/<key>.json`.
 - In the Report, point to `pnpm exec playwright show-report test-results/$TICKET-report-after` and the `side-by-side/` path.

@@ -49,13 +49,14 @@ for (const id of old) gh(["api", "-X", "DELETE", `repos/{owner}/{repo}/pulls/com
 
 const comments = withLines.flatMap((scene) => {
     const url = urls.get(scene.title);
-    if (!url) console.error(`no uploaded image with alt "${scene.title}" in the PR description; posting text only`);
+    if (!url && !scene.evidence) console.error(`no uploaded image with alt "${scene.title}" in the PR description; posting text only`);
     const image = url ? `[![${scene.title}](${url})](${url})` : "";
     const body = [
         `${MARKER}${scene.key} -->`,
         `**${mark(ran.find((o) => o.title === scene.test))} ${scene.title}**`,
         image,
         `Before: ${scene.before} → After: ${scene.after}`,
+        scene.evidence ? `Evidence (no screenshot): ${scene.evidence}` : "",
     ].filter(Boolean).join("\n\n");
     return scene.lines!.map(({ path, line, side }) => ({ path, line, side: side ?? "RIGHT", body }));
 });

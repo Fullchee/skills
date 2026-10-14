@@ -42,7 +42,9 @@ git("update-ref", `refs/playwright/${ticket}`, sha);
 
 const stateFile = `${specDir}/last-run.json`;
 const previous = existsSync(stateFile) ? (JSON.parse(readFileSync(stateFile, "utf8")) as LastRun) : undefined;
-const recorded = JSON.parse(readFileSync(`${specDir}/shots/scenes.json`, "utf8")) as Record<string, RecordedScene>;
+// No scenes.json when every scenario was ⏭️: record the run with no scenes.
+const index = `${specDir}/shots/scenes.json`;
+const recorded = existsSync(index) ? (JSON.parse(readFileSync(index, "utf8")) as Record<string, RecordedScene>) : {};
 const changed = values.changed ? new Set(values.changed.split(",")) : undefined;
 
 const scenes: LastRun["scenes"] = {};

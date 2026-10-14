@@ -2,6 +2,7 @@
 # Gathers a ticket's Publish media into OUT_DIR as <TICKET>-<scene key>.png,
 # then builds <TICKET>-playwright.zip there with bundle.sh. Prints every file it wrote.
 # Images are the composed side-by-sides when before-after.sh made them, else the plain run's shots.
+# A run of only evidence() scenes has no images, just the zip.
 # Usage: collect.sh <TICKET> <OUT_DIR>   (from the repo root, after a run)
 set -euo pipefail
 
@@ -13,8 +14,9 @@ spec_dir="$frontend/tests/pr/$ticket"
 
 images="$spec_dir/side-by-side"
 compgen -G "$images/*.png" >/dev/null || images="$spec_dir/shots/plain"
-compgen -G "$images/*.png" >/dev/null || { echo "no screenshots under $spec_dir: run the specs first" >&2; exit 1; }
+[[ -f "$spec_dir/shots/scenes.json" ]] || { echo "no scenes under $spec_dir: run the specs first" >&2; exit 1; }
 for png in "$images"/*.png; do
+    [[ -f "$png" ]] || continue
     cp "$png" "$out/$ticket-$(basename "$png")"
     echo "$out/$ticket-$(basename "$png")"
 done
