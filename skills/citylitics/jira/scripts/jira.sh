@@ -12,10 +12,10 @@
 # Descriptions are markdown files, converted to Jira wiki markup with pandoc and sent
 # through REST API v2 (acli only takes plain text or ADF, and can't upload attachments).
 #
-# Story points are the sum of the draft's "[N pts] **Scenario" lines; --points is only for
-# drafts without them (bugs/improvements). Story drafts must follow the jira-ticket template
-# (SO THAT, every section, a matching Total), and a new Story's title must carry a [Tag#]
-# from its epic. An update --title without a leading [..] keeps the old title's prefixes.
+# Story points are the sum of the draft's "[N pts] **Scenario" lines, including completed
+# "✅ [N pts] **Scenario" ones; --points is only for drafts without them (bugs/improvements).
+# Story drafts must follow the jira-ticket template (SO THAT, every section, a matching
+# Total), and a new Story's title must carry a [Tag#] from its epic. An update --title without a leading [..] keeps the old title's prefixes.
 #
 # create always files into DEV (the epic is only the parent link), then works around Jira
 # automation clobbering the description of fresh tickets: wait for it, self-assign, re-apply
@@ -140,8 +140,9 @@ require_files() {
 }
 
 # check_draft <MD> [strict] — prints the draft's story points: the sum of its
-# "[N pts] **Scenario" lines, or nothing if it has none. strict (Stories) also requires the
-# jira-ticket template: SO THAT, every section, ≥1 scenario and a Total. Fenced code is ignored.
+# "[N pts] **Scenario" lines (✅-prefixed or not), or nothing if it has none. strict (Stories)
+# also requires the jira-ticket template: SO THAT, every section, ≥1 scenario and a Total.
+# Fenced code is ignored.
 check_draft() {
     local file=$1 strict=${2:-} body n sum='' total section errors=''
     body=$(awk '/^[ \t]*(```|~~~)/ { fenced = !fenced; next } !fenced' "$file")
@@ -149,7 +150,7 @@ check_draft() {
         [[ " $SCENARIO_POINTS " == *" $n "* ]] ||
             errors+=$'\n'"  - scenario estimate $n isn't one of: $SCENARIO_POINTS"
         sum=$(awk -v a="$sum" -v b="$n" 'BEGIN { printf "%g", a + b }')
-    done < <(sed -nE 's/^\[([0-9.]+) pts?\] \*\*Scenario.*/\1/p' <<<"$body")
+    done < <(sed -nE 's/^(✅ )?\[([0-9.]+) pts?\] \*\*Scenario.*/\2/p' <<<"$body")
     total=$(sed -nE 's/^\*\*Total: ([0-9.]+) pts?\*\*.*/\1/p' <<<"$body" | head -1)
 
     if [[ -n $sum && -n $total ]] && ! awk -v a="$sum" -v b="$total" 'BEGIN { exit a != b }'; then

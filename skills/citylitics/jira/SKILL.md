@@ -52,7 +52,7 @@ Run `jira.sh epic <EPIC-ID>` to list the sequence tags and the ticket each alrea
 
 1. **Title** — `[AI] [Tag#] <descriptive title>`. In update mode, rewrite only the descriptive part if it no longer fits the re-drafted scope (common for clones) — the script keeps the existing bracketed prefixes; show old → new during the interview — the rename goes ahead unless the user objects.
 2. **SO THAT** — derived from the epic scenario for the target tag
-3. **Scenarios** — declarative WHAT (not HOW); 2–3 of the 4 Ws; acceptance criteria; estimate days each (0.25, 0.5, 0.75, 1, 2, 3, 4, 5)
+3. **Scenarios** — declarative WHAT (not HOW); 2–3 of the 4 Ws; acceptance criteria; estimate days each (0.25, 0.5, 0.75, 1, 2, 3, 4, 5). In update mode, also decide which scenarios are completed — already prefixed `✅`, or shown done by merged PRs, the codebase or the conversation — and list them during the interview.
 4. **Tests** — frontend/backend names as `[area/component] – [subject] [action] ?[target] ?[result]`
 5. **Background** — expansion on the epic scenario(s) addressed
 6. **Approach** — cite codebase scan; name models, endpoints, components to touch
@@ -65,6 +65,8 @@ Story Points aren't a field: the script sums the `[N pts]` scenario lines.
 ## Step 4 — Draft the description
 
 Write the description as markdown per the template in `jira-ticket.instructions.md` to a temp file (e.g. `/tmp/<EPIC-or-ticket>-description.md`).
+
+In update mode, prefix every completed scenario line with `✅ ` (e.g. `✅ [1 pts] **Scenario 2**`). Completed scenarios keep their points and still count toward the Total.
 
 Write links as bare URLs (e.g. `https://github.com/WatrHub/x/pull/22`) so they render as Jira smart links; use `[text](url)` only when the label matters more than the preview.
 
