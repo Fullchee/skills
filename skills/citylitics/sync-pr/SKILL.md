@@ -56,7 +56,7 @@ Only fetch it here if you arrived straight from Step 3's "does not exist" branch
 Commit and push it:
 ```
 git add .plans/<TICKET>-<branch-slug>.md
-git commit -m "Update plan for <TICKET>"
+git commit -m "docs(plan): update plan for <TICKET>"
 git push
 ```
 
