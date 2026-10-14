@@ -9,6 +9,8 @@ Extra rules when the user asks for a comparison with the base branch. Pass `--be
   - or the API response, via `apiShot` as staff.
   
   `highlight` the changed field or key on each side, and set the scene's `api`. Seed the data in `beforeEach` so both phases look at the same row.
+- **`beforeEach` and `afterEach` run in both phases.** Seed and restore with models and queries that exist on the base branch; a PR-added import fails the whole before side.
+- **A new route is a 404 on the before side.** `apiShot` shoots Django's 404 summary there and saves only the page title, so assert `404` when `PHASE === "before"`.
 - **Response diffs come with `apiShot`.** The write-up shows each `apiShot` scene's before/after response as a text diff under its image. For a UI scene whose point is a response, also call `saveResponse(scene, await responseTo(...))`. Put timestamps and newly created ids in the scene's `mask`.
 - **Shoot an element** (the card or panel that changes), not the page.
 - **Branch on `PHASE`:** assert the old behaviour when `PHASE === "before"` (proof the comparison is real) and the new one otherwise. Unchanged scenarios assert the same thing in both.

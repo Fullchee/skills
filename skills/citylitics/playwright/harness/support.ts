@@ -227,7 +227,10 @@ export async function saveResponse(scene: Scene, response: APIResponse | Respons
     try {
         body = JSON.parse(text);
     } catch {
-        body = text;
+        // An HTML page (Django's debug 404 lists every URL pattern) would swamp the write-up past
+        // Jira's comment limit: keep only its title.
+        const title = /<title>\s*([^<]*?)\s*<\/title>/i.exec(text);
+        body = title ? `HTML page: ${title[1]}` : text;
     }
     const saved = { status: response.status(), headers, body: normalize(body, new Set(scene.mask ?? [])) };
     const dir = `${shotsDir()}/${PHASE ?? "plain"}`;
@@ -284,10 +287,19 @@ export async function apiGet(page: Page, path: string): Promise<APIResponse> {
 }
 
 // apiGet, then shoots the browsable page's status, headers, and body as the scene, and saves the
-// JSON response for the write-up's before/after diff.
+// JSON response for the write-up's before/after diff. A route the base branch lacks renders Django's
+// debug 404 instead of DRF's page: that shot is its summary (title and requested URL).
 export async function apiShot(page: Page, path: string, scene: Scene): Promise<APIResponse> {
     const response = await apiGet(page, path);
-    await shoot(page, page.locator(".response-info"), scene);
+    const drf = page.locator(".response-info");
+    if (await drf.count()) {
+        // DRF's sticky navbar covers the status line once the element screenshot scrolls.
+        await page.addStyleTag({ content: ".navbar { display: none !important; }" });
+        await shoot(page, drf, scene);
+    } else {
+        const summary = page.locator("#summary");
+        await shoot(page, (await summary.count()) ? summary : page.locator("body"), scene);
+    }
     await saveResponse(scene, response);
     return response;
 }

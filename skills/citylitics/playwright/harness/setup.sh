@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Preflight for playwright: finds the local stack serving this checkout (any ports), then installs
-# the harness into tests/pr/ and prints the ticket, diff base, spec dir, and the ticket's own commits.
+# the harness into tests/pr/ and prints the ticket, diff base, spec dir, and the PR's own changes.
 # Usage: setup.sh [TICKET-ID]   (any other argument text is ignored; the ticket defaults to the branch's)
 set -euo pipefail
 
@@ -93,12 +93,10 @@ echo "HEAD_PUSHED=$pushed"
 echo "CONFIG=tests/pr/playwright.config.ts"
 echo "SPEC_DIR=app/frontend/app/tests/pr/$ticket"
 
-# A stacked PR also carries other tickets' commits: start the range at the oldest first-parent
-# commit that names this ticket, else take the whole PR.
+# BASE is the PR's base branch (the parent branch in a stack), so the merge base already drops other
+# tickets' commits and anything merged in from BASE. Commit messages don't reliably name the ticket.
 if merge_base="$(git merge-base "$base" HEAD 2>/dev/null)"; then
-    first="$(git log --first-parent --no-merges -i --grep="$ticket" --format=%H "$merge_base..HEAD" | tail -1)"
-    range="${first:+$first^..HEAD}"
-    range="${range:-$merge_base..HEAD}"
-    echo "TICKET_RANGE=$range   ($(git rev-list --count "$range") of $(git rev-list --count "$merge_base..HEAD") commits)"
+    range="$merge_base..HEAD"
+    echo "TICKET_RANGE=$range   ($(git rev-list --count --no-merges "$range") commits)"
     git diff --stat=120 "$range" | sed 's/^/  /'
 fi

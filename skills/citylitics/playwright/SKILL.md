@@ -28,7 +28,7 @@ Two branches load extra reference:
 
 1. **Preflight.** From the repo root, run `$SKILL_DIR/harness/setup.sh [TICKET]`. Pass only a ticket key, or nothing to take it from the branch name.
    - If it exits non-zero, relay its bullet list to the user and stop.
-   - On success it prints `TICKET`, `BASE`, `SPEC_DIR`, `PR` (number or `none`), `HEAD_PUSHED`, and `TICKET_RANGE` with its `--stat`. `TICKET_RANGE` covers this ticket's own commits, so a stacked PR's other tickets drop out.
+   - On success it prints `TICKET`, `BASE`, `SPEC_DIR`, `PR` (number or `none`), `HEAD_PUSHED`, and `TICKET_RANGE` with its `--stat`. `TICKET_RANGE` runs from the merge base with the PR's base branch, so a stacked PR's parent tickets and merges from the base drop out.
    - Then run `node $SKILL_DIR/rerun/delta.ts $SPEC_DIR --base $BASE [--before-after]`. If it prints `MODE=partial` or `MODE=none`, read [reference/reruns.md](reference/reruns.md) and follow it instead of steps 2–8. `MODE=full` means do every step.
 
 2. **Gather.**
@@ -75,6 +75,7 @@ Two branches load extra reference:
    - It attaches the images and the spec zip to Jira, posts one comment, writes the PR's `## Playwright demo` section, posts the PR line comments, and records the run. It prints `JIRA=`, `ATTACHED=`, `PR=`, and `LINE_COMMENTS=`.
    - It never deletes or edits anything on the ticket. Each run adds new attachments and one comment.
    - After it has run once, never run it again in the same run: that would post a second Jira comment. Rerun only the step that failed:
+     - `JIRA=failed` with no comment posted (an upload error, or a write-up over Jira's 32,767-character limit) is the one case to run it again, as `publish.sh $TICKET --jira-only`. It reuses the attachments already on the ticket and leaves the PR alone. For an over-long write-up, first shrink the scenes' saved responses in `shots/*/*.json`.
      - A `pr-comments.ts` 422 naming a line that "could not be resolved" means the line is outside the diff's hunks. Move that `lines` entry to a changed line in the same hunk, or drop it, then run `node $SKILL_DIR/publish/pr-comments.ts $SPEC_DIR`.
      - When `LINE_COMMENTS` says local HEAD isn't the PR's head, report that the line numbers would be wrong.
      - A warning about `private-user-images` links means GitHub is failing. Tell the user the image links are still unwrapped.
@@ -119,7 +120,7 @@ Edit the harness in `$SKILL_DIR/harness/`: `setup.sh` overwrites `tests/pr/` on 
 | `API_BASE` | Django's URL. `page.request` calls share the login cookies. |
 | `djangoShell(code)` / `djangoJson<T>(code)` | Pipe Python into `manage.py shell`. `djangoJson` parses the last stdout line. |
 | `apiGet(page, path)` | Returns the JSON response for assertions, and leaves DRF's browsable page open for the shot. |
-| `apiShot(page, path, scene)` | `apiGet`, then `shoot` of the browsable page's status, headers, and body, then `saveResponse`. |
+| `apiShot(page, path, scene)` | `apiGet`, then `shoot` of the browsable page's status, headers, and body (or Django's 404 summary, for a route the base lacks), then `saveResponse`. |
 | `saveResponse(scene, response)` | Writes the response's status, notable headers, and body to `shots/<PHASE or plain>/<key>.json`. Publish diffs the before and after files under the scene's image. |
 | `responseTo(page, path, action, method = "POST")` | Starts waiting for the response before running `action`. |
 | `checkpoint(page, name)` | Attaches a full-page screenshot to the HTML report. |
@@ -137,5 +138,7 @@ Edit the harness in `$SKILL_DIR/harness/`: `setup.sh` overwrites `tests/pr/` on 
 - **Snapshot-wide ORM queries take minutes.** Narrow first, e.g. `.order_by("-id").values_list("id", flat=True)[:500]` with team and status filters, then inspect the slice in Python.
 - **Customers only see insights with `delivery_status="ready"`** (`InsightQuerySet.visible_to`). Filter on it when picking data for `user`.
 - **`Update` insights are hidden from non-staff** while `SHOW_UPDATE_INSIGHT` is off. Use `staff` for them.
+- **No update insight is dated this month, and only team 1 sees any.** For a scene about this month's updates, seed in `beforeEach`: a `ThroughInsightTeam` row for the team, a Radar List `ListEntry`, and `display_date` set to today with `.update()`. Then restore all three in `afterEach`.
+- **Feature flags are live in the server only.** `local-dev/entrypoint.sh` loads the LaunchDarkly key from `secrets-development.ejson` into Django's own process, so `djangoShell` evaluates every flag as off. Read a flag as the server sees it with `page.request.get(`${API_BASE}/api/feature_flags/`)` after `loginAs`.
 - **`Insight.display_date` is NOT NULL.** An empty Date can't happen; skip scenes built on one.
 - **REX answers never reach Django from the browser.** The browser calls rex-agent on :5555 (usually down). Treat REX outcomes as unobservable unless rex-agent is up.
