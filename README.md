@@ -7,6 +7,7 @@ Agent skills, grouped by domain.
 | [`address-pr-comments`](./skills/citylitics/address-pr-comments/SKILL.md) | citylitics | Triage PR review comments not written by you: fix valid ones via ponytail, reply, resolve. |
 | [`jira`](./skills/citylitics/jira/SKILL.md) | citylitics | Create and update Jira tickets. |
 | [`playwright`](./skills/citylitics/playwright/SKILL.md) | citylitics | Generate and run Playwright specs for the current PR's Jira scenarios, capturing screenshots, a trace, and annotated before/after side-by-sides, or a before/after table of DB or API evidence when nothing visible changes (never video). |
+| [`repro`](./skills/citylitics/repro/SKILL.md) | citylitics | Check whether a Jira bug reproduces on the checked-out commit with a throwaway Playwright spec of its expected behaviour, then post the verdict, screenshots, and spec to the ticket. |
 | [`review-pr`](./skills/citylitics/review-pr/SKILL.md) | citylitics | [Reviews the PR, branch, or files in two passes: bugs via a provider skill (default built-in `code-review`) and style via `code-style.instructions.md`, fixes style issues, commits, pushes, and prints both as tables without posting to GitHub.] |
 | [`sync-pr`](./skills/citylitics/sync-pr/SKILL.md) | citylitics | Ensure a `.plans/` file exists for the branch, then create/update the PR description. |
 | [`explain-diff`](./skills/generic/explain-diff/SKILL.md) | generic | Produce a rich, interactive single-file HTML explanation of a diff, branch, or PR, with background, diagrams, code walkthrough, and a quiz. |

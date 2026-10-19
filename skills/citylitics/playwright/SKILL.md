@@ -65,6 +65,7 @@ Two branches load extra reference:
    - Done when every caller has a row naming a scene the spec will shoot, and every ⏭️ scenario is in `skipped`.
 
 5. **Write** `$SPEC_DIR/$TICKET.spec.ts` following [Spec rules](#spec-rules). Model it on `$SKILL_DIR/examples/ui.spec.ts` when the diff touches `app/frontend/app/src`, otherwise on `$SKILL_DIR/examples/api.spec.ts`.
+   - When the spec already exists from the `repro` skill, build on it. Its `THEN:` assertions are the fixed behaviour. Add the scene's `paths` and `lines`, and for a before/after run, assert the reported bug when `PHASE === "before"`.
 
 6. **Run and iterate** with `app/frontend/app/tests/pr/run.sh $TICKET`. It prints ✅/❌ per test, and the first lines of the error for each failure.
    - Fix selector, timing, and state-reset failures for up to **3 rounds**. Keep each assertion as strict as the scenario's "Then".

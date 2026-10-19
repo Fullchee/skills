@@ -27,29 +27,17 @@ while (($#)); do
     esac
 done
 
-SITE=https://citylitics.atlassian.net
 JIRA_COMMENT_LIMIT=32767
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 skill="$(dirname "$here")"
 cd "$(git rev-parse --show-toplevel)"
+# shellcheck source=jira-api.sh
+source "$here/jira-api.sh"
 spec_dir="app/frontend/app/tests/pr/$ticket"
 base="$(gh pr view --json baseRefName -q .baseRefName)" || { echo "no PR for this branch" >&2 && exit 1; }
 out="$(mktemp -d)"
 "$here/collect.sh" "$ticket" "$out" >/dev/null
 node "$here/writeup.ts" "$spec_dir" >/dev/null # fails fast on a missing scope.json, before any upload
-
-# api <METHOD> <PATH> [curl args...]: prints the response body; fails on HTTP >= 400.
-api() {
-    local method=$1 path=$2 response code
-    shift 2
-    # HTTP/1.1 and retries: Jira's HTTP/2 uploads fail intermittently ("Error in the HTTP2 framing layer").
-    response=$(curl -sS --http1.1 --retry 3 --retry-all-errors -w '\n%{http_code}' -u "$email:$ATLASSIAN_API_TOKEN" -X "$method" \
-        -H 'Accept: application/json' "$@" "$SITE/rest/api/2/$path") || return 1
-    code=${response##*$'\n'}
-    response=${response%$'\n'*}
-    ((code < 400)) || { echo "$method $path → HTTP $code: ${response:0:500}" >&2 && return 1; }
-    printf '%s' "$response"
-}
 
 # attach <FILE> <NAME>: prints the new attachment's id.
 attach() {
@@ -69,16 +57,6 @@ reusable() {
         .[] | select(.size == $size)
         | select(.filename == "\($base).\($ext)" or (.filename | test("^\($base | gsub("[.]"; "\\.") )-[0-9]{8}-[0-9]{6}[.]\($ext)$")))
         | .filename' <<<"$attachments" | tail -1
-}
-
-# to_wiki <MD> <WIKI>: Jira wiki markup, as the comment is posted.
-to_wiki() {
-    # Strict markdown without raw HTML keeps placeholders like <id> as text. Wiki images resolve to the
-    # issue's attachment of that name when the comment is saved; table images are shown as thumbnails.
-    pandoc -f markdown_strict+pipe_tables+backtick_code_blocks+fenced_code_attributes+intraword_underscores+autolink_bare_uris-raw_html \
-        -t jira "$1" |
-        sed -E 's/\{anchor:[^}]*\}//g; s/!([^!|]+)\|alt=[^!]*!/!\1!/g; s/\{code:(text|diff)\}/{code}/g; /^\|/ s/!([^!|]+)!/!\1|thumbnail!/g' \
-            >"$2"
 }
 
 # Sets jira to the comment URL, or to why it stopped. Every step checks itself: errexit is off in here.
