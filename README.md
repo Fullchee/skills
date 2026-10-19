@@ -4,7 +4,8 @@ Agent skills, grouped by domain.
 
 | Skill | Group | What it does |
 | --- | --- | --- |
-| [`address-pr-comments`](./skills/citylitics/address-pr-comments/SKILL.md) | citylitics | Triage PR review comments not written by you: fix valid ones via ponytail, reply, resolve. |
+| [`address-all-pr-comments`](./skills/citylitics/address-all-pr-comments/SKILL.md) | citylitics | Triage PR review comments not written by you: fix valid ones via ponytail, reply, resolve. |
+| [`address-review`](./skills/citylitics/address-review/SKILL.md) | citylitics | Given a PR or review link, triage each comment, fix the valid ones, commit and push, reply, and resolve the threads. |
 | [`jira`](./skills/citylitics/jira/SKILL.md) | citylitics | Create and update Jira tickets. |
 | [`playwright`](./skills/citylitics/playwright/SKILL.md) | citylitics | Generate and run Playwright specs for the current PR's Jira scenarios, capturing screenshots, a trace, and annotated before/after side-by-sides, or a before/after table of DB or API evidence when nothing visible changes (never video). |
 | [`repro`](./skills/citylitics/repro/SKILL.md) | citylitics | Check whether a Jira bug reproduces on the checked-out commit with a throwaway Playwright spec of its expected behaviour, then post the verdict, screenshots, and spec to the ticket. |
