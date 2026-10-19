@@ -13,6 +13,7 @@
         "./skills/citylitics/address-pr-comments",
         "./skills/citylitics/jira",
         "./skills/citylitics/playwright",
+        "./skills/citylitics/review-pr",
         "./skills/citylitics/sync-pr"
       ]
     },

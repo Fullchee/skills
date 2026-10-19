@@ -1,0 +1,65 @@
+---
+name: review-pr
+description: Review a PR, branch, local diff or files/dirs in two independent passes, bugs (a provider review skill, default the built-in /code-review) and code style (code-style.instructions.md). Fixes the style findings, commits and pushes them, then prints the findings as two tables; never posts reviews or comments to GitHub. Use when asked to review a PR, a branch, local changes or specific files.
+user-invocable: true
+argument-hint: "[PR number | branch | local | <files/dirs>...] [--provider <skill> (default: code-review)] [--base <branch>]"
+metadata:
+  scope: repo
+---
+
+# Review PR
+
+Two independent reviews of one target, **Bugs** and **Style**. Both are printed as two tables. Style rules live in `.github/instructions/repo/code-style.instructions.md`; never restate them here. Test file locations follow `backend-test.instructions.md`: the path must keep the source path prefix, but extra paths after it are fine, so don't flag them. Style findings are always fixed, committed and pushed to the target's branch; bugs are only reported, with the fix suggested as code in each row's Fix. Post nothing to GitHub beyond the push and the `/sync-pr` description updates (no reviews, comments or replies).
+
+## Steps
+
+1. **Resolve the target.** Base: `--base`, else the PR's base, else `main`.
+   - None: the current branch.
+   - PR number, or a branch with an open PR: the PR (`gh pr view --json number,url,title,baseRefName,headRefOid`, `gh pr diff`).
+   - Branch: `git diff <base>...<branch>`.
+   - `local`: uncommitted changes (`git diff HEAD`, plus untracked files).
+   - Files/dirs: the whole files, no diff.
+   - Nothing to review: print `Nothing to review.` and stop.
+2. **Sync the plan.** Only when the target is the checked-out branch and it has an open PR: run `/sync-pr` first, so the plan and PR description match the code before it is reviewed. Other targets (another branch, `local`, files/dirs, no PR): skip this step and step 9.
+3. **Resolve the provider.** `--provider`, else the built-in `code-review`; any installed review skill works (e.g. `mattpocock-skills:code-review`). An explicit provider that isn't installed: stop and say so. Default unavailable (e.g. Copilot): the Bugs pass follows the CLAUDE.md Code Review Protocol, whose "no style" rule covers that pass only.
+4. **Get ticket context.** Find the `Jira ticket ID` (see CLAUDE.md) in the branch name or PR title and fetch its summary and description. None found: continue without it.
+5. **Run both passes in parallel**, each in its own sub-agent, each given the target, base, head SHA and ticket context.
+   - **Bugs:** call the provider skill with step 1 target in a form it accepts and ticket context, and tell it to return findings only, not post them.
+   - **Style:** check added and changed lines (files/dirs: every line) against `code-style.instructions.md`. Each finding cites a rule ID and the exact line and says what's wrong at that line, why it matters and the fix.
+     - Also flag every new use of `Any` (`typing.Any`, `Any` in annotations, casts to `Any`) on added or changed lines (files/dirs: every line), under the rule ID `no-new-any`. Fix it with the precise type (`TypedDict`, `Protocol`, a generic, `object` or a union). Existing `Any` on unchanged lines is not a finding. Ruff's `TID251` already bans `typing.Any` imports, so a finding here usually means a `# noqa` was added: flag that too.
+     - Also flag every new `Optional[X]` on added or changed lines, under the rule ID `prefer-none-union`. Fix it with `X | None`, and drop the `Optional` import if it's now unused.
+6. **Merge.** In diff modes, drop findings on unchanged lines. Report each problem once: a bug goes in Bugs even if a rule also covers it; provider findings about standards go in Style. One Style row per rule, listing every location.
+7. **Fix style.** Apply every Style fix, on the target's branch:
+   - Current branch, `local`, or files/dirs: edit in place.
+   - Any other branch or PR: fix in a worktree of its head branch (`git worktree add`), so the current checkout stays untouched; remove the worktree afterwards.
+   - A fix that would change behaviour or needs a judgement call: leave it, and mark the row `Not fixed: <reason>`.
+   - No Style findings: skip to step 10.
+8. **Commit and push.** Stage only the files you fixed (`git add <files>`), commit with a conventional commit (`style(<scope>): apply review-pr style fixes`, rule IDs in the body), and `git push` (`-u origin <branch>` if it has no upstream). A failing hook: fix the cause and commit again. A rejected push (branch behind, or a fork you can't push to): keep the commit local and report it in the Style heading; never force push. Done when the fix commit is on the remote branch or the reason it isn't is recorded.
+9. **Re-sync the plan.** Only if step 2 ran and step 8 pushed a fix commit: run `/sync-pr` again so the plan and PR description match the fixed code. Skip it otherwise.
+10. **Report.** Print the tables in the format below, so every bug and style issue found is shown. Post nothing beyond the push and the `/sync-pr` description updates, even for a PR.
+
+## Output format
+
+Tables, raw Markdown:
+
+````markdown
+## Review: <#n title | branch | local | paths> vs <base> (provider: <skill>)
+Ticket: <DEV-XXXX title | none>
+Verdict: <Changes needed | Ready to merge>
+
+### Bugs (<count>)
+| # | Severity | What's wrong | Why it's wrong | How to reproduce | Fix |
+|---|---|---|---|---|---|
+| B1 | High | [app/x/services.py:42](<permalink>) Email sent inside `atomic()` | If the save rolls back, the email is already gone | Make `save()` raise after the send | Send it after commit: `transaction.on_commit(lambda: send_welcome_email(user))` |
+
+### Style (<count>, fixed in <short sha>, pushed to <branch> | not pushed: <reason>)
+| # | Severity | What's wrong | Why it's wrong | Rule | Fix |
+|---|---|---|---|---|---|
+| S1 | Low | [app/x/views.py:88](<permalink>), [:120](<permalink>) Generic `try/except` around the view | It can swallow errors monitoring should see | `VIEW-5` | Removed it, kept only `report = build_report(request.user)` |
+````
+
+- Severity, by customer impact: `High` must be fixed before merge, `Medium` should be fixed, `Low` optional (e.g. tracking only).
+- Verdict: `Changes needed` if any Bug or `Not fixed` Style row is `High`, else `Ready to merge`.
+- Bugs: most severe first. Style: grouped by file.
+- Important: Plain words, no jargon, no verbose explanations, simple language, No dashes "-" (outside code), Don't make the length too long. Assume the reader has no context.
+- Links are permalinks pinned to the head SHA: `https://github.com/<owner>/<repo>/blob/<sha>/<path>#L<start>-L<end>`. Local or unpushed code: use `path:line`.

@@ -103,6 +103,40 @@ def first_sentence(text: str) -> str:
     return SENTENCE_RE.sub(r"\1", text)
 
 
+def generate_blurb(path: str, readme_text: str) -> str:
+    """Ask `claude -p` for a one-line README "What it does" cell in the style
+    of the existing rows. Falls back to the description's first sentence if
+    claude is missing, fails, or returns nothing usable."""
+    fallback = first_sentence(skill_field(path, "description"))
+    try:
+        skill_md = (Path(path) / "SKILL.md").read_text()
+    except FileNotFoundError:
+        return fallback
+    examples = "\n".join(readme_rows(readme_text))
+    prompt = (
+        'Write the "What it does" cell for a README table row describing the '
+        "skill below. One sentence, under ~25 words, plain text (backticks ok), "
+        "no pipes, no newlines, ending in a period. Match the tone of the "
+        "existing rows. Output only the cell text.\n\n"
+        f"Existing rows:\n{examples}\n\n"
+        f"SKILL.md for {path}:\n{skill_md}"
+    )
+    try:
+        result = subprocess.run(
+            ["claude", "-p", "--model", "haiku"],
+            input=prompt,
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return fallback
+    blurb = " ".join(result.stdout.split()).replace("|", "/")
+    if result.returncode != 0 or not blurb:
+        return fallback
+    return blurb
+
+
 def default_plugin_desc(group: str, owner_name: str) -> str:
     return f"{group[:1].upper()}{group[1:]} skills for {owner_name}"
 
@@ -399,10 +433,9 @@ def main(
         if path in missing_plugin:
             plugin_add_skill(plugin_data, path)
         if path in missing_readme:
-            blurb = tty.ask_with_default(
-                'README "What it does" cell:',
-                first_sentence(skill_field(path, "description")),
-            )
+            tty.say("   Generating README \"What it does\" cell with claude…")
+            blurb = generate_blurb(path, readme_text)
+            tty.say(f"   {blurb}")
             readme_text = readme_add_row(readme_text, path, blurb)
         changed = True
 
