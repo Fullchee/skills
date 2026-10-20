@@ -34,7 +34,19 @@ Two independent reviews of one target, **Bugs** and **Style**. Both are printed 
    - A fix that would change behaviour or needs a judgement call: leave it, and mark the row `Not fixed: <reason>`.
    - No Style findings: skip to step 8.
 7. **Commit and push.** Stage only the files you fixed (`git add <files>`), commit with a conventional commit (`style(<scope>): apply review-pr style fixes`, rule IDs in the body), and `git push` (`-u origin <branch>` if it has no upstream). A failing hook: fix the cause and commit again. A rejected push (branch behind, or a fork you can't push to): keep the commit local and report it in the Style heading; never force push. Done when the fix commit is on the remote branch or the reason it isn't is recorded.
-8. **Update domain docs.** Only for targets with a diff (not files/dirs). Find the `CONTEXT.md` files that cover the changed code (see `docs/agents/domain.md`: root `CONTEXT.md`, or the per-context ones listed in `CONTEXT-MAP.md`). If the diff adds, renames or redefines a domain term, or contradicts an existing entry or ADR, run `/domain-modeling` to update the glossary (or record an ADR). Skip when there is no `CONTEXT.md` or the diff changes no domain language; never create one just for this. Commit with `docs(<scope>): update CONTEXT.md` and push the same way as step 7 (same worktree rules, same no force push). Report each change in a `Domain docs:` line.
+8. **Update domain docs.** Only for targets with a diff (not files/dirs). Find the `CONTEXT.md` files that cover the changed code: the root one, or the per-context ones listed in `CONTEXT-MAP.md` (see `docs/agents/domain.md`). Check the diff against them, and fix any of these:
+   - A new domain term the code uses that is missing from the glossary.
+   - A renamed or redefined term whose entry is now wrong.
+   - A glossary entry that contradicts the code, or a synonym the glossary says to avoid.
+   - A change that contradicts an existing ADR in `docs/adr/`.
+
+   Make the edits by following `/domain-modeling`. It names the files `GLOSSARY.md` and `GLOSSARY-MAP.md`; in this repo they are `CONTEXT.md` and `CONTEXT-MAP.md`, so use those names. Rules from it:
+   - Edit only terms the diff touches. If a term's meaning is unclear from the code, list it in the `Domain docs:` line instead of guessing.
+   - The file holds definitions only: no implementation details, specs or notes.
+   - Write an ADR only when the change is hard to reverse, surprising without context and a real trade-off; otherwise skip it.
+   - Create a file only when there is something to write.
+
+   No `CONTEXT.md` and nothing to add, or the diff changes no domain language: skip. Commit with `docs(<scope>): update CONTEXT.md` and push the same way as step 7 (same worktree rules, no force push).
 9. **Report.** Print the tables in the format below, so every bug and style issue found is shown. Post nothing beyond the push, even for a PR.
 
 ## Output format
