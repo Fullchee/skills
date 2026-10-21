@@ -1,6 +1,6 @@
 ---
 name: review-pr
-description: Review a PR, branch, local diff or files/dirs in two independent passes, bugs (a provider review skill, default the built-in /code-review) and code style ([code-style.md](code-style.md)). Fixes the bug and style findings, commits and pushes them, then prints the findings as two tables; never posts reviews or comments to GitHub. Use when asked to review a PR, a branch, local changes or specific files.
+description: Review a PR, branch, local diff or files/dirs in two independent passes, bugs (a provider review skill, default the built-in /code-review) and code style ([code-style.md](code-style.md)). Fixes the bug and style findings, commits and pushes them, posts one summary comment on the PR, then prints the findings as two tables; posts no other reviews or comments to GitHub. Use when asked to review a PR, a branch, local changes or specific files.
 user-invocable: true
 argument-hint: "[PR number | branch | local | <files/dirs>...] [--provider <skill> (default: code-review)] [--base <branch>]"
 metadata:
@@ -9,7 +9,7 @@ metadata:
 
 # Review PR
 
-Two independent reviews of one target, **Bugs** and **Style**. Both are printed as two tables. Style rules live in [code-style.md](code-style.md) next to this file; never restate them here. Bug and style findings are both fixed, committed and pushed to the target's branch. Post nothing to GitHub beyond the push (no reviews, comments or replies).
+Two independent reviews of one target, **Bugs** and **Style**. Both are printed as two tables. Style rules live in [code-style.md](code-style.md) next to this file; never restate them here. Bug and style findings are both fixed, committed and pushed to the target's branch. Post nothing to GitHub beyond the push and the one summary comment in step 9 (no reviews, inline comments or replies).
 
 ## Steps
 
@@ -46,7 +46,13 @@ Two independent reviews of one target, **Bugs** and **Style**. Both are printed 
    - Create a file only when there is something to write.
 
    No `CONTEXT.md` and nothing to add, or the diff changes no domain language: skip. Commit with `docs(<scope>): update CONTEXT.md` and push the same way as step 7 (same worktree rules, no force push).
-9. **Report.** Print the tables in the format below, so every bug and style issue found is shown, fixed or not. Post nothing beyond the push, even for a PR.
+9. **Comment on the PR.** Only when the target is a PR and at least one fix was made. Post one comment with `gh pr comment <number> --body-file <file>`, after the push, in plain words:
+   - Say that you ran `/review-pr` on this PR.
+   - Say that you fixed the bugs and style issues it found, with the counts and the short SHAs of the fix commits.
+   - Say how many findings you did not fix and why, if any. Never claim "all fixed" when a row is `Not fixed`.
+   - Commits not pushed: say so and skip the "fixed" claim.
+   - No fixes made, or the target is not a PR: post nothing.
+10. **Report.** Print the tables in the format below, so every bug and style issue found is shown, fixed or not. Post nothing else, even for a PR.
 
 ## Output format
 
