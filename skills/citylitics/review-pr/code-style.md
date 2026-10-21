@@ -80,10 +80,7 @@ Code style rules for new and changed code.
 
 ### Styling
 - Build toward a design system: keep style constants in one place and reuse them.
-- Style in this order of preference:
-  1. A `style.module.css` file in the component's folder for local styles; reusable CSS goes in `src/index.css`.
-  2. MUI `makeStyles`.
-  3. Inline styles.
+- Use a `style.module.css` file in the component's folder for local styles, unless the styling is very simple (then inline styles are fine). Reusable CSS goes in `src/index.css`.
 
 ## Comments (Strictly Enforced)
 - Write code that reads like a sentence. Choose clear names and structure over explaining the code in a comment.
