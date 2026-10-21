@@ -75,6 +75,10 @@ Code style rules for new and changed code.
 - MUI is deprecated. Don't add new MUI imports; use antd. Leave existing MUI usage alone unless the PR touches it.
 - Server data goes through Query hooks only. Don't add Redux `connect`, thunks or sagas.
 
+### JavaScript / TypeScript
+- Many parameters (roughly four or more) is a smell: the function probably does too much, so first look at splitting it or grouping related values into one object.
+- If it genuinely needs that many inputs, take a single destructured object (`function createUser({ firstName, email, isAdmin = false })`) instead of positional arguments. Call sites become self-documenting, order stops mattering and defaults are easy.
+
 ### React Query (`**/reactQuery/**/*.{ts,tsx}`)
 - Query functions use the `nautilus*Request` helpers from `src/network/index.ts`.
 - Use the key factories in `src/reactQuery/keys.tsx`, never inline key arrays.
