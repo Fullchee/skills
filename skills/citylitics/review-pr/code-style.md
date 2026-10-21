@@ -24,6 +24,7 @@ Code style rules for new and changed code.
 - Use keyword-only arguments (`def item_buy(*, item, user)`) when a service takes more than one argument.
 - Call `full_clean()` before `save()`. On Django 3.2 it doesn't run `CheckConstraint`s or conditional `UniqueConstraint`s, so if a user can break one, also validate it in the service or `clean()` to return a `ValidationError` instead of an `IntegrityError`.
 - Pass `update_fields` to `save()` in update services.
+- Wrap a service that does multiple writes that must succeed or fail together in `@transaction.atomic`.
 - Run side effects that must only happen after a successful write (emails, queued jobs) in `transaction.on_commit()`.
 
 ### Django
