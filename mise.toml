@@ -1,0 +1,11 @@
+[settings]
+experimental = true
+
+[tools]
+uv = "latest"
+
+[env]
+_.python.venv = { path = ".venv" }
+
+[hooks]
+enter = "uv sync --quiet"
