@@ -71,6 +71,7 @@ Code style rules for new and changed code.
 - Use refs and state, not `querySelector` or `setTimeout` workarounds.
 - Too many props is a smell: group them, pass `children` or read from context.
 - If a prop passes through three or more components that don't use it, move it to context or a hook.
+- Don't take a prop the component can derive itself from the router, context or a hook (such as the current URL or a query param). Pass only what the caller alone knows.
 - Use antd components before building custom ones.
 - MUI is deprecated. Don't add new MUI imports; use antd. Leave existing MUI usage alone unless the PR touches it.
 - Redux is deprecated. Don't add new Redux code (`connect`, thunks, sagas, slices). Leave existing Redux alone unless the PR touches it. Server data goes through Query hooks.
