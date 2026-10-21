@@ -24,7 +24,7 @@ Two independent reviews of one target, **Bugs** and **Style**. Both are printed 
 3. **Get ticket context.** Find the Jira ticket ID (pattern `[A-Z]+-[0-9]+`) in the branch name or PR title and fetch its summary and description. None found: continue without it.
 4. **Run both passes in parallel**, each in its own sub-agent, each given the target, base, head SHA and ticket context.
    - **Bugs:** call the provider skill with step 1 target in a form it accepts and ticket context, and tell it to return findings only, not post them.
-   - **Style:** check added and changed lines (files/dirs: every line) against [code-style.md](code-style.md). Each finding gives the exact line and says what's wrong at that line, why it matters and the fix.
+   - **Style:** check added and changed lines (files/dirs: every line) against [code-style.md](code-style.md). Each finding gives the exact line and says what's wrong at that line, why it matters and the fix. Also flag (never fix) a PR that moves or renames a file and edits it heavily enough that git no longer shows it as a rename: suggest a move-only PR first, then the edits.
 5. **Merge.** In diff modes, drop findings on unchanged lines. Report each problem once: a bug goes in Bugs even if a rule also covers it; provider findings about standards go in Style. One Style row per problem, listing every location.
 6. **Fix bugs and style.** Apply every Bug and Style fix, on the target's branch:
    - Current branch, `local`, or files/dirs: edit in place.
