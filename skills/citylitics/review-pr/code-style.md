@@ -71,6 +71,7 @@ Code style rules for new and changed code.
 - Too many props is a smell: group them, pass `children` or read from context.
 - If a prop passes through three or more components that don't use it, move it to context or a hook.
 - Use antd components before building custom ones.
+- MUI is deprecated. Don't add new MUI imports; use antd. Leave existing MUI usage alone unless the PR touches it.
 - Server data goes through Query hooks only. Don't add Redux `connect`, thunks or sagas.
 
 ### React Query (`**/reactQuery/**/*.{ts,tsx}`)
