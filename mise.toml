@@ -9,3 +9,7 @@ _.python.venv = { path = ".venv" }
 
 [hooks]
 enter = "uv sync --quiet"
+
+[tasks.update-skills]
+description = "Update global skills and commit the chezmoi lock file"
+run = "scripts/update-skills.sh"
