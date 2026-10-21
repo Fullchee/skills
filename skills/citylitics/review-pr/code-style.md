@@ -84,6 +84,11 @@ Code style rules for new and changed code.
 - Use the key factories in `src/reactQuery/keys.tsx`, never inline key arrays.
 - Type hooks with types from the generated `./apiTypes` (never edit it). If no matching type exists, flag it rather than defining one inline.
 
+### HTML
+- Use semantic HTML elements (`button`, `nav`, `main`, `section`, `ul`/`li`, `label`, `form`, `table`, `header`/`footer`) instead of generic `div`s and `span`s when one fits. They come with accessibility roles, keyboard behavior and focus handling for free.
+- Don't put `onClick` on a `div` or `span`; use a `button` (or `a` for navigation).
+- Don't add `role` or `aria-*` attributes that a semantic element already provides.
+
 ### Styling
 - Build toward a design system: keep style constants in one place and reuse them.
 - Use a `style.module.css` file in the component's folder for local styles, unless the styling is very simple (then inline styles are fine). Reusable CSS goes in `src/index.css`.
