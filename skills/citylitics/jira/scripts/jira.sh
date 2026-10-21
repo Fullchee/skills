@@ -6,7 +6,7 @@
 #                               # TAG:    SO THAT + the scenario block(s) carrying [TAG]
 #   jira.sh view <TICKET>       # title + description (Jira wiki markup)
 #   jira.sh create --epic <EPIC> --title <TITLE> --description-file <MD>
-#                  [--bug | --improvement] [--points <N>] [--file <PATH>]...
+#                  [--bug | --improvement] [--label <LABEL>]... [--points <N>] [--file <PATH>]...
 #   jira.sh update <TICKET> --description-file <MD> [--title <TITLE>] [--file <PATH>]...
 #
 # Descriptions are markdown files, converted to Jira wiki markup with pandoc and sent
@@ -14,9 +14,10 @@
 #
 # Story points are the sum of the draft's "[N pts] **Scenario" lines, including completed
 # "✅ [N pts] **Scenario" ones; --points is only for drafts without them (bugs/improvements).
-# Story drafts must follow the jira-ticket template (SO THAT, every section, a matching
+# Story drafts must follow the SKILL.md Story template (SO THAT, every section, a matching
 # Total), and a new Story's title must carry a [Tag#] from its epic. An update --title without a leading [..] keeps the old title's prefixes.
 #
+# Labels are set at creation, where Jira automation keys on them (P1 incident, P3 tech debt).
 # create always files into DEV (the epic is only the parent link), then works around Jira
 # automation clobbering the description of fresh tickets: wait for it, self-assign, re-apply
 # the description, wait again. update writes once; no automation runs on edits of existing tickets.
@@ -230,7 +231,7 @@ cmd_view() {
 }
 
 cmd_create() {
-    local epic='' title='' points_flag='' desc_file='' type=Story files=() strict='' points wiki key me
+    local epic='' title='' points_flag='' desc_file='' type=Story files=() labels=() strict='' points wiki key me
     while (($#)); do
         case $1 in
         --epic) epic=$2 && shift 2 ;;
@@ -240,6 +241,7 @@ cmd_create() {
         --bug) type=Bug && shift ;;
         --improvement) type=Improvement && shift ;;
         --file) files+=("$2") && shift 2 ;;
+        --label) labels+=("$2") && shift 2 ;;
         *) die "unknown create argument: $1" ;;
         esac
     done
@@ -247,6 +249,9 @@ cmd_create() {
         die "create needs --epic, --title and --description-file"
     [[ $title == '[AI]'* ]] || die "title must start with [AI]: $title"
     require_files "$desc_file" ${files[@]+"${files[@]}"}
+    if [[ " ${labels[*]-} " == *" P1 "* && " ${labels[*]-} " == *" P3 "* ]]; then
+        die "a ticket can't carry both P1 and P3"
+    fi
 
     [[ $type == Story ]] && strict=1
     points=$(check_draft "$desc_file" "$strict")
@@ -262,8 +267,9 @@ cmd_create() {
     wiki=$(to_wiki "$desc_file")
     key=$(json_api POST issue "$(jq -n --arg type "$type" --arg title "$title" --arg epic "$epic" \
         --arg desc "$wiki" --arg sp "$STORY_POINTS_FIELD" --argjson points "$points" \
-        '{fields: {project: {key: "DEV"}, issuetype: {name: $type}, summary: $title,
-          parent: {key: $epic}, description: $desc, ($sp): $points}}')" | jq -r .key)
+        --args '{fields: {project: {key: "DEV"}, issuetype: {name: $type}, summary: $title,
+          parent: {key: $epic}, description: $desc, ($sp): $points, labels: $ARGS.positional}}' \
+        ${labels[@]+"${labels[@]}"})" | jq -r .key)
     echo "Created $key ($points pts)"
 
     wait_for_jira_automation "$key" "$wiki"
