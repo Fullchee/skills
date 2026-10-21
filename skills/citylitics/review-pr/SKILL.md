@@ -9,7 +9,7 @@ metadata:
 
 # Review PR
 
-Two independent reviews of one target, **Bugs** and **Style**. Both are printed as two tables. Style rules live in [code-style.md](code-style.md) next to this file; never restate them here. Test file locations follow `backend-test.instructions.md`: the path must keep the source path prefix, but extra paths after it are fine, so don't flag them. Bug and style findings are both fixed, committed and pushed to the target's branch. Post nothing to GitHub beyond the push (no reviews, comments or replies).
+Two independent reviews of one target, **Bugs** and **Style**. Both are printed as two tables. Style rules live in [code-style.md](code-style.md) next to this file; never restate them here. Backend test conventions, including test file locations, are in [backend-test.md](backend-test.md); apply them to changed test files too and don't flag extra paths after the source prefix. Bug and style findings are both fixed, committed and pushed to the target's branch. Post nothing to GitHub beyond the push (no reviews, comments or replies).
 
 ## Steps
 
@@ -20,8 +20,8 @@ Two independent reviews of one target, **Bugs** and **Style**. Both are printed 
    - `local`: uncommitted changes (`git diff HEAD`, plus untracked files).
    - Files/dirs: the whole files, no diff.
    - Nothing to review: print `Nothing to review.` and stop.
-2. **Resolve the provider.** `--provider`, else the built-in `code-review`; any installed review skill works (e.g. `mattpocock-skills:code-review`). An explicit provider that isn't installed: stop and say so. Default unavailable (e.g. Copilot): the Bugs pass follows the CLAUDE.md Code Review Protocol, whose "no style" rule covers that pass only.
-3. **Get ticket context.** Find the `Jira ticket ID` (see CLAUDE.md) in the branch name or PR title and fetch its summary and description. None found: continue without it.
+2. **Resolve the provider.** `--provider`, else the built-in `code-review`; any installed review skill works (e.g. `mattpocock-skills:code-review`). An explicit provider that isn't installed: stop and say so. Default unavailable (e.g. Copilot): the Bugs pass reviews the target itself for correctness only (logic errors, edge cases, security, data loss, broken tests), with no style comments; that rule covers this pass only.
+3. **Get ticket context.** Find the Jira ticket ID (pattern `[A-Z]+-[0-9]+`) in the branch name or PR title and fetch its summary and description. None found: continue without it.
 4. **Run both passes in parallel**, each in its own sub-agent, each given the target, base, head SHA and ticket context.
    - **Bugs:** call the provider skill with step 1 target in a form it accepts and ticket context, and tell it to return findings only, not post them.
    - **Style:** check added and changed lines (files/dirs: every line) against [code-style.md](code-style.md). Each finding cites a rule ID and the exact line and says what's wrong at that line, why it matters and the fix.
