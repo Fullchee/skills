@@ -109,4 +109,5 @@ Code style rules for new and changed code.
 
 ## General
 - Keep files under 800 lines unless there's a good reason.
+- When a PR both moves (or renames) a file and edits it, split it: a PR that only moves the file, then a follow-up with the edits, so the code diffs stay clear.
 - Properly scan and look for a shorter, clearer way to write the same logic, better names, improved code structure and overall keeping the codebase readable, clean and maintainable.
