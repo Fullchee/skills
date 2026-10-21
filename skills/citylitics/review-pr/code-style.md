@@ -32,8 +32,7 @@ Code style rules for new and changed code. Reviews cite the rule ID (e.g. `VIEW-
 ### Python
 - `PY-1` Use `django.utils.timezone` for datetime operations, `datetime.timezone.utc` for UTC and `zoneinfo` for other timezones.
 - `PY-2` Docstrings use the Google format, stay to one line, and are omitted for self-explanatory code. Add more only for a non-obvious *why*, never to restate *what* the code does.
-- `PY-3` One import per line, never group multiple names (`reorder-python-imports`, not `isort`).
-- `PY-4` Type hints also go on non-obvious variable assignments.
+- `PY-3` Type hints also go on non-obvious variable assignments.
 
 ### Tests
 - `TEST-1` Write few, focused tests. Duplicate, redundant or unnecessary tests are a red flag.
@@ -47,7 +46,6 @@ Code style rules for new and changed code. Reviews cite the rule ID (e.g. `VIEW-
 ### React
 - `FE-1` Smaller and focussed components are preferred. Split a component that does too many things.
 - `FE-2` Follow [atomic design](https://citylitics.atlassian.net/wiki/spaces/DEV/pages/2450554881/Atomic+Design+for+Components+Management) where it fits (not a hard rule), without cluttering the global directories.
-- `FE-3` Follow the Rules of React.
 - `FE-4` Follow the existing patterns for hooks and HTTP calls (see [react-query.md](react-query.md)).
 - `FE-5` Don't overuse `useEffect`.
 - `FE-6` Keep business and reusable logic in custom hooks, the way the backend keeps it in services.
@@ -73,11 +71,8 @@ Code style rules for new and changed code. Reviews cite the rule ID (e.g. `VIEW-
 - `NAME-1` Booleans read as questions (`is_active`, `hasAccess`).
 - `NAME-2` Use one word per concept across the codebase, and never one word for two concepts.
 - `NAME-3` If something is hard to name, it's probably two things; split it.
-- `NAME-4` Backend: `snake_case` variables, functions and modules (`test_name`), `UPPER_SNAKE_CASE` constants (`TEST_USER`), `PascalCase` classes (`UserMode`). Framework hooks like `setUp` are exempt.
-- `NAME-5` Frontend: `camelCase` variables and functions (`addTest`), `PascalCase` components and types (`UserCard`), `UPPER_SNAKE_CASE` constants (`TEST_USER`). Field names from the API keep their `snake_case`.
 
 ## Functions and design
-- `FN-1` Type every callable's parameters and return value (type hints, `TypedDict`, TypeScript types).
 - `FN-2` Validate at the top (or upstream) and return early on failure.
 - `FN-3` Prefer deep functions and modules: a small, simple interface that hides a lot of work.
 - `FN-4` Never add pass-through methods or thin wrappers.
