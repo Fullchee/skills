@@ -1,6 +1,6 @@
 ---
 name: review-pr
-description: Review a PR, branch, local diff or files/dirs in two independent passes, bugs (a provider review skill, default the built-in /code-review) and code style (code-style.instructions.md). Fixes the bug and style findings, commits and pushes them, then prints the findings as two tables; never posts reviews or comments to GitHub. Use when asked to review a PR, a branch, local changes or specific files.
+description: Review a PR, branch, local diff or files/dirs in two independent passes, bugs (a provider review skill, default the built-in /code-review) and code style ([code-style.md](code-style.md)). Fixes the bug and style findings, commits and pushes them, then prints the findings as two tables; never posts reviews or comments to GitHub. Use when asked to review a PR, a branch, local changes or specific files.
 user-invocable: true
 argument-hint: "[PR number | branch | local | <files/dirs>...] [--provider <skill> (default: code-review)] [--base <branch>]"
 metadata:
@@ -9,7 +9,7 @@ metadata:
 
 # Review PR
 
-Two independent reviews of one target, **Bugs** and **Style**. Both are printed as two tables. Style rules live in `.github/instructions/repo/code-style.instructions.md`; never restate them here. Test file locations follow `backend-test.instructions.md`: the path must keep the source path prefix, but extra paths after it are fine, so don't flag them. Bug and style findings are both fixed, committed and pushed to the target's branch. Post nothing to GitHub beyond the push (no reviews, comments or replies).
+Two independent reviews of one target, **Bugs** and **Style**. Both are printed as two tables. Style rules live in [code-style.md](code-style.md) next to this file; never restate them here. Test file locations follow `backend-test.instructions.md`: the path must keep the source path prefix, but extra paths after it are fine, so don't flag them. Bug and style findings are both fixed, committed and pushed to the target's branch. Post nothing to GitHub beyond the push (no reviews, comments or replies).
 
 ## Steps
 
@@ -24,7 +24,7 @@ Two independent reviews of one target, **Bugs** and **Style**. Both are printed 
 3. **Get ticket context.** Find the `Jira ticket ID` (see CLAUDE.md) in the branch name or PR title and fetch its summary and description. None found: continue without it.
 4. **Run both passes in parallel**, each in its own sub-agent, each given the target, base, head SHA and ticket context.
    - **Bugs:** call the provider skill with step 1 target in a form it accepts and ticket context, and tell it to return findings only, not post them.
-   - **Style:** check added and changed lines (files/dirs: every line) against `code-style.instructions.md`. Each finding cites a rule ID and the exact line and says what's wrong at that line, why it matters and the fix.
+   - **Style:** check added and changed lines (files/dirs: every line) against [code-style.md](code-style.md). Each finding cites a rule ID and the exact line and says what's wrong at that line, why it matters and the fix.
      - Also flag every new use of `Any` (`typing.Any`, `Any` in annotations, casts to `Any`) on added or changed lines (files/dirs: every line), under the rule ID `no-new-any`. Fix it with the precise type (`TypedDict`, `Protocol`, a generic, `object` or a union). Existing `Any` on unchanged lines is not a finding. Ruff's `TID251` already bans `typing.Any` imports, so a finding here usually means a `# noqa` was added: flag that too.
      - Also flag every new `Optional[X]` on added or changed lines, under the rule ID `prefer-none-union`. Fix it with `X | None`, and drop the `Optional` import if it's now unused.
 5. **Merge.** In diff modes, drop findings on unchanged lines. Report each problem once: a bug goes in Bugs even if a rule also covers it; provider findings about standards go in Style. One Style row per rule, listing every location.
