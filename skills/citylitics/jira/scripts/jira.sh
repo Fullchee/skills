@@ -187,7 +187,7 @@ check_title_tag() {
     [[ -z $linked ]] || echo "Warning: [$tag] in $epic already links to $linked" >&2
 }
 
-# The title's leading bracketed groups, e.g. "[AI] [B1] ", "[P] - [AI] " or "[I3C2][] ".
+# The title's leading bracketed groups, e.g. "[B1] ", "[P] - " or "[I3C2][] ".
 title_prefix() {
     local re='^((\[[^]]*\][ -]*)+)'
     if [[ $1 =~ $re ]]; then
@@ -247,7 +247,6 @@ cmd_create() {
     done
     [[ -n $epic && -n $title && -n $desc_file ]] ||
         die "create needs --epic, --title and --description-file"
-    [[ $title == '[AI]'* ]] || die "title must start with [AI]: $title"
     require_files "$desc_file" ${files[@]+"${files[@]}"}
     if [[ " ${labels[*]-} " == *" P1 "* && " ${labels[*]-} " == *" P3 "* ]]; then
         die "a ticket can't carry both P1 and P3"

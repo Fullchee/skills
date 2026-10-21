@@ -1,8 +1,8 @@
 # Bugs, tech debt and improvements
 
-Jira automation runs once, on creation, keyed on issue type + label; `jira.sh` then re-applies your draft over its template. Automation also prepends to the title, so pass titles starting with `[AI]` and without the automation prefix.
+Jira automation runs once, on creation, keyed on issue type + label; `jira.sh` then re-applies your draft over its template. Automation also prepends to the title, so pass titles without the automation prefix.
 
-| Kind | `jira.sh create` flags | Automation prefix | Title after `[AI]` | Template |
+| Kind | `jira.sh create` flags | Automation prefix | Title | Template |
 |---|---|---|---|---|
 | P1 incident | `--bug --label P1` | `[INCIDENT][P] - `, priority Highest | `{feature} {broken in what way}` | Bug |
 | P2 bug (default) | `--bug` | `[P] - `, adds label `P2` | `{feature} {broken in what way}` | Bug |
@@ -13,7 +13,7 @@ Jira automation runs once, on creation, keyed on issue type + label; `jira.sh` t
 - `[I#C#]` = Impact 1–5 + Complexity 1–5, e.g. `[I5C1]` = high impact, easy.
 - No `[N pts] **Scenario` lines here: pass `--points <N>` (1 pt = 1 day).
 
-Examples: `[AI] Platform Table Export Emails not triggering when requested`, `[AI] [I4C4] CICD constantly runs into permissions error causing excessive retries to pass`, `[AI] [I5C5] Modernize infrastructure management so that every cloud resource is managed with Terraform`.
+Examples: `Platform Table Export Emails not triggering when requested`, `[I4C4] CICD constantly runs into permissions error causing excessive retries to pass`, `[I5C5] Modernize infrastructure management so that every cloud resource is managed with Terraform`.
 
 ## Bug template (P1, P2)
 
