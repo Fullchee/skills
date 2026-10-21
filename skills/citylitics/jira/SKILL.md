@@ -13,11 +13,11 @@ All Jira I/O goes through `bash scripts/jira.sh` (relative to this skill's base 
 
 | File | Read it when |
 |---|---|
-| [jira-ticket.instructions.md](.claude/rules/jira/jira-ticket.instructions.md) | Always. Title format, points, description template (Steps 3–4). |
-| [jira-codebase-context.instructions.md](.claude/rules/jira/jira-codebase-context.instructions.md) | Step 3 codebase scan — tag-to-filepath routing. |
-| [jira-scenario-writing.instructions.md](.claude/rules/jira/jira-scenario-writing.instructions.md) | Writing or rewriting Scenarios. |
-| [jira-ticket.bugs.improvements.instructions.md](.claude/rules/jira/jira-ticket.bugs.improvements.instructions.md) | `IsBug` or `IsImprovement` is true. |
-| [jira-epic.instructions.md](.claude/rules/jira/jira-epic.instructions.md) | Interpreting the epic's sequence tags, or the epic itself is malformed. |
+| [jira-ticket.instructions.md](rules/jira-ticket.instructions.md) | Always. Title format, points, description template (Steps 3–4). |
+| [jira-codebase-context.instructions.md](rules/jira-codebase-context.instructions.md) | Step 3 codebase scan — tag-to-filepath routing. |
+| [jira-scenario-writing.instructions.md](rules/jira-scenario-writing.instructions.md) | Writing or rewriting Scenarios. |
+| [jira-ticket.bugs.improvements.instructions.md](rules/jira-ticket.bugs.improvements.instructions.md) | `IsBug` or `IsImprovement` is true. |
+| [jira-epic.instructions.md](rules/jira-epic.instructions.md) | Interpreting the epic's sequence tags, or the epic itself is malformed. |
 
 ## Modes
 
