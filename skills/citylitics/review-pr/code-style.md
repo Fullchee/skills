@@ -24,12 +24,12 @@ Code style rules for new and changed code.
 - Use keyword-only arguments (`def item_buy(*, item, user)`) when a service takes more than one argument.
 - Call `full_clean()` before `save()`. On Django 3.2 it doesn't run `CheckConstraint`s or conditional `UniqueConstraint`s, so if a user can break one, also validate it in the service or `clean()` to return a `ValidationError` instead of an `IntegrityError`.
 - Pass `update_fields` to `save()` in update services.
-- Run side effects that must only happen after a successful write (emails, queued jobs, HTTP calls) in `transaction.on_commit()`.
+- Run side effects that must only happen after a successful write (emails, queued jobs) in `transaction.on_commit()`.
 
 ### Django
 - Put constants and reusable strings in the app's `constants.py`, not inline.
 - Check every query path for N+1 queries.
-- Never make an HTTP call inside a database transaction.
+- Never make an HTTP call inside a database transaction; defer it with `transaction.on_commit()`.
 - Short, reusable queries may live on the model class (queries, not business rules).
 - Use signals only for decoupling. Always pass a `sender`, and never run queries or HTTP calls in a handler.
 - Business logic never lives in views/APIs, serializers, forms, form tags, model `save()`, custom managers/querysets or signals.
