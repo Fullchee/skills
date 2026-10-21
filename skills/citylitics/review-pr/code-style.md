@@ -73,7 +73,7 @@ Code style rules for new and changed code.
 - If a prop passes through three or more components that don't use it, move it to context or a hook.
 - Use antd components before building custom ones.
 - MUI is deprecated. Don't add new MUI imports; use antd. Leave existing MUI usage alone unless the PR touches it.
-- Server data goes through Query hooks only. Don't add Redux `connect`, thunks or sagas.
+- Redux is deprecated. Don't add new Redux code (`connect`, thunks, sagas, slices). Leave existing Redux alone unless the PR touches it. Server data goes through Query hooks.
 
 ### JavaScript / TypeScript
 - Many parameters (roughly four or more) is a smell: the function probably does too much, so first look at splitting it or grouping related values into one object.
