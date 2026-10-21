@@ -9,7 +9,7 @@ metadata:
 
 # Review PR
 
-Two independent reviews of one target, **Bugs** and **Style**. Both are printed as two tables. Style rules live in [code-style.md](code-style.md) next to this file; never restate them here. Backend test conventions, including test file locations, are in [backend-test.md](backend-test.md); apply them to changed test files too and don't flag extra paths after the source prefix. Bug and style findings are both fixed, committed and pushed to the target's branch. Post nothing to GitHub beyond the push (no reviews, comments or replies).
+Two independent reviews of one target, **Bugs** and **Style**. Both are printed as two tables. Style rules live in [code-style.md](code-style.md) next to this file; never restate them here. Bug and style findings are both fixed, committed and pushed to the target's branch. Post nothing to GitHub beyond the push (no reviews, comments or replies).
 
 ## Steps
 
