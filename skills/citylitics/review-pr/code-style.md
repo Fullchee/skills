@@ -51,8 +51,6 @@ Code style rules for new and changed code. Reviews cite the rule ID (e.g. `VIEW-
 
 ### React
 - `FE-1` Smaller and focussed components are preferred. Split a component that does too many things.
-- `FE-2` Follow [atomic design](https://citylitics.atlassian.net/wiki/spaces/DEV/pages/2450554881/Atomic+Design+for+Components+Management) where it fits (not a hard rule), without cluttering the global directories.
-- `FE-4` Follow the existing patterns for hooks and HTTP calls (see `src/reactQuery/hooks/useOwners.tsx` and the `RQ-*` rules).
 - `FE-5` Don't overuse `useEffect`.
 - `FE-6` Keep business and reusable logic in custom hooks, the way the backend keeps it in services.
 - `FE-7` Use refs and state, not `querySelector` or `setTimeout` workarounds.
