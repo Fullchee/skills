@@ -29,6 +29,12 @@ Code style rules for new and changed code. Reviews cite the rule ID (e.g. `VIEW-
 - `DJ-7` When a database constraint (`CheckConstraint`, `UniqueConstraint`) can express a validation, use it.
 - `DJ-8` No queries or saves inside loops; use `bulk_create`, `bulk_update` or `in_bulk`.
 
+### Python
+- `PY-1` Use `django.utils.timezone` for datetime operations, `datetime.timezone.utc` for UTC and `zoneinfo` for other timezones.
+- `PY-2` Docstrings use the Google format, stay to one line, and are omitted for self-explanatory code. Add more only for a non-obvious *why*, never to restate *what* the code does.
+- `PY-3` One import per line, never group multiple names (`reorder-python-imports`, not `isort`).
+- `PY-4` Type hints also go on non-obvious variable assignments.
+
 ### Tests
 - `TEST-1` Write few, focused tests. Duplicate, redundant or unnecessary tests are a red flag.
 - `TEST-2` Backend: reuse existing fixtures; add a new fixture when its setup will be reused.
