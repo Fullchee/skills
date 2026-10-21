@@ -10,7 +10,9 @@ Code style rules for new and changed code.
 - Parse input and build output with serializers or dataclasses.
 - Document every endpoint with `@extend_schema`: examples, response codes and error cases. If the docs grow large, move them to a separate file.
 - Don't wrap a view in a generic `try/except`. Django and the monitoring tool already handle unexpected errors, and a catch-all can swallow them.
-- Prefer built-in, class-based views over function-based views.
+- Prefer class-based views that inherit from `APIView` or `GenericAPIView` over function-based views.
+- Avoid `ModelViewSet` and generic views whose `perform_create` or `serializer.save()` holds the logic; it pushes business logic into serializers.
+- Use a separate input and output serializer for each API. Don't share a serializer between endpoints; a change for one silently changes the others.
 
 ### Services
 - Business logic lives in services.
@@ -18,6 +20,11 @@ Code style rules for new and changed code.
 - Keep services as independent of each other as practical; some coupling is fine.
 - Keep services free of HTTP concerns (requests, responses, status codes) and independent of the runtime environment.
 - Don't swallow errors in a service unless a specific constraint requires it.
+- Raise domain exceptions (Django `ValidationError` or a project exception), never `rest_framework.exceptions`.
+- Use keyword-only arguments (`def item_buy(*, item, user)`) when a service takes more than one argument.
+- Call `full_clean()` before `save()`. On Django 3.2 it doesn't run `CheckConstraint`s or conditional `UniqueConstraint`s, so if a user can break one, also validate it in the service or `clean()` to return a `ValidationError` instead of an `IntegrityError`.
+- Pass `update_fields` to `save()` in update services.
+- Run side effects that must only happen after a successful write (emails, queued jobs, HTTP calls) in `transaction.on_commit()`.
 
 ### Django
 - Put constants and reusable strings in the app's `constants.py`, not inline.
@@ -28,6 +35,11 @@ Code style rules for new and changed code.
 - Business logic never lives in views/APIs, serializers, forms, form tags, model `save()`, custom managers/querysets or signals.
 - When a database constraint (`CheckConstraint`, `UniqueConstraint`) can express a validation, use it.
 - No queries or saves inside loops; use `bulk_create`, `bulk_update` or `in_bulk`.
+
+### Models
+- Keep `clean()` to simple validation across non-relational fields. Validation that spans relations or needs extra queries goes in the service.
+- Keep `@property` to simple values derived from the model's own fields. If it spans relations or can cause N+1 queries when serialized, move it to a service.
+- When setting one field must always update another, do both in a model method (`token.set_new_secret()`).
 
 ### Python
 - Use `django.utils.timezone` for datetime operations, `datetime.timezone.utc` for UTC and `zoneinfo` for other timezones.
