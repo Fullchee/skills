@@ -87,6 +87,7 @@ Code style rules for new and changed code.
 ### Styling
 - Build toward a design system: keep style constants in one place and reuse them.
 - Use a `style.module.css` file in the component's folder for local styles, unless the styling is very simple (then inline styles are fine). Reusable CSS goes in `src/index.css`.
+- Prefer native nested CSS in CSS modules over repeating parent selectors.
 
 ## Comments (Strictly Enforced)
 - Write code that reads like a sentence. Choose clear names and structure over explaining the code in a comment.
