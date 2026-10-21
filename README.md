@@ -12,6 +12,7 @@ Agent skills, grouped by domain.
 | [`review-pr`](./skills/citylitics/review-pr/SKILL.md) | citylitics | [Reviews the PR, branch, or files in two passes: bugs via a provider skill (default built-in `code-review`) and style via `code-style.instructions.md`, fixes bugs and style issues, commits, pushes, and prints both as tables without posting to GitHub.] |
 | [`sync-pr`](./skills/citylitics/sync-pr/SKILL.md) | citylitics | Ensure a `.plans/` file exists for the branch, then create/update the PR description. |
 | [`explain-diff`](./skills/generic/explain-diff/SKILL.md) | generic | Produce a rich, interactive single-file HTML explanation of a diff, branch, or PR, with background, diagrams, code walkthrough, and a quiz. |
+| [`slackcli`](./skills/generic/slackcli/SKILL.md) | generic | Read, send, search, and manage Slack workspaces with the slackcli binary. |
 | [`todo`](./skills/generic/todo/SKILL.md) | generic | Jot an idea into a GitHub issue that carries the skills to run when it is picked up. |
 
 ## Install
