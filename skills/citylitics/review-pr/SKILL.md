@@ -1,15 +1,15 @@
 ---
 name: review-pr
-description: Review a PR, branch, local diff or files/dirs in two independent passes, bugs (a provider review skill, default the built-in /code-review) and code style (generic [code-style.md](code-style.md) plus repo rules in [repos/](repos/)). Fixes the bug and style findings, commits and pushes them, posts one summary comment on the PR, then prints the findings as two tables; posts no other reviews or comments to GitHub. Use when asked to review a PR, a branch, local changes or specific files.
+description: Review a PR, branch, local diff or files/dirs in two independent passes, bugs (a provider review skill, default the built-in /code-review) and code style (generic [code-style.md](code-style.md) plus repo rules in [repos/](repos/)). Fixes the bug and style findings, commits and pushes them, posts one summary comment on the PR (plus a short quote reply when given a PR comment URL), then prints the findings as two tables; posts no other reviews or comments to GitHub. Use when asked to review a PR, a branch, local changes or specific files.
 user-invocable: true
-argument-hint: "[PR number | branch | local | <files/dirs>...] [--provider <skill> (default: code-review)] [--base <branch>]"
+argument-hint: "[PR number | PR comment URL | branch | local | <files/dirs>...] [--provider <skill> (default: code-review)] [--base <branch>]"
 metadata:
   scope: repo
 ---
 
 # Review PR
 
-Two independent reviews of one target, **Bugs** and **Style**. Both are printed as two tables. Style rules live next to this file; never restate them here. [code-style.md](code-style.md) holds the generic rules (my personal preferences) and applies to every repo. [repos/](repos/) holds one file per repo (`repos/<repo-name>.md`, e.g. [repos/watrhub-django.md](repos/watrhub-django.md)) with rules that apply only to that repo. Bug and style findings are both fixed, committed and pushed to the target's branch. Post nothing to GitHub beyond the push and the one summary comment in step 9 (no reviews, inline comments or replies).
+Two independent reviews of one target, **Bugs** and **Style**. Both are printed as two tables. Style rules live next to this file; never restate them here. [code-style.md](code-style.md) holds the generic rules (my personal preferences) and applies to every repo. [repos/](repos/) holds one file per repo (`repos/<repo-name>.md`, e.g. [repos/watrhub-django.md](repos/watrhub-django.md)) with rules that apply only to that repo. Bug and style findings are both fixed, committed and pushed to the target's branch. Post nothing to GitHub beyond the push and the comments in step 9 (the summary comment, and the quote reply only when a comment URL was given). No reviews or inline comments.
 
 ## Steps
 
@@ -19,6 +19,7 @@ Two independent reviews of one target, **Bugs** and **Style**. Both are printed 
    - Branch: `git diff <base>...<branch>`.
    - `local`: uncommitted changes (`git diff HEAD`, plus untracked files).
    - Files/dirs: the whole files, no diff.
+   - PR comment URL (`https://github.com/<owner>/<repo>/pull/<n>#issuecomment-<id>`, `#discussion_r<id>` or `#pullrequestreview-<id>`): the PR `<n>`. Fetch the comment with `gh api` (`repos/<owner>/<repo>/issues/comments/<id>`, `pulls/comments/<id>` or `pulls/<n>/reviews/<id>`) and keep its author, body and URL as the **source comment**. The URL is valid only when the fetch succeeds and the repo matches the PR's repo. Invalid: ignore it and review the PR without a source comment.
    - Nothing to review: print `Nothing to review.` and stop.
 2. **Resolve the provider.** `--provider`, else the built-in `code-review`; any installed review skill works (e.g. `mattpocock-skills:code-review`). An explicit provider that isn't installed: stop and say so. Default unavailable (e.g. Copilot): the Bugs pass reviews the target itself for correctness only (logic errors, edge cases, security, data loss, broken tests), with no style comments; that rule covers this pass only.
 3. **Get ticket context.** Find the Jira ticket ID (pattern `[A-Z]+-[0-9]+`) in the branch name or PR title and fetch its summary and description. None found: continue without it.
@@ -50,7 +51,11 @@ Two independent reviews of one target, **Bugs** and **Style**. Both are printed 
    - Say how many findings you did not fix and why, if any. Never claim "all fixed" when a row is `Not fixed`.
    - Commits not pushed: say so and skip the "fixed" claim.
    - No fixes made, or the target is not a PR: post nothing.
-10. **Report.** Print the tables in the format below, so every bug and style issue found is shown, fixed or not. Post nothing else, even for a PR.
+10. **Quote reply.** Only when there is a valid source comment. Post one short comment with `gh pr comment <number> --body-file <file>`, even when no fixes were made:
+    - Start with the source comment quoted: `> @<author> <body>` (every line prefixed with `> `, trimmed to about 5 lines), then the source URL.
+    - Below it, reply in 1 to 3 plain sentences: what the review found about that comment's point, and the fix commit SHA if one covers it. Say plainly if the comment is not a problem, with the reason.
+    - Do not repeat the summary comment or the tables.
+11. **Report.** Print the tables in the format below, so every bug and style issue found is shown, fixed or not. Post nothing else, even for a PR.
 
 ## Output format
 
