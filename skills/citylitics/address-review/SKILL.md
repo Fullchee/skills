@@ -1,25 +1,33 @@
 ---
 name: address-review
-description: Given a GitHub PR or PR review link (e.g. https://github.com/org/repo/pull/123#pullrequestreview-456), go through each review comment, judge whether it is valid, fix the valid ones, commit and push, reply, and resolve the threads. Use when the user pastes a PR/review URL and asks to address, handle, or work through its comments.
+description: Triage a GitHub PR's review comments, from this branch's PR or from a PR/review link (e.g. https://github.com/org/repo/pull/123#pullrequestreview-456). Judge each comment, fix the valid ones, commit and push, reply, and resolve the threads that are addressed. Use when the user asks to address/triage/work through PR feedback, respond to reviewers, or resolve PR comments, or pastes a PR/review URL.
 user-invocable: true
-argument-hint: "<github PR or review url>"
+argument-hint: "[github PR, review or comment url (default: this branch's PR)]"
 ---
 
 # Address a PR review
 
-Work through every comment of one review (or of the whole PR, if the link has no review fragment): decide if it is valid, fix it, push, reply, resolve.
+Work through every comment of one review, one comment, or the whole PR: decide if it is valid, fix it, push, reply, resolve. With no argument the target is this branch's PR. A link targets any PR, review or comment.
 
-Unlike `/address-pr-comments`, which works on the current branch's PR, this takes a link, so it can target any PR and any single review.
+Comments the user wrote themselves (notes to self on their own PR) count. Two kinds are skipped:
 
-Skip a thread whose comments all start with `[no-bot]` (meant for a human) or `🤖` (a reply this skill posted earlier; replies go out under the user's login, so the marker is the only way to tell).
+- **`[no-bot]` prefix**: meant for a human. Leave it alone.
+- **`🤖` prefix**: a reply this skill posted earlier. Replies go out under the user's login, so the marker is the only way to tell them from the user's own comments.
 
 ## Steps
 
-### 1. Parse the link
+### 1. Resolve the target
 
-`https://github.com/OWNER/REPO/pull/NUMBER[#pullrequestreview-REVIEW_ID]`
+- **No argument:** this branch's PR. No PR found: tell the user and stop.
 
-Also accept `#discussion_rNNN` (one comment) and no fragment (every unresolved thread). Anything else: say what you need and stop.
+  ```bash
+  gh pr view --json number,url                           # → NUMBER
+  gh repo view --json nameWithOwner -q .nameWithOwner    # → OWNER/REPO
+  ```
+
+- **Link:** `https://github.com/OWNER/REPO/pull/NUMBER[#pullrequestreview-REVIEW_ID]`. Also accept `#discussion_rNNN` (one comment) and no fragment (every unresolved thread). Anything else: say what you need and stop.
+
+The target is a **whole PR** when there is no argument or the link has no fragment.
 
 ### 2. Get onto the PR's branch
 
@@ -40,7 +48,7 @@ For a `pullrequestreview-` link, first get the review's comment IDs:
 gh api repos/$OWNER/$REPO/pulls/$NUMBER/reviews/$REVIEW_ID/comments --paginate --jq '[.[].id]'   # → REVIEW_COMMENT_IDS
 ```
 
-Then fetch the threads. The filter runs before anything reaches context: it drops resolved threads, threads not belonging to the review (pass `[]` for no review fragment, which keeps all), and threads with nothing actionable.
+Then fetch the threads. The filter runs before anything reaches context: it drops resolved threads, threads not belonging to the review (pass `[]` for no review fragment, which keeps all), threads with nothing actionable, and threads whose last comment is our `🤖` reply (nothing new since). Don't fetch threads raw and filter by reading them.
 
 ```bash
 gh api graphql -f query='
@@ -65,13 +73,24 @@ query($owner:String!, $repo:String!, $number:Int!) {
   | map(select(.isResolved | not))
   | map(select($ids == [] or any(.comments.nodes[]; .databaseId as $d | $ids | index($d))))
   | map(select(any(.comments.nodes[]; actionable)))
+  | map(select(.comments.nodes | last | .body | startswith("🤖") | not))
   | map({threadId: .id, comments: [.comments.nodes[] | {
       databaseId, author: (.author.login // "(deleted user)"), path, line, body, diffHunk }]})'
 ```
 
 If `gh api` rejects `--argjson`, inline the IDs into the filter instead. Paginate if `reviewThreads` has more than 100 nodes.
 
-The review's top-level body (the summary written when submitting) is not a thread. Read it with `gh api repos/$OWNER/$REPO/pulls/$NUMBER/reviews/$REVIEW_ID --jq .body` and treat any concrete requests in it as extra items, replied to with `gh pr comment`.
+Skipped comments stay in a thread as context; threads made up only of skipped comments are already gone.
+
+**General PR comments** (not threads) need a separate fetch, only when the target is a whole PR. Apply the prefix rule by hand: skip `[no-bot]` and `🤖` comments, and any comment a later `🤖` reply already answers.
+
+```bash
+gh pr view $NUMBER -R $OWNER/$REPO --json comments -q '.comments[] | {author: .author.login, body}'
+```
+
+General comments have no resolve: reply with `gh pr comment`, and skip step 7 for them.
+
+For a `pullrequestreview-` link, the review's top-level body (the summary written when submitting) is not a thread. Read it with `gh api repos/$OWNER/$REPO/pulls/$NUMBER/reviews/$REVIEW_ID --jq .body` and treat any concrete requests in it as extra items, replied to with `gh pr comment`.
 
 Nothing to triage: say so and stop.
 
@@ -104,11 +123,11 @@ Start every reply with `🤖 ` so later runs skip it. Fixed: say what changed an
 gh api repos/$OWNER/$REPO/pulls/$NUMBER/comments/$DATABASE_ID/replies -f body="🤖 <reply>"
 ```
 
-Reply to the thread's first comment only, unless a later comment raises something new.
+Reply to the thread's first comment only, unless a later comment raises something new. A general PR comment gets `gh pr comment $NUMBER -R $OWNER/$REPO --body "🤖 <reply>"`.
 
 ### 7. Resolve
 
-Resolve a thread only if it is addressed: fixed and pushed, or the reply fully answers it. Leave it open if you disagree and want the reviewer to weigh in, or it needs the user.
+Resolve a thread only if it is addressed: fixed and pushed, or the reply fully answers it. That includes threads the user started. Leave it open if you disagree and want the reviewer to weigh in, or it needs the user (e.g. a question only they can answer).
 
 ```bash
 gh api graphql -f query='
@@ -117,7 +136,7 @@ mutation($threadId:ID!) {
 }' -f threadId="$THREAD_ID"
 ```
 
-`FORBIDDEN` means no write/triage access on the repo; the mutation is fine. Report it and move on.
+`FORBIDDEN` is a GraphQL error (not a syntax error) that means no write/triage access on the repo, expected on repos you don't own; the mutation is fine. Report it and move on.
 
 ### 8. Report
 

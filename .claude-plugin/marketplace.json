@@ -10,7 +10,6 @@
       "source": "./",
       "description": "Citylitics skills for Fullchee Zhang",
       "skills": [
-        "./skills/citylitics/address-all-pr-comments",
         "./skills/citylitics/address-review",
         "./skills/citylitics/jira",
         "./skills/citylitics/playwright",
