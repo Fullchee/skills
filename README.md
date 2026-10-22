@@ -13,6 +13,7 @@ Agent skills, grouped by domain.
 | [`repro`](./skills/citylitics/repro/SKILL.md) | citylitics | Check whether a Jira bug reproduces on the checked-out commit with a throwaway Playwright spec of its expected behaviour, then post the verdict, screenshots, and spec to the ticket. |
 | [`review-pr`](./skills/citylitics/review-pr/SKILL.md) | citylitics | [Reviews the PR, branch, or files in two passes: bugs via a provider skill (default built-in `code-review`) and style via `code-style.md` plus per-repo rules in `repos/`, fixes bugs and style issues, commits, pushes, and prints both as tables without posting to GitHub.] |
 | [`sync-pr`](./skills/citylitics/sync-pr/SKILL.md) | citylitics | Ensure a `.plans/` file exists for the branch, then create/update the PR description. |
+| [`update-review-pr`](./skills/citylitics/update-review-pr/SKILL.md) | citylitics | Turn a review lesson from the conversation into a rule in `review-pr`'s `code-style.md` or a `repos/` file. |
 | [`explain-diff`](./skills/generic/explain-diff/SKILL.md) | generic | Produce a rich, interactive single-file HTML explanation of a diff, branch, or PR, with background, diagrams, code walkthrough, and a quiz. |
 | [`handoff-zed`](./skills/generic/handoff-zed/SKILL.md) | generic | Run `/handoff` to write a handoff doc to the temp directory, open a new Zed agent thread pre-filled to read it, and copy its path to the clipboard. |
 | [`todo`](./skills/generic/todo/SKILL.md) | generic | Jot an idea into a GitHub issue that carries the skills to run when it is picked up. |

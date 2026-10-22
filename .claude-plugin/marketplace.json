@@ -18,7 +18,8 @@
         "./skills/citylitics/push-fixes",
         "./skills/citylitics/repro",
         "./skills/citylitics/review-pr",
-        "./skills/citylitics/sync-pr"
+        "./skills/citylitics/sync-pr",
+        "./skills/citylitics/update-review-pr"
       ]
     },
     {

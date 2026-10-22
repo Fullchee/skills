@@ -137,6 +137,7 @@ Generic rules: my personal preferences. They apply to every repo. Repo-specific 
 - Make side effects explicit; never hide them.
 - Make the common case the default. Add a config option only when callers know better than you.
 - If a shared helper needs a flag for each caller, rethink the boundary.
+- Flag over-engineering: an abstraction built before a second caller needs it. Signs: a new shared component, hook or file with one caller; a slot or prop (`children`, a render prop, a widened `ReactNode` type) that only one caller fills, always with the same value; a new file for a few lines of layout. Propose the simpler version: keep it local to the one caller (a private component or inline code in the same file) and extract when a second caller appears. Judge by what the reader must follow: if reading the call site means opening extra files to see what renders, flag it.
 - Code should be robust, but treat over-defensive code as a red flag. Unnecessary checks and guards (e.g., `if x is not None` before every use, object existence checks) can indicate design issues.
 
 ## General
