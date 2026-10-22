@@ -2,6 +2,7 @@
 name: todo
 description: Jot a passing idea into a GitHub issue with the skills to run when it's picked up. Use when the user says "todo", "jot this down", "make an issue for that", or wants an idea parked for later.
 user-invocable: true
+disable-model-invocation: true
 argument-hint: "[the idea]"
 ---
 
