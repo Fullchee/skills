@@ -22,10 +22,12 @@ Tell it to save the document in the OS temp directory: `$TMPDIR`, else `/tmp`. N
 
 ### 2. Open a new Zed agent thread
 
-Resolve the saved file to an absolute path. Open a `zed://agent` URL with a URL-encoded prompt:
+Resolve the saved file to an absolute path. Open a `zed://agent` URL with a URL-encoded prompt.
+
+Name the variable `doc_path`. Never name it `path`: in zsh, `path` is tied to `$PATH`, so assigning it makes `jq`, `open` and `pbcopy` "command not found". Use the same name in step 3.
 
 ```bash
-prompt="Read $path and continue the work it describes."
+prompt="Read $doc_path and continue the work it describes."
 url="zed://agent?prompt=$(jq -rn --arg p "$prompt" '$p | @uri')"
 open "$url"        # macOS
 xdg-open "$url"    # Linux
@@ -41,11 +43,11 @@ Copy the path as a fallback, without a trailing newline:
 
 | OS | Command |
 | --- | --- |
-| macOS | `printf %s "$path" \| pbcopy` |
-| Linux (Wayland) | `printf %s "$path" \| wl-copy` |
-| Linux (X11) | `printf %s "$path" \| xclip -selection clipboard` |
+| macOS | `printf %s "$doc_path" \| pbcopy` |
+| Linux (Wayland) | `printf %s "$doc_path" \| wl-copy` |
+| Linux (X11) | `printf %s "$doc_path" \| xclip -selection clipboard` |
 
-If no clipboard tool exists, say so and print the path.
+Verify on macOS with `pbpaste`. If no clipboard tool exists, say so and print the path.
 
 ### 4. Hand back
 
