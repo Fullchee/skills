@@ -1,6 +1,6 @@
 ---
 name: push-fixes
-description: Shared rules for committing and pushing fixes to a PR or branch safely: worktrees, conventional commits, push once, never force push. Read by `review-pr` and `address-review`; not run on its own.
+description: "Shared rules for committing and pushing fixes to a PR or branch safely: worktrees, conventional commits, push once, never force push. Read by `review-pr` and `address-review`; not run on its own."
 user-invocable: false
 metadata:
   scope: repo
