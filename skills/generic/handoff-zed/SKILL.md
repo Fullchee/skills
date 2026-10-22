@@ -2,6 +2,7 @@
 name: handoff-zed
 description: Run /handoff to write a handoff document to the OS temp directory, then open a new Zed agent thread pre-filled with a prompt to read it, and copy its absolute path to the clipboard. Use when the user wants to hand off to a fresh session in Zed.
 user-invocable: true
+disable-model-invocation: true
 argument-hint: "What will the next session be used for?"
 ---
 
