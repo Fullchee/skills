@@ -49,8 +49,12 @@ Generic rules: my personal preferences. They apply to every repo. Repo-specific 
 - When setting one field must always update another, do both in a model method (`token.set_new_secret()`).
 
 ## Tests
-- Write few, focused tests. Duplicate, redundant or unnecessary tests are a red flag.
-- Parametrize (`pytest.mark.parametrize`, `it.each`) as much as possible.
+- Write the least test code that covers the behaviour. Fewer lines and fewer tests is the goal.
+- No duplicate tests. Two tests that differ only in input or expected value become one parametrized test. Flag tests that cover the same branch or assert the same thing.
+- Parametrize (`pytest.mark.parametrize`, `it.each`) as much as possible. Give each case an `id` (`pytest.param(..., id="expired_token")`) so a failure names the case.
+- Add a case to an existing test before writing a new test. Move repeated setup into a fixture or a helper.
+- Remove tests that add no coverage: they repeat another test, assert only a mock was called, or test trivial code.
+- Keep each test readable: one behaviour, a name that states it, and arrange/act/assert in order. No logic (loops, `if`) in the test body. Don't parametrize so far that the test needs branching to work.
 - Mock async tasks and everything outside the project. Never call a real third-party API.
 - Don't test library, framework or other vetted third-party code; test your integration with it.
 - Reuse existing fixtures; add a new fixture when its setup will be reused.
