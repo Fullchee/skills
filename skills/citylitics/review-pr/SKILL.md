@@ -1,6 +1,6 @@
 ---
 name: review-pr
-description: Review a PR, branch, local diff or files/dirs in two independent passes, bugs (a provider review skill, default the built-in /code-review) and code style ([code-style.md](code-style.md)). Fixes the bug and style findings, commits and pushes them, posts one summary comment on the PR, then prints the findings as two tables; posts no other reviews or comments to GitHub. Use when asked to review a PR, a branch, local changes or specific files.
+description: Review a PR, branch, local diff or files/dirs in two independent passes, bugs (a provider review skill, default the built-in /code-review) and code style (generic [code-style.md](code-style.md) plus repo rules in [repos/](repos/)). Fixes the bug and style findings, commits and pushes them, posts one summary comment on the PR, then prints the findings as two tables; posts no other reviews or comments to GitHub. Use when asked to review a PR, a branch, local changes or specific files.
 user-invocable: true
 argument-hint: "[PR number | branch | local | <files/dirs>...] [--provider <skill> (default: code-review)] [--base <branch>]"
 metadata:
@@ -9,7 +9,7 @@ metadata:
 
 # Review PR
 
-Two independent reviews of one target, **Bugs** and **Style**. Both are printed as two tables. Style rules live in [code-style.md](code-style.md) next to this file; never restate them here. Bug and style findings are both fixed, committed and pushed to the target's branch. Post nothing to GitHub beyond the push and the one summary comment in step 9 (no reviews, inline comments or replies).
+Two independent reviews of one target, **Bugs** and **Style**. Both are printed as two tables. Style rules live next to this file; never restate them here. [code-style.md](code-style.md) holds the generic rules (my personal preferences) and applies to every repo. [repos/](repos/) holds one file per repo (`repos/<repo-name>.md`, e.g. [repos/watrhub-django.md](repos/watrhub-django.md)) with rules that apply only to that repo. Bug and style findings are both fixed, committed and pushed to the target's branch. Post nothing to GitHub beyond the push and the one summary comment in step 9 (no reviews, inline comments or replies).
 
 ## Steps
 
@@ -24,7 +24,7 @@ Two independent reviews of one target, **Bugs** and **Style**. Both are printed 
 3. **Get ticket context.** Find the Jira ticket ID (pattern `[A-Z]+-[0-9]+`) in the branch name or PR title and fetch its summary and description. None found: continue without it.
 4. **Run both passes in parallel**, each in its own sub-agent, each given the target, base, head SHA and ticket context.
    - **Bugs:** call the provider skill with step 1 target in a form it accepts and ticket context, and tell it to return findings only, not post them.
-   - **Style:** check added and changed lines (files/dirs: every line) against [code-style.md](code-style.md). Each finding gives the exact line and says what's wrong at that line, why it matters and the fix. Also flag (never fix) a PR that moves or renames a file and edits it heavily enough that git no longer shows it as a rename: suggest a move-only PR first, then the edits.
+   - **Style:** check added and changed lines (files/dirs: every line) against [code-style.md](code-style.md), plus the repo file `repos/<repo-name>.md` when one matches the target repo's name (`gh repo view --json nameWithOwner`, else the `origin` remote; match the part after `/`, case-insensitive; no match: generic rules only). Repo rules win when they conflict with a generic rule. Each finding gives the exact line and says what's wrong at that line, why it matters and the fix. Also flag (never fix) a PR that moves or renames a file and edits it heavily enough that git no longer shows it as a rename: suggest a move-only PR first, then the edits.
 5. **Merge.** In diff modes, drop findings on unchanged lines. Report each problem once: a bug goes in Bugs even if a rule also covers it; provider findings about standards go in Style. One Style row per problem, listing every location.
 6. **Fix bugs and style.** Apply every Bug and Style fix, on the target's branch:
    - Current branch, `local`, or files/dirs: edit in place.
