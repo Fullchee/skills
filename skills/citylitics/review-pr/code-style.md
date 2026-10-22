@@ -80,6 +80,20 @@ Generic rules: my personal preferences. They apply to every repo. Repo-specific 
 ## Dependencies
 - Don't add a version override, resolution or pin (`overrides`, `resolutions`, `pnpm.overrides`, exact-version pins) unless you show it is needed. Remove it, re-resolve the lockfile, and confirm the conflict still appears. Flag an override whose comment names a cause (such as "X pulls in Y@18") that the lockfile does not show.
 
+## antd
+- Flag new antd v4 APIs that v5 removed or deprecated. Use the replacement.
+- `PageHeader` (including `extra`) is removed from antd: use a plain header layout (`Flex`, `Typography.Title`, `Space`) or `PageHeader` from `@ant-design/pro-components`.
+- `visible` / `onVisibleChange` / `afterVisibleChange` on `Modal`, `Drawer`, `Tooltip`, `Popover`, `Dropdown`: use `open` / `onOpenChange` / `afterOpenChange`.
+- Children-as-config: use the `items` / `options` prop instead of `Menu.Item`, `Tabs.TabPane`, `Collapse.Panel`, `Steps.Step`, `Breadcrumb.Item`, `Select.Option`.
+- `Dropdown` `overlay` and `Dropdown.Button` `overlay`: use `menu={{ items }}`.
+- `dropdownClassName` / `dropdownStyle`: use `popupClassName` / `styles.popup`.
+- `Input.Group`: use `Space.Compact`.
+- `BackTop`: use `FloatButton.BackTop`. `Comment`: removed, build it or use `@ant-design/compatible`.
+- `moment` for `DatePicker` and `Calendar`: use `dayjs`.
+- Static `message`, `notification` and `Modal.confirm` calls: use `App.useApp()` so they follow the theme and context.
+- Less variable overrides (`@primary-color`) and `modifyVars`: use `ConfigProvider` `theme.token`.
+- If a new v4 API is unavoidable, require a comment that says why. Don't flag untouched lines.
+
 ## HTML
 - Use semantic HTML elements (`button`, `nav`, `main`, `section`, `ul`/`li`, `label`, `form`, `table`, `header`/`footer`) instead of generic `div`s and `span`s when one fits. They come with accessibility roles, keyboard behavior and focus handling for free.
 - Don't put `onClick` on a `div` or `span`; use a `button` (or `a` for navigation).
