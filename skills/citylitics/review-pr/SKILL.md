@@ -65,18 +65,19 @@ Verdict: <Changes needed | Ready to merge>
 Domain docs: <updated <file>, pushed in <short sha> | up to date | none found>
 
 ### Bugs (<count>, fixed in <short sha>, pushed to <branch> | not pushed: <reason>)
-| # | Severity | What's wrong | Why it's wrong | How to reproduce | Fix |
-|---|---|---|---|---|---|
-| B1 | High | [app/x/services.py:42](<permalink>) Email sent inside `atomic()` | If the save rolls back, the email is already gone | Make `save()` raise after the send | Moved it after commit: `transaction.on_commit(lambda: send_welcome_email(user))` |
+| # | Severity | Type | What's wrong | Why it's wrong | How to reproduce | Fix | File |
+|---|---|---|---|---|---|---|---|
+| B1 | High | Data integrity | Email sent inside `atomic()` | If the save rolls back, the email is already gone | Make `save()` raise after the send | Moved it after commit: `transaction.on_commit(lambda: send_welcome_email(user))` | app/x/services.py:42 |
 
 ### Style (<count>, fixed in <short sha>, pushed to <branch> | not pushed: <reason>)
-| # | Severity | What's wrong | Why it's wrong | Fix |
-|---|---|---|---|---|
-| S1 | Low | [app/x/views.py:88](<permalink>), [:120](<permalink>) Generic `try/except` around the view | It can swallow errors monitoring should see | Removed it, kept only `report = build_report(request.user)` |
+| # | Severity | Type | What's wrong | Why it's wrong | Fix | File |
+|---|---|---|---|---|---|---|
+| S1 | Low | Error handling | Generic `try/except` around the view | It can swallow errors monitoring should see | Removed it, kept only `report = build_report(request.user)` | app/x/views.py:88, app/x/views.py:120 |
 ````
 
 - Severity, by customer impact: `High` must be fixed before merge, `Medium` should be fixed, `Low` optional (e.g. tracking only).
 - Verdict: `Changes needed` if any `Not fixed` Bug or Style row is `High`, else `Ready to merge`.
 - Bugs: most severe first. Style: grouped by file.
 - Important: Plain words, no jargon, no verbose explanations, simple language, No dashes "-" (outside code), Don't make the length too long. Assume the reader has no context.
-- Links are permalinks pinned to the head SHA: `https://github.com/<owner>/<repo>/blob/<sha>/<path>#L<start>-L<end>`. Local or unpushed code: use `path:line`.
+- Type: a short category for the problem (e.g. `Data integrity`, `Error handling`, `Naming`). The What's wrong column holds only the problem, with no path.
+- File is the right-most column. Write the complete path from the repo root as plain `path:line`, so the IDE opens it on click. One entry per location, separated by `, `, each with the full path. No Markdown links or permalinks.
