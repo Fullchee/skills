@@ -7,7 +7,7 @@ argument-hint: "<EPIC-ID> [tag e.g. B1] [title]"
 
 # jira
 
-All Jira I/O goes through `bash scripts/jira.sh` (relative to this skill's base directory); its header documents every subcommand.
+All Jira I/O goes through `bash scripts/jira.sh` (relative to this skill's base directory); its header documents every subcommand. `scripts/jira-api.sh` is the shared REST library that `playwright` and `repro` also source; change it with care.
 
 ## Rules files
 

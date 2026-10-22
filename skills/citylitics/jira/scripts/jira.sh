@@ -4,7 +4,7 @@
 # Usage:
 #   jira.sh epic <EPIC> [TAG]   # no TAG: SO THAT + every sequence tag and its ticket
 #                               # TAG:    SO THAT + the scenario block(s) carrying [TAG]
-#   jira.sh view <TICKET>       # title + description (Jira wiki markup)
+#   jira.sh view <TICKET>       # title + description (Jira wiki markup) + Environment, if set
 #   jira.sh create --epic <EPIC> --title <TITLE> --description-file <MD>
 #                  [--bug | --improvement] [--label <LABEL>]... [--points <N>] [--file <PATH>]...
 #   jira.sh update <TICKET> --description-file <MD> [--title <TITLE>] [--file <PATH>]...
@@ -22,10 +22,12 @@
 # automation clobbering the description of fresh tickets: wait for it, self-assign, re-apply
 # the description, wait again. update writes once; no automation runs on edits of existing tickets.
 #
-# Auth: $ATLASSIAN_API_TOKEN + $ATLASSIAN_EMAIL (defaults to the acli login email).
+# Auth: $ATLASSIAN_API_TOKEN + $ATLASSIAN_EMAIL (defaults to the acli login email), see jira-api.sh.
 set -euo pipefail
 
-SITE=https://citylitics.atlassian.net
+# shellcheck source=jira-api.sh
+source "$(dirname "${BASH_SOURCE[0]}")/jira-api.sh"
+
 STORY_POINTS_FIELD=customfield_10023
 WAIT_FOR_JIRA_AUTOMATION_ATTEMPTS=3
 # Allowed per-scenario estimates, in days (1 pt = 1 day).
@@ -37,67 +39,7 @@ die() {
     exit 1
 }
 
-: "${ATLASSIAN_API_TOKEN:?ATLASSIAN_API_TOKEN is not set}"
-email=${ATLASSIAN_EMAIL:-$(acli jira auth status 2>/dev/null | awk '/Email:/ { print $2 }')}
-[[ -n $email ]] || die "set ATLASSIAN_EMAIL (no acli login to fall back on)"
-
-# api <METHOD> <PATH> [curl args...] — prints the response body; fails on HTTP >= 400.
-api() {
-    local method=$1 path=$2 response code
-    shift 2
-    response=$(curl -sS -w '\n%{http_code}' -u "$email:$ATLASSIAN_API_TOKEN" -X "$method" \
-        -H 'Accept: application/json' "$@" "$SITE/rest/api/2/$path")
-    code=${response##*$'\n'}
-    response=${response%$'\n'*}
-    if ((code >= 400)); then
-        echo "Error: $method $path → HTTP $code: $response" >&2
-        return 1
-    fi
-    printf '%s' "$response"
-}
-
-json_api() {
-    api "$1" "$2" -H 'Content-Type: application/json' --data "$3"
-}
-
-to_wiki() {
-    pandoc -f gfm-gfm_auto_identifiers -t jira "$1" | sed -E 's/\{anchor:[^}]*\}//g' | smart_links
-}
-
-# Bare-URL links ([url]) outside {code}/{noformat} blocks become smart links. Labeled links
-# stay plain: a smart link keeps only the URL, so Jira would drop the label and
-# wait_for_jira_automation would see a mismatch.
-smart_links() {
-    awk '
-        function smart(s,    out, url) {
-            out = ""
-            while (match(s, /\[https?:\/\/[^]|]+\]/)) {
-                url = substr(s, RSTART + 1, RLENGTH - 2)
-                out = out substr(s, 1, RSTART - 1) "[" url "|" url "|smart-link]"
-                s = substr(s, RSTART + RLENGTH)
-            }
-            return out s
-        }
-        {
-            out = ""
-            line = $0
-            while (match(line, /\{(code|noformat)(:[^}]*)?\}/)) {
-                pre = substr(line, 1, RSTART - 1)
-                macro = substr(line, RSTART, RLENGTH)
-                line = substr(line, RSTART + RLENGTH)
-                if (!in_block) pre = smart(pre)
-                out = out pre macro
-                in_block = !in_block
-            }
-            print out (in_block ? line : smart(line))
-        }'
-}
-
-# Jira round-trips wiki markup through ADF, so compare content, not markup: lowercase
-# alphanumerics with {code}/{noformat}-style macros stripped.
-fingerprint() {
-    LC_ALL=C sed -E 's/\{[a-z]+(:[^}]*)?\}//g' | LC_ALL=C tr -cd '[:alnum:]' | LC_ALL=C tr '[:upper:]' '[:lower:]'
-}
+jira_auth || die "$JIRA_AUTH_ERROR"
 
 reset_description_after_jira_automation_override() {
     local key=$1 wiki=$2
@@ -128,7 +70,7 @@ attach() {
     local key=$1 file
     shift
     for file; do
-        api POST "issue/$key/attachments" -H 'X-Atlassian-Token: no-check' -F "file=@$file" >/dev/null
+        attach_file "$key" "$file" >/dev/null
         echo "Attached $file"
     done
 }
@@ -224,10 +166,11 @@ cmd_epic() {
 
 cmd_view() {
     local key=${1:?usage: jira.sh view <TICKET>} issue
-    issue=$(api GET "issue/$key?fields=summary,description")
+    issue=$(api GET "issue/$key?fields=summary,description,environment")
     echo "Title: $(jq -r .fields.summary <<<"$issue")"
     echo
     jq -r '.fields.description // "(no description)"' <<<"$issue"
+    jq -r '.fields.environment // empty | select(. != "") | "\nEnvironment:\n" + .' <<<"$issue"
 }
 
 cmd_create() {
@@ -263,8 +206,8 @@ cmd_create() {
     fi
     [[ -z $strict ]] || check_title_tag "$epic" "$title"
 
-    wiki=$(to_wiki "$desc_file")
-    key=$(json_api POST issue "$(jq -n --arg type "$type" --arg title "$title" --arg epic "$epic" \
+    wiki=$(to_wiki_description "$desc_file")
+    key=$(JIRA_RETRIES=0 json_api POST issue "$(jq -n --arg type "$type" --arg title "$title" --arg epic "$epic" \
         --arg desc "$wiki" --arg sp "$STORY_POINTS_FIELD" --argjson points "$points" \
         --args '{fields: {project: {key: "DEV"}, issuetype: {name: $type}, summary: $title,
           parent: {key: $epic}, description: $desc, ($sp): $points, labels: $ARGS.positional}}' \
@@ -305,7 +248,7 @@ cmd_update() {
     points=$(check_draft "$desc_file" "$strict")
     [[ -z $title || $title == '['* ]] || title="$(title_prefix "$old_title")$title"
     [[ $title == "$old_title" ]] && title=''
-    fields=$(jq -n --arg d "$(to_wiki "$desc_file")" --arg s "$title" \
+    fields=$(jq -n --arg d "$(to_wiki_description "$desc_file")" --arg s "$title" \
         --arg sp "$STORY_POINTS_FIELD" --arg p "$points" \
         '{fields: ({description: $d}
           + if $s == "" then {} else {summary: $s} end

@@ -11,7 +11,7 @@
 # name and size match an earlier attachment reuses it; any other name an earlier run attached gets a
 # timestamp, so the new comment can't pick up the earlier file. The comment's length is checked before any
 # upload, so an over-long write-up attaches nothing.
-# Jira auth, as jira.sh: $ATLASSIAN_API_TOKEN + $ATLASSIAN_EMAIL (defaults to the acli login email).
+# Jira auth, as jira.sh (see jira-api.sh): $ATLASSIAN_API_TOKEN + $ATLASSIAN_EMAIL (defaults to the acli login email).
 set -euo pipefail
 
 usage="usage: publish.sh <TICKET> [--before-after] [--changed k1,k2] [--jira-only]"
@@ -31,18 +31,13 @@ JIRA_COMMENT_LIMIT=32767
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 skill="$(dirname "$here")"
 cd "$(git rev-parse --show-toplevel)"
-# shellcheck source=jira-api.sh
-source "$here/jira-api.sh"
+# shellcheck source=../../jira/scripts/jira-api.sh
+source "$skill/../jira/scripts/jira-api.sh"
 spec_dir="app/frontend/app/tests/pr/$ticket"
 base="$(gh pr view --json baseRefName -q .baseRefName)" || { echo "no PR for this branch" >&2 && exit 1; }
 out="$(mktemp -d)"
 "$here/collect.sh" "$ticket" "$out" >/dev/null
 node "$here/writeup.ts" "$spec_dir" >/dev/null # fails fast on a missing scope.json, before any upload
-
-# attach <FILE> <NAME>: prints the new attachment's id.
-attach() {
-    api POST "issue/$ticket/attachments" -H 'X-Atlassian-Token: no-check' -F "file=@$1;filename=$2" | jq -r '.[0].id'
-}
 
 fresh_name() {
     if grep -qxF "$1" <<<"$taken"; then echo "${1%.*}-$stamp.${1##*.}"; else echo "$1"; fi
@@ -62,9 +57,7 @@ reusable() {
 # Sets jira to the comment URL, or to why it stopped. Every step checks itself: errexit is off in here.
 jira_publish() {
     local zips="$spec_dir/jira-zips.json" hash name f id
-    [[ -n ${ATLASSIAN_API_TOKEN:-} ]] || { jira="skipped: ATLASSIAN_API_TOKEN is not set" && return 1; }
-    email=${ATLASSIAN_EMAIL:-$(acli jira auth status 2>/dev/null | awk '/Email:/ { print $2 }')}
-    [[ -n $email ]] || { jira="skipped: set ATLASSIAN_EMAIL (no acli login to fall back on)" && return 1; }
+    jira_auth || { jira="skipped: $JIRA_AUTH_ERROR" && return 1; }
     attachments="$(api GET "issue/$ticket?fields=attachment" | jq '[.fields.attachment[] | {filename, size}]')" ||
         { jira="skipped: couldn't read $ticket" && return 1; }
     taken="$(jq -r '.[].filename' <<<"$attachments")"
@@ -72,7 +65,7 @@ jira_publish() {
 
     # Fail before attaching anything: the stamped names below add a few characters, hence the margin.
     node "$here/writeup.ts" "$spec_dir" --attachment-id 0 ${changed[@]+"${changed[@]}"} >"$out/jira.md" &&
-        to_wiki "$out/jira.md" "$out/jira.wiki" || { jira="failed: writeup.ts or pandoc" && return 1; }
+        to_wiki_comment "$out/jira.md" "$out/jira.wiki" || { jira="failed: writeup.ts or pandoc" && return 1; }
     local length
     length="$(wc -m <"$out/jira.wiki" | tr -d ' ')"
     ((length < JIRA_COMMENT_LIMIT - 1000)) || {
@@ -86,7 +79,7 @@ jira_publish() {
     zip_id="$(jq -r --arg h "$hash" '.[$h] // empty' "$zips")"
     if [[ -z $zip_id ]]; then
         name="$(fresh_name "$ticket-playwright.zip")"
-        zip_id="$(attach "$out/$ticket-playwright.zip" "$name")" || { jira="failed: zip upload" && return 1; }
+        zip_id="$(attach_file "$ticket" "$out/$ticket-playwright.zip" "$name")" || { jira="failed: zip upload" && return 1; }
         attached+=("$name")
         jq --arg h "$hash" --arg id "$zip_id" '.[$h] = $id' "$zips" >"$out/zips.json" && mv "$out/zips.json" "$zips"
     fi
@@ -98,13 +91,13 @@ jira_publish() {
         name="$(reusable "$out/$f" "$f")"
         if [[ -z $name ]]; then
             name="$(fresh_name "$f")"
-            attach "$out/$f" "$name" >/dev/null || { jira="failed: upload of $f" && return 1; }
+            attach_file "$ticket" "$out/$f" "$name" >/dev/null || { jira="failed: upload of $f" && return 1; }
             attached+=("$name")
         fi
         FROM="](./$f)" TO="]($name)" perl -0pi -e 's/\Q$ENV{FROM}\E/$ENV{TO}/g' "$out/jira.md"
     done < <(grep -oE '\]\(\./[^)]+\)' "$out/jira.md" | sed -E 's/^\]\(\.\/(.*)\)$/\1/' | sort -u)
 
-    to_wiki "$out/jira.md" "$out/jira.wiki" || { jira="failed: pandoc" && return 1; }
+    to_wiki_comment "$out/jira.md" "$out/jira.wiki" || { jira="failed: pandoc" && return 1; }
     id="$(jq -n --rawfile body "$out/jira.wiki" '{body: $body}' |
         api POST "issue/$ticket/comment" -H 'Content-Type: application/json' --data @- | jq -r .id)" ||
         { jira="failed: comment not posted" && return 1; }

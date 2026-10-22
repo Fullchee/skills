@@ -12,6 +12,8 @@ metadata:
 
 Turn the branch's Jira ticket plus its PR diff into throwaway Playwright specs, run them against the local stack, and report each scenario. The output is screenshots and a trace. It is never video, even when asked: offer those instead and point to [ADR 0001](../../../docs/adr/0001-playwright-skill-never-records-video.md). Paths are relative to the repo root. Nothing gets committed. Publish then posts to Jira and the PR without asking first.
 
+This skill reads tickets with the `jira` skill's `jira.sh`, so install `jira` too.
+
 `$SKILL_DIR` means this skill's base directory. Every script's header comment gives its usage. The scripts are grouped by when they run:
 
 - `harness/` is copied into `app/frontend/app/tests/pr/` by `setup.sh` and runs from there.
@@ -32,7 +34,7 @@ Two branches load extra reference:
    - Then run `node $SKILL_DIR/rerun/delta.ts $SPEC_DIR --base $BASE [--before-after]`. If it prints `MODE=partial` or `MODE=none`, read [reference/reruns.md](reference/reruns.md) and follow it instead of steps 2–8. `MODE=full` means do every step.
 
 2. **Gather.**
-   - Read the ticket: `mcp__atlassian__getJiraIssue` with cloudId `c2dee625-26c4-437d-af7b-8c4a9d771a78`, `issueIdOrKey: $TICKET`, and `responseFields: ["fields.summary", "fields.description"]`.
+   - Read the ticket: run `$SKILL_DIR/../jira/scripts/jira.sh view $TICKET`. It prints the title and the description in Jira wiki markup.
    - Read the diff: `git diff $TICKET_RANGE`.
 
 3. **Scope every scenario.**

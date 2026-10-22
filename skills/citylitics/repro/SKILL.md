@@ -19,7 +19,7 @@ Turn a Jira bug into a throwaway Playwright spec that asserts the behaviour the 
 
 The spec stays in `tests/pr/$TICKET/`, uncommitted. Once a fix exists, the `playwright` skill builds on it, and the `THEN` assertions become its "after" side. Publish posts to Jira without asking first.
 
-This skill runs on the `playwright` skill's harness. `$PLAYWRIGHT` means `$SKILL_DIR/../playwright`, where `$SKILL_DIR` is this skill's base directory. Paths are relative to the repo root.
+This skill reads tickets with the `jira` skill's `jira.sh`, so install `jira` too. It runs on the `playwright` skill's harness. `$PLAYWRIGHT` means `$SKILL_DIR/../playwright`, where `$SKILL_DIR` is this skill's base directory. Paths are relative to the repo root.
 
 ## Steps
 
@@ -28,7 +28,7 @@ This skill runs on the `playwright` skill's harness. `$PLAYWRIGHT` means `$SKILL
    - If `TICKET_RANGE` lists commits, this branch may already carry a fix. Ask the user whether to check this commit or the base branch, and stop until they answer. They check the branch out themselves.
 
 2. **Gather.**
-   - Read the ticket: `mcp__atlassian__getJiraIssue` with cloudId `c2dee625-26c4-437d-af7b-8c4a9d771a78`, `issueIdOrKey: $TICKET`, and `responseFields: ["fields.summary", "fields.description", "fields.environment"]`.
+   - Read the ticket: run `$SKILL_DIR/../jira/scripts/jira.sh view $TICKET`. It prints the title, the description in Jira wiki markup, and the Environment.
    - Pull out the **conditions** for each claim: who saw it (role, team), the URL or endpoint, the steps, the data (ids, names, states), the feature flags, the expected result, and the actual result.
    - Done when every claim has an expected result. If the ticket only gives the actual result, infer the expected one from the code and label it as inferred in the write-up.
 
