@@ -1,0 +1,58 @@
+---
+name: ci-logs
+description: Fetch the failed CI/CD logs of a GitHub PR from GCP Cloud Build, from this branch's PR or a PR link. Use when the user asks why CI failed, for build logs, or to debug a red PR check.
+user-invocable: true
+argument-hint: "[github PR url or number (default: this branch's PR)]"
+---
+
+# Fetch failed CI logs
+
+Find each failed check of a PR and return the failing part of its Cloud Build log. With no argument the target is this branch's PR.
+
+## Steps
+
+### 1. List failed checks
+
+```bash
+gh pr checks [PR] --json name,state,link,workflow
+```
+
+- Keep `state` = `FAILURE` (or `ERROR`). None failed: report that and stop.
+- **Cloud Build check:** `link` matches `/cloud-build/builds/<BUILD_ID>?project=<PROJECT_NUMBER>`. Take both values.
+- **GitHub Actions check:** `link` matches `/actions/runs/<RUN_ID>`. Use `gh run view <RUN_ID> --log-failed`.
+- Pending or neutral Cloud Build checks link to a trigger (`/triggers/edit/`), not a build. Skip them.
+
+### 2. Check gcloud auth
+
+```bash
+gcloud auth print-access-token >/dev/null
+```
+
+- Exit 0: go to step 3.
+- Failure: **stop and ask the human** to run `! gcloud auth login` in this session. The command opens a browser consent page, so only a human can finish it. Do not run it yourself.
+- Continue after the human confirms. Run the check again.
+
+### 3. Resolve the project and fetch the log
+
+`gcloud builds` rejects a numeric project.
+
+```bash
+PROJECT=$(gcloud projects describe <PROJECT_NUMBER> --format='value(projectId)')
+gcloud builds describe <BUILD_ID> --project="$PROJECT" --format='value(status,failureInfo.detail,steps[].id)'
+gcloud builds log <BUILD_ID> --project="$PROJECT" > "${TMPDIR:-/tmp}/build-<BUILD_ID>.log"
+```
+
+- Take `<BUILD_ID>` from the check link. Never use `gcloud builds list --filter`: the filter runs client-side and pages forever.
+- Save the log to a file, then read it with Grep and Read. Build logs are large.
+- A permission error means the account lacks access to the project. Report the error and stop.
+
+### 4. Report
+
+Every failed check gets one entry:
+
+- **Check:** name and link.
+- **Failed step:** the step id from `describe`.
+- **Error:** the first real error and about 20 lines around it. Skip the retries and noise after it.
+- **Log file:** the saved path.
+
+Done when every failed check has an entry. Offer to diagnose or fix. Do not fix anything unprompted.
