@@ -83,14 +83,18 @@ Generic rules: my personal preferences. They apply to every repo. Repo-specific 
 ## antd
 - Flag new antd v4 APIs that v5 removed or deprecated. Use the replacement.
 - `PageHeader` (including `extra`) is removed from antd: use a plain header layout (`Flex`, `Typography.Title`, `Space`) or `PageHeader` from `@ant-design/pro-components`.
-- `visible` / `onVisibleChange` / `afterVisibleChange` on `Modal`, `Drawer`, `Tooltip`, `Popover`, `Dropdown`: use `open` / `onOpenChange` / `afterOpenChange`.
+- `visible` / `onVisibleChange` / `afterVisibleChange` on `Modal`, `Drawer`, `Tooltip`, `Popover`, `Dropdown`: use `open` / `onOpenChange` / `afterOpenChange`. Same for `Table` `filterDropdownVisible` (`filterDropdownOpen`) and `Slider` `tooltipVisible` (`tooltip={{ open }}`).
+- `Tag` `visible`: removed. Render the `Tag` conditionally.
+- `Drawer` `style` / `className`: use `rootStyle` / `rootClassName`.
+- `LocaleProvider`: use `ConfigProvider` `locale`.
+- `message.warn`: removed. Use `message.warning`.
 - Children-as-config: use the `items` / `options` prop instead of `Menu.Item`, `Tabs.TabPane`, `Collapse.Panel`, `Steps.Step`, `Breadcrumb.Item`, `Select.Option`.
 - `Dropdown` `overlay` and `Dropdown.Button` `overlay`: use `menu={{ items }}`.
-- `dropdownClassName` / `dropdownStyle`: use `popupClassName` / `styles.popup`.
+- `dropdownClassName` on `Select`, `DatePicker`, `Cascader`, `TreeSelect`, `AutoComplete` and similar: use `popupClassName`.
 - `Input.Group`: use `Space.Compact`.
 - `BackTop`: use `FloatButton.BackTop`. `Comment`: removed, build it or use `@ant-design/compatible`.
 - `moment` for `DatePicker` and `Calendar`: use `dayjs`.
-- Static `message`, `notification` and `Modal.confirm` calls: use `App.useApp()` so they follow the theme and context.
+- Prefer `App.useApp()` (or `useNotification`) over static `message`, `notification` and `Modal.confirm` calls, so they follow the theme and context.
 - Less variable overrides (`@primary-color`) and `modifyVars`: use `ConfigProvider` `theme.token`.
 - If a new v4 API is unavoidable, require a comment that says why. Don't flag untouched lines.
 
