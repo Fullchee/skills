@@ -21,4 +21,4 @@ for png in "$images"/*.png; do
     echo "$out/$ticket-$(basename "$png")"
 done
 
-"$skill/bundle.sh" "$ticket" "$out"
+"$skill/../../playwright-harness/bundle.sh" "$ticket" "$out"

@@ -7,7 +7,7 @@
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 
-import { mark, outcomes, resultsFile, scenes } from "../harness/results.ts";
+import { mark, outcomes, resultsFile, scenes } from "../../playwright-harness/harness/results.ts";
 
 const MARKER = "<!-- pr-playwright:";
 

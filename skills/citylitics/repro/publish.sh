@@ -13,7 +13,6 @@ usage="usage: publish.sh <TICKET> <WRITEUP.md>"
 ticket="${1:?$usage}"
 writeup="$(cd "$(dirname "${2:?$usage}")" && pwd)/$(basename "$2")"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-playwright="$(dirname "$here")/playwright"
 cd "$(git rev-parse --show-toplevel)"
 # shellcheck source=../jira/scripts/jira-api.sh
 source "$(dirname "$here")/jira/scripts/jira-api.sh"
@@ -51,7 +50,7 @@ for f in ${images[@]+"${images[@]}"}; do
     FROM="](./$f)" TO="]($name)" perl -0pi -e 's/\Q$ENV{FROM}\E/$ENV{TO}/g' "$out/comment.md"
 done
 
-"$playwright/publish/bundle.sh" "$ticket" "$out" >/dev/null || stop "failed: bundle.sh"
+"$(dirname "$here")/playwright-harness/bundle.sh" "$ticket" "$out" >/dev/null || stop "failed: bundle.sh"
 name="$ticket-repro-$stamp.zip"
 zip_id="$(attach_file "$ticket" "$out/$ticket-playwright.zip" "$name")" || stop "failed: zip upload"
 attached+=("$name")

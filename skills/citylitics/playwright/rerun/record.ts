@@ -11,7 +11,7 @@ import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
-import type { DiffLine, RecordedScene } from "../harness/support.ts";
+import type { DiffLine, RecordedScene } from "../../playwright-harness/harness/support.ts";
 
 export interface LastRun {
     sha: string; // the tree the run tested

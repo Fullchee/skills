@@ -14,21 +14,21 @@ Turn the branch's Jira ticket plus its PR diff into throwaway Playwright specs, 
 
 This skill reads tickets with the `jira` skill's `jira.sh`, so install `jira` too.
 
-`$SKILL_DIR` means this skill's base directory. Every script's header comment gives its usage. The scripts are grouped by when they run:
+`$SKILL_DIR` means this skill's base directory. `$HARNESS` means `$SKILL_DIR/../playwright-harness`: install that skill too, and read its [SKILL.md](../playwright-harness/SKILL.md) before step 4. Its Spec rules, Harness table and Gotchas live there. Every script's header comment gives its usage. This skill holds:
 
-- `harness/` is copied into `app/frontend/app/tests/pr/` by `setup.sh` and runs from there.
 - `rerun/` holds `delta.ts` and `record.ts`, which let a second run redo only what changed.
 - `publish/publish.sh` does all of Publish.
-- `examples/` holds `api.spec.ts` and `ui.spec.ts`.
+
+`playwright-harness` holds the rest: `harness/` (copied into `app/frontend/app/tests/pr/` by `setup.sh` and run from there), `bundle.sh`, `examples/` (`api.spec.ts` and `ui.spec.ts`), and `reference/ui.md`.
 
 Two branches load extra reference:
 
 - **Before/after:** the user asks for "before and after", "side by side", or "compared to main", or every in-scope scenario is an evidence scene (step 3). Read [reference/before-after.md](reference/before-after.md) before step 5.
-- **UI:** the diff touches `app/frontend/app/src`. Read [reference/ui.md](reference/ui.md) before step 4.
+- **UI:** the diff touches `app/frontend/app/src`. Read `$HARNESS/reference/ui.md` before step 4.
 
 ## Steps
 
-1. **Preflight.** From the repo root, run `$SKILL_DIR/harness/setup.sh [TICKET] [PR]`. Pass the user's ticket key or PR number, or nothing to take the ticket from the branch name.
+1. **Preflight.** From the repo root, run `$HARNESS/harness/setup.sh [TICKET] [PR]`. Pass the user's ticket key or PR number, or nothing to take the ticket from the branch name.
    - If it exits non-zero, relay its output to the user and stop. The run stays on the branch the user has checked out: a PR number for another branch is theirs to check out.
    - On success it prints `TICKET`, `BASE`, `SPEC_DIR`, `PR` (number or `none`), `HEAD_PUSHED`, and `TICKET_RANGE` with its `--stat`. `TICKET_RANGE` runs from the merge base with the PR's base branch, so a stacked PR's parent tickets and merges from the base drop out.
    - Then run `node $SKILL_DIR/rerun/delta.ts $SPEC_DIR --base $BASE [--before-after]`. If it prints `MODE=partial` or `MODE=none`, read [reference/reruns.md](reference/reruns.md) and follow it instead of steps 2–8. `MODE=full` means do every step.
@@ -41,7 +41,7 @@ Two branches load extra reference:
    - Take the ticket's Given/When/Then scenarios. If it has none, derive one per behaviour change in the diff.
    - A scenario is **in scope** when the diff touches code on its path *and* its outcome can be read somewhere. Pick the first that shows it:
      - **screenshot:** the browser shows it: DOM, a network response or header, a Django Admin page, or data the page refetches;
-     - **evidence:** only data shows it: rows a save now writes, a count, a column's values, a response no page renders. It becomes an evidence scene (see [Spec rules](#spec-rules)), and the write-up shows it in a before/after table.
+     - **evidence:** only data shows it: rows a save now writes, a count, a column's values, a response no page renders. It becomes an evidence scene (see [Spec rules](../playwright-harness/SKILL.md#spec-rules)), and the write-up shows it in a before/after table.
    - A scenario is ⏭️ only when its outcome can't be read anywhere locally (e.g. a pure refactor, or a service that isn't running). Give a one-line reason naming what's missing.
    - Done when every scenario is a screenshot, evidence, or ⏭️.
 
@@ -66,7 +66,7 @@ Two branches load extra reference:
 
    - Done when every caller has a row naming a scene the spec will shoot, and every ⏭️ scenario is in `skipped`.
 
-5. **Write** `$SPEC_DIR/$TICKET.spec.ts` following [Spec rules](#spec-rules). Model it on `$SKILL_DIR/examples/ui.spec.ts` when the diff touches `app/frontend/app/src`, otherwise on `$SKILL_DIR/examples/api.spec.ts`.
+5. **Write** `$SPEC_DIR/$TICKET.spec.ts` following [Spec rules](../playwright-harness/SKILL.md#spec-rules). Model it on `$HARNESS/examples/ui.spec.ts` when the diff touches `app/frontend/app/src`, otherwise on `$HARNESS/examples/api.spec.ts`.
    - When the spec already exists from the `repro` skill, build on it. Its `THEN:` assertions are the fixed behaviour. Add the scene's `paths` and `lines`, and for a before/after run, assert the reported bug when `PHASE === "before"`.
 
 6. **Run and iterate** with `app/frontend/app/tests/pr/run.sh $TICKET`. It prints ✅/❌ per test, and the first lines of the error for each failure.
@@ -91,61 +91,3 @@ Two branches load extra reference:
    - any data facts that make a scenario impossible or role-limited (e.g. a NOT NULL column);
    - what Publish did, from its four lines. If a destination failed or Publish was skipped, say which and why;
    - an offer to promote any spec into `app/frontend/app/tests/`. Promotion is the user's call. Leave everything uncommitted.
-
-## Spec rules
-
-- **One `test()` per scenario**, titled with the scenario's name (e.g. `Scenario 2: ...`), holding the assertion for its "Then". When one scenario lists several triggers (for example, Like or Sync), build one test per trigger from a data table.
-- **File header:** one comment naming the ticket, the branch, and what this layer makes observable. Then, at the top level of the file:
-
-  ```ts
-  test.use({ trace: "on" });
-  test.describe.configure({ mode: "default" }); // sequential: tests share local DB rows
-  ```
-
-- **Every test records a scene.** Keep one scene object per test in a `SCENES` constant at the top of the spec. Call `shoot(page, locator, scene)` once per test, `apiShot` for an API response, or `evidence(scene, source, data)` for an evidence scene. A scene is `{ key, title, steps, api?, paths, lines?, mask?, before, after }`:
-  - `key`: a numbered file key, e.g. `"2-bulk-sync"`. `title`: the scenario title.
-  - `steps`: numbered instructions a person could follow by hand. Cover which user logs in (role and email), the URL (path with query), each click, hover, or field filled (by its visible label), and what to look at. Add a one-line "Data: ..." step when the scene depends on seeded state.
-  - `api`: set it whenever the screenshot or assertion is about a request or response. `who` is the role and email whose session made it, and `call` is the method and path with query. `from` is the page and control that fire it in the real app, plus how the test made it if different.
-  - `paths`: every PR-changed file on the flow's path, repo-relative. A re-run reshoots the scene when one of them changes.
-  - `lines`: one to three `{ path, line, side? }` on the lines that carry the change. Each must sit inside one of the diff's hunks. `line` is numbered in the PR's version of the file; for a deleted line, use `side: "LEFT"` and the base's number. Omit `lines` only when no single changed line explains the scene.
-  - `mask`: response keys, at any depth, whose values differ between phases anyway (`created_at`, `modified`, new ids). Their values are saved as `"<masked>"` so the response diff skips them.
-  - `before` / `after`: one caption per side saying what to look for.
-- **Evidence scenes** have no screenshot. Do the action (a `page.request` call, an admin form save, a `djangoShell` call of the changed code), then pass `evidence` the data it changed, read with `djangoJson`, plus `source`: the query or call that read it (e.g. ``"`SELECT action, model FROM user_data_accessauditlog`"``). Keep the data small: the rows or counts the "Then" is about, with timestamps and ids in `mask`. The captions become the before/after table's cells, so state each side's result ("no audit rows", "3 rows: create, update, delete").
-- **Reset in `beforeEach`** through `djangoJson(python)`. Delete every row that would turn the action into a no-op or a toggle-off, and print JSON with the IDs and names the assertions need. Pick data at runtime, from `page.request` or a DB query.
-- **Network assertions:** wrap the action in `responseTo`, then assert status, headers, and body.
-- **Node type-stripping:** use explicit `.ts` import extensions, `import type` for type-only imports, and no enums, namespaces, or parameter properties. Import the harness `from "../support.ts"`.
-
-## Harness (`support.ts`)
-
-Edit the harness in `$SKILL_DIR/harness/`: `setup.sh` overwrites `tests/pr/` on every run.
-
-| Export | Use |
-|---|---|
-| `loginAs(page, "staff" \| "user")` | Reuses the role's saved session, or signs in through the UI. Recovers once from a wrong password and once from the login throttle. |
-| `USERS` | `staff` is devops@citylitics.com on team 1. `user` is market-sales-demo@citylitics.com on team 995 (not staff). |
-| `API_BASE` | Django's URL. `page.request` calls share the login cookies. |
-| `djangoShell(code)` / `djangoJson<T>(code)` | Pipe Python into `manage.py shell`. `djangoJson` parses the last stdout line. |
-| `apiGet(page, path)` | Returns the JSON response for assertions, and leaves DRF's browsable page open for the shot. |
-| `apiShot(page, path, scene)` | `apiGet`, then `shoot` of the browsable page's status, headers, and body (or Django's 404 summary, for a route the base lacks), then `saveResponse`. |
-| `saveResponse(scene, response)` | Writes the response's status, notable headers, and body to `shots/<PHASE or plain>/<key>.json`. Publish diffs the before and after files under the scene's image. |
-| `evidence(scene, source, data)` | Records a scene with no screenshot: saves `data` to `shots/<PHASE or plain>/<key>.json`, which the write-up diffs before/after, with `source` in its table. |
-| `responseTo(page, path, action, method = "POST")` | Starts waiting for the response before running `action`. |
-| `checkpoint(page, name)` | Attaches a full-page screenshot to the HTML report. |
-| `dismissDialogs(page)` | Presses Escape until no dialog is visible. |
-| `shoot(page, locator, scene)` | Element screenshot saved to `shots/<PHASE or plain>/<key>.png`. Records the scene in `shots/scenes.json`. |
-| `highlight(locator, { color, note })` | Outlines every match and adds a coloured badge. |
-| `PHASE` | `"before"`, `"after"`, or `undefined` (plain run). |
-
-## Gotchas
-
-- **Run Playwright through `run.sh`.** It needs `PW_DISABLE_TS_ESM=1` (without it Playwright hangs; with it Node 24 loads the specs natively, hence the type-stripping rules). It also passes the spec path and this checkout's `-c tests/pr/playwright.config.ts`. The dev server has no API proxy, so raw API calls go to `API_BASE`.
-- **Log in with `loginAs`.** `POST /api/rest-auth/login/` returns 500, and UI logins are throttled at 40 an hour per IP.
-- **API URLs render as HTML in the browser** (DRF's browsable API), so assert on `apiGet`'s response and never parse the page.
-- **Local data is a GCS snapshot.** Hardcoded IDs rot: query for them in `beforeEach`.
-- **Snapshot-wide ORM queries take minutes.** Narrow first, e.g. `.order_by("-id").values_list("id", flat=True)[:500]` with team and status filters, then inspect the slice in Python.
-- **Customers only see insights with `delivery_status="ready"`** (`InsightQuerySet.visible_to`). Filter on it when picking data for `user`.
-- **`Update` insights are hidden from non-staff** while `SHOW_UPDATE_INSIGHT` is off. Use `staff` for them.
-- **No update insight is dated this month, and only team 1 sees any.** For a scene about this month's updates, seed in `beforeEach`: a `ThroughInsightTeam` row for the team, a Radar List `ListEntry`, and `display_date` set to today with `.update()`. Then restore all three in `afterEach`.
-- **Feature flags are live in the server only.** `local-dev/entrypoint.sh` loads the LaunchDarkly key from `secrets-development.ejson` into Django's own process, so `djangoShell` evaluates every flag as off. Read a flag as the server sees it with `page.request.get(`${API_BASE}/api/feature_flags/`)` after `loginAs`.
-- **`Insight.display_date` is NOT NULL.** An empty Date can't happen; skip scenes built on one.
-- **REX answers never reach Django from the browser.** The browser calls rex-agent on :5555 (usually down). Treat REX outcomes as unobservable unless rex-agent is up.

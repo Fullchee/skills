@@ -1,5 +1,5 @@
 // Copied to app/frontend/app/tests/pr/support.ts by setup.sh on every run; edit the
-// skill's copy, never the copy in tests/pr/.
+// playwright-harness's copy, never the copy in tests/pr/.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";

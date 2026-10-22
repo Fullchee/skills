@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Preflight for playwright: finds the local stack serving this checkout (any ports), then installs
+# Preflight for the playwright and repro skills: finds the local stack serving this checkout (any ports), then installs
 # the harness into tests/pr/ and prints the ticket, diff base, spec dir, and the PR's own changes.
 # Usage: setup.sh [TICKET-ID] [PR-NUMBER]   (any other argument text is ignored; the ticket defaults to
 #   the branch's). A PR number must be this branch's PR: setup.sh never switches branches, and fails

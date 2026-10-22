@@ -15,8 +15,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
-import { imageOf, mark, outcomes, resultsFile, scenes } from "../harness/results.ts";
-import type { RecordedScene } from "../harness/support.ts";
+import { imageOf, mark, outcomes, resultsFile, scenes } from "../../playwright-harness/harness/results.ts";
+import type { RecordedScene } from "../../playwright-harness/harness/support.ts";
 import type { LastRun } from "../rerun/record.ts";
 
 const { values, positionals } = parseArgs({

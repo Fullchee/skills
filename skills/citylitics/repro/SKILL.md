@@ -19,11 +19,11 @@ Turn a Jira bug into a throwaway Playwright spec that asserts the behaviour the 
 
 The spec stays in `tests/pr/$TICKET/`, uncommitted. Once a fix exists, the `playwright` skill builds on it, and the `THEN` assertions become its "after" side. Publish posts to Jira without asking first.
 
-This skill reads tickets with the `jira` skill's `jira.sh`, so install `jira` too. It runs on the `playwright` skill's harness. `$PLAYWRIGHT` means `$SKILL_DIR/../playwright`, where `$SKILL_DIR` is this skill's base directory. Paths are relative to the repo root.
+This skill reads tickets with the `jira` skill's `jira.sh`, so install `jira` too. It runs on the `playwright-harness` skill, so install that too. `$HARNESS` means `$SKILL_DIR/../playwright-harness`, where `$SKILL_DIR` is this skill's base directory. Paths are relative to the repo root.
 
 ## Steps
 
-1. **Preflight.** From the repo root, run `$PLAYWRIGHT/harness/setup.sh [TICKET]`. If it exits non-zero, relay its output and stop.
+1. **Preflight.** From the repo root, run `$HARNESS/harness/setup.sh [TICKET]`. If it exits non-zero, relay its output and stop.
    - Note `BRANCH` and the short HEAD sha: the verdict is about this commit.
    - If `TICKET_RANGE` lists commits, this branch may already carry a fix. Ask the user whether to check this commit or the base branch, and stop until they answer. They check the branch out themselves.
 
@@ -37,9 +37,9 @@ This skill reads tickets with the `jira` skill's `jira.sh`, so install `jira` to
    - **evidence:** only data shows it (rows a save writes, a count, a response no page renders).
    - A claim is ⏭️ only when neither works locally. Give a one-line reason naming what's missing.
    - **Data:** first query for the ticket's own ids, since the local DB is a snapshot. When they're missing, pick rows at runtime that match the report's conditions, and record the substitution in the scene's "Data: ..." step.
-   - **Map each flow** to its route, clickable elements, and endpoint with CodeGraph (`codegraph explore`). Delegate to an Explore agent when there are more than about 3 flows. When a flow goes through `app/frontend/app/src`, read `$PLAYWRIGHT/reference/ui.md`.
+   - **Map each flow** to its route, clickable elements, and endpoint with CodeGraph (`codegraph explore`). Delegate to an Explore agent when there are more than about 3 flows. When a flow goes through `app/frontend/app/src`, read `$HARNESS/reference/ui.md`.
 
-4. **Write** `$SPEC_DIR/$TICKET.spec.ts`. Read the `playwright` skill's [Spec rules](../playwright/SKILL.md#spec-rules), [Harness](../playwright/SKILL.md#harness-supportts), and [Gotchas](../playwright/SKILL.md#gotchas) sections, then model the spec on `$PLAYWRIGHT/examples/ui.spec.ts` or `api.spec.ts`. Apply these changes:
+4. **Write** `$SPEC_DIR/$TICKET.spec.ts`. Read the `playwright-harness` skill's [Spec rules](../playwright-harness/SKILL.md#spec-rules), [Harness](../playwright-harness/SKILL.md#harness-supportts), and [Gotchas](../playwright-harness/SKILL.md#gotchas) sections, then model the spec on `$HARNESS/examples/ui.spec.ts` or `api.spec.ts`. Apply these changes:
    - **One `THEN` assertion per test.** It asserts the expected result, and its message starts with `THEN:`. All other assertions are preconditions, so leave them untagged:
 
      ```ts

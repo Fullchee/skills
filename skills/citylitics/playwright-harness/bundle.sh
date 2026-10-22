@@ -7,7 +7,7 @@ set -euo pipefail
 
 ticket="$1"
 out="$(cd "$2" && pwd)"
-harness="$(cd "$(dirname "${BASH_SOURCE[0]}")/../harness" && pwd)"
+harness="$(cd "$(dirname "${BASH_SOURCE[0]}")/harness" && pwd)"
 frontend="$(git rev-parse --show-toplevel)/app/frontend/app"
 spec="$frontend/tests/pr/$ticket/$ticket.spec.ts"
 [[ -f "$spec" ]] || { echo "no spec at $spec" >&2; exit 1; }

@@ -9,8 +9,8 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
-import { outcomes, resultsFile } from "../harness/results.ts";
-import type { DiffLine, RecordedScene } from "../harness/support.ts";
+import { outcomes, resultsFile } from "../../playwright-harness/harness/results.ts";
+import type { DiffLine, RecordedScene } from "../../playwright-harness/harness/support.ts";
 
 import type { LastRun } from "./record.ts";
 
