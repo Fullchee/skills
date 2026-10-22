@@ -8,6 +8,9 @@ Generic rules: my personal preferences. They apply to every repo. Repo-specific 
 - No new `Any` (`typing.Any`, `Any` in annotations, casts to `Any`); use the precise type (`TypedDict`, `Protocol`, a generic, `object` or a union). A new `Any` often comes with a `# noqa`: flag that too.
 - Write `X | None`, not `Optional[X]`, and drop the `Optional` import if it's now unused.
 
+## Django
+- Business logic lives in services.
+
 ## Tests
 - Write few, focused tests. Duplicate, redundant or unnecessary tests are a red flag.
 - Parametrize (`pytest.mark.parametrize`, `it.each`) as much as possible.

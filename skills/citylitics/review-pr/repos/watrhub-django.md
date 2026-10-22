@@ -15,7 +15,6 @@ Apply only when the target repo is `WatrHub/watrhub-django`. These add to [code-
 - Use a separate input and output serializer for each API. Don't share a serializer between endpoints; a change for one silently changes the others.
 
 ### Services
-- Business logic lives in services.
 - Group related operations as methods on one service class.
 - Keep services as independent of each other as practical; some coupling is fine.
 - Keep services free of HTTP concerns (requests, responses, status codes) and independent of the runtime environment.
