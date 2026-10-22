@@ -35,10 +35,7 @@ The target is a **whole PR** when there is no argument or the link has no fragme
 gh pr view $NUMBER -R $OWNER/$REPO --json headRefName,headRepositoryOwner,isCrossRepository,state
 ```
 
-- Closed or merged: tell the user and stop.
-- Already on `headRefName` in the right repo: work in place. Uncommitted changes there: stop and ask, never stash or discard.
-- Otherwise: `gh pr checkout $NUMBER -R $OWNER/$REPO` in a worktree (`git worktree add`) so the current checkout stays untouched. Remove the worktree at the end.
-- `isCrossRepository` and you can't push to the fork: still triage and reply, but keep fixes local and say so.
+Follow step 1 of [push-fixes](../push-fixes/SKILL.md). A cross-repo PR you can't push to: still triage and reply, but keep fixes local.
 
 ### 3. Fetch the threads
 
@@ -106,14 +103,7 @@ Think before acting: state the verdict and one-line reason for each thread, then
 
 ### 5. Fix, commit, push
 
-One commit per fix (or per group of threads sharing one), minimal change, matching surrounding code. Run the repo's tests or linters for the touched code when cheap.
-
-```bash
-git add <files>
-git commit -m "fix(<scope>): <what changed>"     # conventional commits
-```
-
-Push once after all fixes (`git push`, `-u origin <branch>` if no upstream), so CI runs once. A failing hook: fix the cause and commit again. A rejected push: keep commits local, report it, never force push. Don't reply or resolve a thread whose fix did not reach the remote.
+One commit per fix (or per group of threads sharing one), minimal change, matching surrounding code. Run the repo's tests or linters for the touched code when cheap. Commit and push as [push-fixes](../push-fixes/SKILL.md) steps 2–4 say. Don't reply or resolve a thread whose fix did not reach the remote.
 
 ### 6. Reply
 
