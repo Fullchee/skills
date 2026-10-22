@@ -52,6 +52,7 @@ Generic rules: my personal preferences. They apply to every repo. Repo-specific 
 - Write the least test code that covers the behaviour. Fewer lines and fewer tests is the goal.
 - No duplicate tests. Two tests that differ only in input or expected value become one parametrized test. Flag tests that cover the same branch or assert the same thing.
 - Parametrize (`pytest.mark.parametrize`, `it.each`) as much as possible. Give each case an `id` (`pytest.param(..., id="expired_token")`) so a failure names the case.
+- Parametrize on the smallest value that varies. If every case wraps the same shape (`{ user_type: "Sales User" }`), make the case the bare value (`userType: "Sales User"`) and build the object once in the test body.
 - Add a case to an existing test before writing a new test. Move repeated setup into a fixture or a helper.
 - Remove tests that add no coverage: they repeat another test, assert only a mock was called, or test trivial code.
 - Keep each test readable: one behaviour, a name that states it, and arrange/act/assert in order. No logic (loops, `if`) in the test body. Don't parametrize so far that the test needs branching to work.
@@ -74,6 +75,9 @@ Generic rules: my personal preferences. They apply to every repo. Repo-specific 
 ## JavaScript / TypeScript
 - Many parameters (roughly four or more) is a smell: the function probably does too much, so first look at splitting it or grouping related values into one object.
 - If it genuinely needs that many inputs, take a single destructured object (`function createUser({ firstName, email, isAdmin = false })`) instead of positional arguments. Call sites become self-documenting, order stops mattering and defaults are easy.
+
+## Dependencies
+- Don't add a version override, resolution or pin (`overrides`, `resolutions`, `pnpm.overrides`, exact-version pins) unless you show it is needed. Remove it, re-resolve the lockfile, and confirm the conflict still appears. Flag an override whose comment names a cause (such as "X pulls in Y@18") that the lockfile does not show.
 
 ## HTML
 - Use semantic HTML elements (`button`, `nav`, `main`, `section`, `ul`/`li`, `label`, `form`, `table`, `header`/`footer`) instead of generic `div`s and `span`s when one fits. They come with accessibility roles, keyboard behavior and focus handling for free.
