@@ -14,11 +14,13 @@ Comments the user wrote themselves (notes to self on their own PR) count. Two ki
 - **`[no-bot]` prefix**: meant for a human. Leave it alone.
 - **`🤖` prefix**: a reply this skill posted earlier. Replies go out under the user's login, so the marker is the only way to tell them from the user's own comments.
 
+With no link, address only **review comments**: comments that ask for a change, raise a problem or ask a question. Ignore **context comments**: comments that explain or add background to the PR (what a change does, why it was made, screenshots, testing notes, links, a changelog). Context comments need no fix, no reply and no resolve. Doubt: treat the comment as a review comment.
+
 ## Steps
 
 ### 1. Resolve the target
 
-- **No argument:** this branch's PR. No PR found: tell the user and stop.
+- **No argument:** this branch's PR, every review comment on it (see above). No PR found: tell the user and stop.
 
   ```bash
   gh pr view --json number,url                           # → NUMBER
@@ -88,6 +90,8 @@ gh pr view $NUMBER -R $OWNER/$REPO --json comments -q '.comments[] | {author: .a
 General comments have no resolve: reply with `gh pr comment`, and skip step 7 for them.
 
 For a `pullrequestreview-` link, the review's top-level body (the summary written when submitting) is not a thread. Read it with `gh api repos/$OWNER/$REPO/pulls/$NUMBER/reviews/$REVIEW_ID --jq .body` and treat any concrete requests in it as extra items, replied to with `gh pr comment`.
+
+With no link, drop context comments now, thread or general. Judge by content, not author: the PR author often explains a change in a thread too. Keep a thread when any comment in it is a review comment. List the dropped comments in the final report.
 
 Nothing to triage: say so and stop.
 
