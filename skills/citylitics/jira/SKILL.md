@@ -97,7 +97,7 @@ Write the description as markdown to a temp file (e.g. `/tmp/<EPIC-or-ticket>-de
 </details>
 ```
 
-Every new ticket, of any kind, ends with the implementation plan; `create` rejects a draft without one. Write collapsible blocks only as `<details>`; the script rejects `{expand}` macros, which Jira's wiki converter drops. In update mode, keep or refresh the existing plan.
+Every ticket, of any kind, ends with the implementation plan: nothing goes below it. `create` and `update` reject a draft whose last block isn't the plan. Write collapsible blocks only as `<details>`; the script rejects `{expand}` macros, which Jira's wiki converter drops. In update mode, keep or refresh the existing plan, or write one if the ticket has none.
 
 In update mode, prefix every completed scenario line with `✅ ` (e.g. `✅ [1 pts] **Scenario 2**`). Completed scenarios keep their points and still count toward the Total.
 

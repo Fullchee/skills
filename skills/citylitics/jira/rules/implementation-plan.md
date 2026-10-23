@@ -1,6 +1,6 @@
 # Implementation plan
 
-Every new ticket ends with an implementation plan in a collapsed expand. Humans read the sections above it; the plan is for the agent that later implements the ticket. Write it for a weaker agent with no access to this conversation: every fact it needs is in the plan, and every decision is already made.
+Every ticket ends with an implementation plan in a collapsed expand, as the very last block of the description. Humans read the sections above it; the plan is for the agent that later implements the ticket. Write it for a weaker agent with no access to this conversation: every fact it needs is in the plan, and every decision is already made.
 
 ## Format
 

@@ -28,7 +28,7 @@
 # automation clobbering the description of fresh tickets: it waits for automation's one
 # edit (it runs only on creation), then writes the description and self-assigns. P3 and
 # Improvement titles lose automation's [I#C#][…] placeholder. Each <details><summary>T</summary>
-# … </details> block in the draft becomes a collapsed expand titled T (new tickets need one: the implementation plan), written through
+# … </details> block in the draft becomes a collapsed expand titled T (every draft ends with one: the implementation plan), written through
 # REST API v3 (ADF); the script re-reads the ticket and fails if any expand is missing.
 # --link adds a "relates to" work item link and --confluence a web link to a Confluence page;
 # DEV-N keys, /browse/ URLs and Confluence URLs in the draft are linked too. Both skip links
@@ -177,12 +177,12 @@ require_files() {
     done
 }
 
-# check_draft <MD> <story|bug|debt> [plan] — prints the draft's story points: the sum of its
+# check_draft <MD> <story|bug|debt> — prints the draft's story points: the sum of its
 # "[N pts] **Scenario" lines (✅-prefixed or not), or nothing if it has none. Each kind needs
-# its template's sections; a story also needs SO THAT, ≥1 scenario and a Total. plan (new
-# tickets) requires a <details> implementation plan. Fenced code is ignored.
+# its template's sections; a story also needs SO THAT, ≥1 scenario and a Total. Every draft
+# ends with a <details> implementation plan. Fenced code is ignored.
 check_draft() {
-    local file=$1 kind=$2 plan=${3:-} body n sum='' total section opens closes errors='' sections=()
+    local file=$1 kind=$2 body n sum='' total section opens closes errors='' sections=()
     body=$(unfenced "$file")
     while read -r n; do
         [[ " $SCENARIO_POINTS " == *" $n "* ]] ||
@@ -199,7 +199,9 @@ check_draft() {
     grep -E '^[[:space:]]*<details' <<<"$body" | grep -qvE '^[[:space:]]*<details><summary>.*</summary>[[:space:]]*$' &&
         errors+=$'\n'"  - write each <details> as one line: <details><summary>Title</summary>"
     ((opens == closes)) || errors+=$'\n'"  - $opens <details> lines but $closes </details> lines"
-    [[ -z $plan ]] || ((opens > 0)) || errors+=$'\n'"  - no <details><summary>…</summary> implementation plan"
+    grep -E '^[[:space:]]*<details' <<<"$body" | tail -1 | grep -qi 'implementation plan' &&
+        [[ $(grep -vE '^[[:space:]]*$' <<<"$body" | tail -1) =~ ^[[:space:]]*\</details\>[[:space:]]*$ ]] ||
+        errors+=$'\n'"  - end with the <details><summary>🤖 Implementation plan (for agents)</summary> block"
     grep -qE '\{expand' <<<"$body" &&
         errors+=$'\n'"  - replace {expand} macros with <details><summary>Title</summary> … </details>"
     case $kind in
@@ -344,7 +346,7 @@ cmd_create() {
     if [[ $kind == debt && ! $title =~ ^\[I[1-5]C[1-5]\]\  ]]; then
         die "a P3 or Improvement title starts with [I#C#] (impact, complexity 1-5): $title"
     fi
-    points=$(check_draft "$desc_file" "$kind" plan)
+    points=$(check_draft "$desc_file" "$kind")
     if [[ -z $points ]]; then
         [[ -n $points_flag ]] || die "no [N pts] scenario lines in $desc_file; pass --points"
         [[ $points_flag =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "--points must be a number: $points_flag"
