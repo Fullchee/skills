@@ -18,13 +18,14 @@ jira_auth() {
 }
 
 # api <METHOD> <PATH> [curl args...]: prints the response body; fails on HTTP >= 400.
+# JIRA_API_VERSION=3 targets the ADF API; descriptions use 2 (wiki markup) everywhere else.
 api() {
     local method=$1 path=$2 response code retry=()
     shift 2
     ((JIRA_RETRIES == 0)) || retry=(--retry "$JIRA_RETRIES" --retry-all-errors)
     # HTTP/1.1 and retries: Jira's HTTP/2 uploads fail intermittently ("Error in the HTTP2 framing layer").
     response=$(curl -sS --http1.1 ${retry[@]+"${retry[@]}"} -w '\n%{http_code}' -u "$email:$ATLASSIAN_API_TOKEN" -X "$method" \
-        -H 'Accept: application/json' "$@" "$SITE/rest/api/2/$path") || return 1
+        -H 'Accept: application/json' "$@" "$SITE/rest/api/${JIRA_API_VERSION:-2}/$path") || return 1
     code=${response##*$'\n'}
     response=${response%$'\n'*}
     ((code < 400)) || { echo "$method $path → HTTP $code: ${response:0:500}" >&2 && return 1; }
@@ -36,9 +37,27 @@ json_api() {
     api "$1" "$2" -H 'Content-Type: application/json' --data "$3"
 }
 
+# Wiki markup has no collapsible block, so <details> becomes marker paragraphs that
+# jira.sh's apply_expands folds into ADF expand nodes.
+EXPAND_START='JIRA-EXPAND-START:'
+EXPAND_END='JIRA-EXPAND-END'
+
 # to_wiki_description <MD>: prints Jira wiki markup, as the ticket description is sent.
 to_wiki_description() {
-    pandoc -f gfm-gfm_auto_identifiers -t jira "$1" | sed -E 's/\{anchor:[^}]*\}//g' | smart_links
+    details_to_markers "$1" | pandoc -f gfm-gfm_auto_identifiers -t jira | sed -E 's/\{anchor:[^}]*\}//g' | smart_links
+}
+
+# details_to_markers <MD>: <details><summary>T</summary> and </details> lines (outside fenced
+# code) become standalone "$EXPAND_START T" and "$EXPAND_END" paragraphs.
+details_to_markers() {
+    awk -v start="$EXPAND_START" -v end="$EXPAND_END" '
+        /^[ \t]*(```|~~~)/ { fenced = !fenced }
+        !fenced && /^[ \t]*<details><summary>.*<\/summary>[ \t]*$/ {
+            sub(/^[ \t]*<details><summary>/, ""); sub(/<\/summary>[ \t]*$/, "")
+            print ""; print start " " $0; print ""; next
+        }
+        !fenced && /^[ \t]*<\/details>[ \t]*$/ { print ""; print end; print ""; next }
+        { print }' "$1"
 }
 
 # Bare-URL links ([url]) outside {code}/{noformat} blocks become smart links. Labeled links

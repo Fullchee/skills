@@ -55,6 +55,12 @@ Sections are numbered in investigation order but listed tests-first on purpose.
 ## References
 
 - {documentation that would serve this issue in the future}
+
+<details><summary>🤖 Implementation plan (for agents)</summary>
+
+{per `implementation-plan.md`; with the root cause unknown, PR 1 adds a failing test that reproduces the bug}
+
+</details>
 ```
 
 Add `--label bug-untestable` when it can't be reproduced by an automated test, and `--label bug-unrelated-to-product-behavior` when it isn't tied to defined product behavior (PM may convert it to P3).
@@ -82,6 +88,12 @@ Give concrete reasons, not "it's messy / it's slow".
 ## References
 
 - {citations to known adoption/impact of addressing the debt or making the improvement}
+
+<details><summary>🤖 Implementation plan (for agents)</summary>
+
+{per `implementation-plan.md`}
+
+</details>
 ```
 
 Source: [Development Team Jira Ticket Standards](https://citylitics.atlassian.net/wiki/spaces/DEV/pages/2070708231/Reference+Development+Team+Jira+Ticket+Standards#Ticket-Structure-&-Automation)

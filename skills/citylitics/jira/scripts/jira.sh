@@ -22,7 +22,9 @@
 # Labels are set at creation, where Jira automation keys on them (P1 incident, P3 tech debt).
 # create always files into DEV (the epic is only the parent link), then works around Jira
 # automation clobbering the description of fresh tickets: wait for it, self-assign, re-apply
-# the description, wait again. --link adds a "relates to" work item link and --confluence a
+# the description, wait again. Each <details><summary>T</summary> … </details> block in the
+# draft becomes a collapsed expand titled T (new tickets need one: the implementation plan).
+# --link adds a "relates to" work item link and --confluence a
 # web link to a Confluence page; both skip links the ticket already has.
 # update writes once; no automation runs on edits of existing tickets.
 #
@@ -48,13 +50,35 @@ jira_auth || die "$JIRA_AUTH_ERROR"
 reset_description_after_jira_automation_override() {
     local key=$1 wiki=$2
     json_api PUT "issue/$key" "$(jq -n --arg d "$wiki" '{fields: {description: $d}}')" >/dev/null
+    apply_expands "$key"
+}
+
+# apply_expands <KEY> — folds each "$EXPAND_START <title>" … "$EXPAND_END" run of top-level
+# description nodes into a collapsed ADF expand node. Only API v3 (ADF) can write one.
+apply_expands() {
+    local key=$1 adf
+    adf=$(JIRA_API_VERSION=3 api GET "issue/$key?fields=description" | jq -c '.fields.description')
+    grep -qF "$EXPAND_START" <<<"$adf" || return 0
+    adf=$(jq -c --arg start "$EXPAND_START" --arg end "$EXPAND_END" '
+        def text: [.content[]? | select(.type == "text") | .text] | join("");
+        def marker($m): .type == "paragraph" and (text | startswith($m));
+        .content |= (reduce .[] as $n ({out: [], open: null};
+            if ($n | marker($start)) then
+                .open = {type: "expand", attrs: {title: ($n | text | ltrimstr($start) | sub("^ +"; ""))}, content: []}
+            elif ($n | marker($end)) and .open then
+                .out += [.open] | .open = null
+            elif .open then .open.content += [$n]
+            else .out += [$n] end)
+            | .out + (if .open then [.open] else [] end))' <<<"$adf")
+    JIRA_API_VERSION=3 json_api PUT "issue/$key" "$(jq -n --argjson d "$adf" '{fields: {description: $d}}')" >/dev/null
 }
 
 # Re-fetch until Jira holds the description we sent; re-apply on mismatch (automation still
 # active). Automation doesn't touch the title, so it isn't checked.
 wait_for_jira_automation() {
     local key=$1 wiki=$2 want attempt
-    want=$(fingerprint <<<"$wiki")
+    # API v2 reads an expand back as its bolded title followed by its content.
+    want=$(sed -E "s/^$EXPAND_START ?//; /^$EXPAND_END\$/d" <<<"$wiki" | fingerprint)
     for ((attempt = 1; attempt <= WAIT_FOR_JIRA_AUTOMATION_ATTEMPTS; attempt++)); do
         sleep 5
         if [[ $(api GET "issue/$key?fields=description" | jq -r '.fields.description // ""' |
@@ -114,12 +138,12 @@ require_files() {
     done
 }
 
-# check_draft <MD> [strict] — prints the draft's story points: the sum of its
+# check_draft <MD> [strict] [plan] — prints the draft's story points: the sum of its
 # "[N pts] **Scenario" lines (✅-prefixed or not), or nothing if it has none. strict (Stories)
 # also requires the jira-ticket template: SO THAT, every section, ≥1 scenario and a Total.
-# Fenced code is ignored.
+# plan (new tickets) requires a <details> implementation plan. Fenced code is ignored.
 check_draft() {
-    local file=$1 strict=${2:-} body n sum='' total section errors=''
+    local file=$1 strict=${2:-} plan=${3:-} body n sum='' total section opens closes errors=''
     body=$(awk '/^[ \t]*(```|~~~)/ { fenced = !fenced; next } !fenced' "$file")
     while read -r n; do
         [[ " $SCENARIO_POINTS " == *" $n "* ]] ||
@@ -131,6 +155,12 @@ check_draft() {
     if [[ -n $sum && -n $total ]] && ! awk -v a="$sum" -v b="$total" 'BEGIN { exit a != b }'; then
         errors+=$'\n'"  - **Total: $total pts** doesn't match the scenarios' sum ($sum)"
     fi
+    opens=$(grep -cE '^[[:space:]]*<details' <<<"$body" || true)
+    closes=$(grep -cE '^[[:space:]]*</details>[[:space:]]*$' <<<"$body" || true)
+    grep -E '^[[:space:]]*<details' <<<"$body" | grep -qvE '^[[:space:]]*<details><summary>.*</summary>[[:space:]]*$' &&
+        errors+=$'\n'"  - write each <details> as one line: <details><summary>Title</summary>"
+    ((opens == closes)) || errors+=$'\n'"  - $opens <details> lines but $closes </details> lines"
+    [[ -z $plan ]] || ((opens > 0)) || errors+=$'\n'"  - no <details><summary>…</summary> implementation plan"
     if [[ -n $strict ]]; then
         grep -qF '**SO THAT**' <<<"$body" || errors+=$'\n'"  - no **SO THAT** line"
         for section in "${STORY_SECTIONS[@]}"; do
@@ -230,7 +260,7 @@ cmd_create() {
     fi
 
     [[ $type == Story ]] && strict=1
-    points=$(check_draft "$desc_file" "$strict")
+    points=$(check_draft "$desc_file" "$strict" plan)
     if [[ -z $points ]]; then
         [[ -n $points_flag ]] || die "no [N pts] scenario lines in $desc_file; pass --points"
         [[ $points_flag =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "--points must be a number: $points_flag"
@@ -247,6 +277,7 @@ cmd_create() {
           parent: {key: $epic}, description: $desc, ($sp): $points, labels: $ARGS.positional}}' \
         ${labels[@]+"${labels[@]}"})" | jq -r .key)
     echo "Created $key ($points pts)"
+    apply_expands "$key"
 
     wait_for_jira_automation "$key" "$wiki"
     # Assign only after automation finishes: it tends to clobber an earlier assignee.
@@ -292,6 +323,7 @@ cmd_update() {
           + if $s == "" then {} else {summary: $s} end
           + if $p == "" then {} else {($sp): ($p | tonumber)} end)}')
     json_api PUT "issue/$key" "$fields" >/dev/null
+    apply_expands "$key"
     echo "Updated $key description"
     [[ -z $points ]] || echo "Story points: $points"
     [[ -z $title ]] || echo "Title: $old_title → $title"

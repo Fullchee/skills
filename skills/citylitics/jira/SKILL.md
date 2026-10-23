@@ -15,6 +15,7 @@ All Jira I/O goes through `bash scripts/jira.sh` (relative to this skill's base 
 |---|---|
 | [tags.md](rules/tags.md) | Steps 2–3: what the epic's sequence tags mean, the codebase scan, the Approach format. |
 | [bugs-improvements.md](rules/bugs-improvements.md) | `IsBug` or `IsImprovement` is true: priority labels, titles, templates. |
+| [implementation-plan.md](rules/implementation-plan.md) | Steps 3–4: the collapsed implementation plan and its PR breakdown. |
 
 ## Modes
 
@@ -55,10 +56,11 @@ Run `jira.sh epic <EPIC-ID>` to list the sequence tags and the ticket each alrea
 5. **Background** — expansion on the epic scenario(s) addressed
 6. **Approach** — cite codebase scan; name models, endpoints, components to touch
 7. **Review instructions** — actionable steps with localhost URLs where possible
+8. **PR breakdown** — the small, reviewable PRs of the implementation plan, per `implementation-plan.md`; confirm the split with the user
 
 Story Points aren't a field: 1 pt = 1 day, and the script sums the `[N pts]` scenario lines.
 
-Bugs and improvements skip fields 2–7; resolve their template's sections from `bugs-improvements.md` instead.
+Bugs and improvements skip fields 2–7; resolve their template's sections from `bugs-improvements.md` instead. Every kind resolves field 8.
 
 ---
 
@@ -101,7 +103,15 @@ Write the description as markdown to a temp file (e.g. `/tmp/<EPIC-or-ticket>-de
 ## References
 
 - {relevant links}
+
+<details><summary>🤖 Implementation plan (for agents)</summary>
+
+{per `implementation-plan.md`}
+
+</details>
 ```
+
+Every new ticket, of any kind, ends with the implementation plan; `create` rejects a draft without one. In update mode, keep or refresh the existing plan.
 
 In update mode, prefix every completed scenario line with `✅ ` (e.g. `✅ [1 pts] **Scenario 2**`). Completed scenarios keep their points and still count toward the Total.
 
