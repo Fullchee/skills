@@ -46,8 +46,8 @@ AUTOMATION_TIMEOUT_SECONDS=20
 # Allowed per-scenario estimates, in days (1 pt = 1 day).
 SCENARIO_POINTS='0.25 0.5 0.75 1 2 3 4 5'
 STORY_SECTIONS=('Scenarios' 'Review Instructions' 'Background' 'References')
-BUG_SECTIONS=('What project/product' '3\) Test Names' '1\) Symptoms' '2\) Approach' 'References')
-DEBT_SECTIONS=('Where/What is the Debt' 'Complexity Rationale' 'Approach: Refinement' 'References')
+BUG_SECTIONS=('What project/product' '3\) Test Names' '1\) Symptoms' 'References')
+DEBT_SECTIONS=('Where/What is the Debt' 'Complexity Rationale' 'References')
 
 die() {
     echo "Error: $*" >&2

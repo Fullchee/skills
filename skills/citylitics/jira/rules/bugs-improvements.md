@@ -45,11 +45,6 @@ Sections are numbered in investigation order but listed tests-first on purpose.
 - {observed behavior — what the user/system experiences}
 - {steps, links, screenshots or recording showing how to reproduce}
 
-## 2) Approach: Root Cause + Debrief
-
-- Introduced at: {link to the line in the PR}
-- Debrief on cause of issue:
-
 ---
 
 ## References
@@ -80,10 +75,6 @@ Give concrete reasons, not "it's messy / it's slow".
 
 - {complexity of the fix; does it add/remove dependencies or maintenance?}
 - Complexity: {1–5, 5 = high}
-
-## Approach: Refinement + Improvement
-
-- {fill when actioning implementation steps}
 
 ## References
 
