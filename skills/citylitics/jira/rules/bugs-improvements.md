@@ -10,6 +10,7 @@ Jira automation runs once, on creation, keyed on issue type + label; `jira.sh` t
 | Improvement | `--improvement` | `[I#C#][] ` | `[I#C#] {Improve\|Modernize\|Migrate} {component/system} — so that {outcome}` | Debt / Improvement |
 
 - Never combine `P1` and `P3`. The P3 branch wipes other labels, so add `bug-untestable` / `bug-unrelated-to-product-behavior` only to P1/P2 bugs.
+- P3 and Improvement: automation prepends a literal `[I#C#][…]` placeholder, so the created title reads `[I#C#][] [I2C1] …`. Right after `create`, run `jira.sh update <ticket> --description-file <draft> --title "[I2C1] …"`; a title starting with `[` replaces the whole title.
 - `[I#C#]` = Impact 1–5 + Complexity 1–5, e.g. `[I5C1]` = high impact, easy.
 - No `[N pts] **Scenario` lines here: pass `--points <N>` (1 pt = 1 day).
 
