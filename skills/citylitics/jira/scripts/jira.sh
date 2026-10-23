@@ -7,7 +7,9 @@
 #   jira.sh view <TICKET>       # title + description (Jira wiki markup) + Environment, if set
 #   jira.sh create --epic <EPIC> --title <TITLE> --description-file <MD>
 #                  [--bug | --improvement] [--label <LABEL>]... [--points <N>] [--file <PATH>]...
+#                  [--link <TICKET>]... [--confluence <URL>]...
 #   jira.sh update <TICKET> --description-file <MD> [--title <TITLE>] [--file <PATH>]...
+#                  [--link <TICKET>]... [--confluence <URL>]...
 #
 # Descriptions are markdown files, converted to Jira wiki markup with pandoc and sent
 # through REST API v2 (acli only takes plain text or ADF, and can't upload attachments).
@@ -20,7 +22,9 @@
 # Labels are set at creation, where Jira automation keys on them (P1 incident, P3 tech debt).
 # create always files into DEV (the epic is only the parent link), then works around Jira
 # automation clobbering the description of fresh tickets: wait for it, self-assign, re-apply
-# the description, wait again. update writes once; no automation runs on edits of existing tickets.
+# the description, wait again. --link adds a "relates to" work item link and --confluence a
+# web link to a Confluence page; both skip links the ticket already has.
+# update writes once; no automation runs on edits of existing tickets.
 #
 # Auth: $ATLASSIAN_API_TOKEN + $ATLASSIAN_EMAIL (defaults to the acli login email), see jira-api.sh.
 set -euo pipefail
@@ -72,6 +76,34 @@ attach() {
     for file; do
         attach_file "$key" "$file" >/dev/null
         echo "Attached $file"
+    done
+}
+
+# link_work_items <KEY> <OTHER>... — "relates to" links, skipping ones that already exist.
+link_work_items() {
+    local key=$1 other existing
+    shift
+    existing=$(api GET "issue/$key?fields=issuelinks" |
+        jq -r '.fields.issuelinks[] | (.inwardIssue // .outwardIssue).key')
+    for other; do
+        if grep -qxF "$other" <<<"$existing"; then
+            echo "Already linked to $other"
+            continue
+        fi
+        json_api POST issueLink "$(jq -n --arg a "$key" --arg b "$other" \
+            '{type: {name: "Relates"}, inwardIssue: {key: $a}, outwardIssue: {key: $b}}')" >/dev/null
+        echo "Linked $key to $other"
+    done
+}
+
+# link_confluence_pages <KEY> <URL>... — web links; the URL is the globalId, so Jira updates a repeat.
+link_confluence_pages() {
+    local key=$1 url
+    shift
+    for url; do
+        json_api POST "issue/$key/remotelink" "$(jq -n --arg u "$url" \
+            '{globalId: $u, object: {url: $u, title: $u}}')" >/dev/null
+        echo "Linked Confluence page $url"
     done
 }
 
@@ -174,7 +206,7 @@ cmd_view() {
 }
 
 cmd_create() {
-    local epic='' title='' points_flag='' desc_file='' type=Story files=() labels=() strict='' points wiki key me
+    local epic='' title='' points_flag='' desc_file='' type=Story files=() labels=() links=() pages=() strict='' points wiki key me
     while (($#)); do
         case $1 in
         --epic) epic=$2 && shift 2 ;;
@@ -185,6 +217,8 @@ cmd_create() {
         --improvement) type=Improvement && shift ;;
         --file) files+=("$2") && shift 2 ;;
         --label) labels+=("$2") && shift 2 ;;
+        --link) links+=("$2") && shift 2 ;;
+        --confluence) pages+=("$2") && shift 2 ;;
         *) die "unknown create argument: $1" ;;
         esac
     done
@@ -224,18 +258,22 @@ cmd_create() {
     wait_for_jira_automation "$key" "$wiki"
 
     attach "$key" ${files[@]+"${files[@]}"}
+    link_work_items "$key" ${links[@]+"${links[@]}"}
+    link_confluence_pages "$key" ${pages[@]+"${pages[@]}"}
     echo "$SITE/browse/$key"
 }
 
 cmd_update() {
     local key=${1:?usage: jira.sh update <TICKET> --description-file <MD> [--title <TITLE>] [--file <PATH>]...}
-    local title='' desc_file='' files=() strict='' issue old_title points fields
+    local title='' desc_file='' files=() links=() pages=() strict='' issue old_title points fields
     shift
     while (($#)); do
         case $1 in
         --title) title=$2 && shift 2 ;;
         --description-file) desc_file=$2 && shift 2 ;;
         --file) files+=("$2") && shift 2 ;;
+        --link) links+=("$2") && shift 2 ;;
+        --confluence) pages+=("$2") && shift 2 ;;
         *) die "unknown update argument: $1" ;;
         esac
     done
@@ -259,6 +297,8 @@ cmd_update() {
     [[ -z $title ]] || echo "Title: $old_title → $title"
 
     attach "$key" ${files[@]+"${files[@]}"}
+    link_work_items "$key" ${links[@]+"${links[@]}"}
+    link_confluence_pages "$key" ${pages[@]+"${pages[@]}"}
     echo "$SITE/browse/$key"
 }
 
