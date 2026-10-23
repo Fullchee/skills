@@ -23,7 +23,7 @@ Every new ticket ends with an implementation plan in a collapsed expand. Humans 
 - **Depends on**: {none | PR N}
 - **Changes**:
   1. `{file:line}`: {exact change: function, field, signature, value}
-- **Tests**: {test file + test names from the Tests section}
+- **Tests**: {test file + test names to add}
 - **Verify**: {command or localhost URL, and the expected result}
 - **Size**: about {N} changed lines
 
@@ -41,8 +41,8 @@ Every new ticket ends with an implementation plan in a collapsed expand. Humans 
 - **Small**: under about 400 changed lines, one concern per PR. A reviewer reads it in about 15 minutes.
 - **Green**: each PR passes CI and ships on its own; it leaves `main` working.
 - **Ordered**: foundations first (models and migrations, then API, then UI). Name each dependency. Dependent PRs merge as a stack (`/gh-stack`).
-- **Tested**: each PR adds the tests for the code it adds; map every name in the Tests section to one PR.
-- **Covering**: map every scenario to the PR(s) that deliver it. The plan is done when every scenario and every test name has a PR.
+- **Tested**: each PR adds the tests for the code it adds.
+- **Covering**: map every scenario to the PR(s) that deliver it. The plan is done when every scenario has a PR.
 
 One PR is fine when the whole ticket fits the size bar.
 
