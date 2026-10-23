@@ -20,7 +20,7 @@
         "./skills/citylitics/repro",
         "./skills/citylitics/review-pr",
         "./skills/citylitics/sync-pr",
-        "./skills/citylitics/update-review-pr"
+        "./skills/citylitics/update-skill"
       ]
     },
     {
