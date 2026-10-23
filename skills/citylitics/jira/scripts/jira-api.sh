@@ -61,8 +61,7 @@ details_to_markers() {
 }
 
 # Bare-URL links ([url]) outside {code}/{noformat} blocks become smart links. Labeled links
-# stay plain: a smart link keeps only the URL, so Jira would drop the label and
-# wait_for_jira_automation would see a mismatch.
+# stay plain: a smart link keeps only the URL, so Jira would drop the label.
 smart_links() {
     awk '
         function smart(s,    out, url) {
@@ -87,12 +86,6 @@ smart_links() {
             }
             print out (in_block ? line : smart(line))
         }'
-}
-
-# Jira round-trips wiki markup through ADF, so compare content, not markup: lowercase
-# alphanumerics with {code}/{noformat}-style macros stripped.
-fingerprint() {
-    LC_ALL=C sed -E 's/\{[a-z]+(:[^}]*)?\}//g' | LC_ALL=C tr -cd '[:alnum:]' | LC_ALL=C tr '[:upper:]' '[:lower:]'
 }
 
 # to_wiki_comment <MD> <WIKI>: Jira wiki markup, as the comment is posted.

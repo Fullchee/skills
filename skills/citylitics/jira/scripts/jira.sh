@@ -25,10 +25,10 @@
 #
 # Labels are set at creation, where Jira automation keys on them (P1 incident, P3 tech debt).
 # create always files into DEV (the epic is only the parent link), then works around Jira
-# automation clobbering the description of fresh tickets: wait for it, self-assign, re-apply
-# the description, wait again. P3 and Improvement titles lose automation's [I#C#][…]
-# placeholder. Each <details><summary>T</summary> … </details> block in the draft becomes a
-# collapsed expand titled T (new tickets need one: the implementation plan), written through
+# automation clobbering the description of fresh tickets: it waits for automation's one
+# edit (it runs only on creation), then writes the description and self-assigns. P3 and
+# Improvement titles lose automation's [I#C#][…] placeholder. Each <details><summary>T</summary>
+# … </details> block in the draft becomes a collapsed expand titled T (new tickets need one: the implementation plan), written through
 # REST API v3 (ADF); the script re-reads the ticket and fails if any expand is missing.
 # --link adds a "relates to" work item link and --confluence a web link to a Confluence page;
 # DEV-N keys, /browse/ URLs and Confluence URLs in the draft are linked too. Both skip links
@@ -42,7 +42,7 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/jira-api.sh"
 
 STORY_POINTS_FIELD=customfield_10023
-WAIT_FOR_JIRA_AUTOMATION_ATTEMPTS=3
+AUTOMATION_TIMEOUT_SECONDS=20
 # Allowed per-scenario estimates, in days (1 pt = 1 day).
 SCENARIO_POINTS='0.25 0.5 0.75 1 2 3 4 5'
 STORY_SECTIONS=('Scenarios' 'Tests' 'Review Instructions' 'Background' 'Approach' 'References')
@@ -56,7 +56,7 @@ die() {
 
 jira_auth || die "$JIRA_AUTH_ERROR"
 
-reset_description_after_jira_automation_override() {
+write_description() {
     local key=$1 wiki=$2
     json_api PUT "issue/$key" "$(jq -n --arg d "$wiki" '{fields: {description: $d}}')" >/dev/null
     apply_expands "$key"
@@ -83,7 +83,7 @@ apply_expands() {
 }
 
 # verify_expands <KEY> <N> — re-reads the ticket and fails unless it holds N expand nodes and
-# no leftover marker text. Folds again once first, in case automation rewrote it mid-write.
+# no leftover marker text, folding once more before giving up.
 verify_expands() {
     local key=$1 want=$2 attempt adf found
     for attempt in 1 2; do
@@ -98,25 +98,17 @@ verify_expands() {
     die "$key has $found expand(s), expected $want; check that each <details> line sits at the top level, not inside a list"
 }
 
-# Re-fetch until Jira holds the description we sent; re-apply on mismatch (automation still
-# active). Automation doesn't touch the title, so it isn't checked.
+# wait_for_jira_automation <KEY> — polls the changelog until Jira automation has rewritten the
+# new ticket's description. Automation runs only on creation, within a few seconds.
 wait_for_jira_automation() {
-    local key=$1 wiki=$2 want attempt
-    # API v2 reads an expand back as its bolded title followed by its content.
-    want=$(sed -E "s/^$EXPAND_START ?//; /^$EXPAND_END\$/d" <<<"$wiki" | fingerprint)
-    for ((attempt = 1; attempt <= WAIT_FOR_JIRA_AUTOMATION_ATTEMPTS; attempt++)); do
-        sleep 5
-        if [[ $(api GET "issue/$key?fields=description" | jq -r '.fields.description // ""' |
-            fingerprint) == "$want" ]]; then
-            return 0
-        fi
-        if ((attempt < WAIT_FOR_JIRA_AUTOMATION_ATTEMPTS)); then
-            echo "Automation changed $key; re-applying (attempt $attempt/$WAIT_FOR_JIRA_AUTOMATION_ATTEMPTS)"
-            reset_description_after_jira_automation_override "$key" "$wiki"
-        fi
+    local key=$1 waited=0
+    while ((waited < AUTOMATION_TIMEOUT_SECONDS)); do
+        sleep 2
+        waited=$((waited + 2))
+        api GET "issue/$key/changelog" | jq -e '.values | any(.author.displayName == "Automation for Jira"
+            and any(.items[]; .field == "description"))' >/dev/null && return 0
     done
-    echo "Warning: $key still differs from what was sent after $WAIT_FOR_JIRA_AUTOMATION_ATTEMPTS checks;" \
-        "check its description manually." >&2
+    echo "Warning: no automation edit to $key's description after ${AUTOMATION_TIMEOUT_SECONDS}s; writing anyway" >&2
 }
 
 attach() {
@@ -369,16 +361,13 @@ cmd_create() {
           parent: {key: $epic}, description: $desc, ($sp): $points, labels: $ARGS.positional}}' \
         ${labels[@]+"${labels[@]}"})" | jq -r .key)
     echo "Created $key ($points pts)"
-    apply_expands "$key"
 
-    wait_for_jira_automation "$key" "$wiki"
-    # Assign only after automation finishes: it tends to clobber an earlier assignee.
+    # Automation overwrites the description (and a set assignee) once, right after creation.
+    wait_for_jira_automation "$key"
+    write_description "$key" "$wiki"
     me=$(api GET myself | jq -r .accountId)
     json_api PUT "issue/$key/assignee" "$(jq -n --arg id "$me" '{accountId: $id}')" >/dev/null
     echo "Assigned $key to you"
-    # Assigning can re-trigger automation, so this re-apply is what makes the description stick.
-    reset_description_after_jira_automation_override "$key" "$wiki"
-    wait_for_jira_automation "$key" "$wiki"
     verify_expands "$key" "$(count_details "$desc_file")"
     # P3/Improvement automation prepends a literal [I#C#][…] placeholder to the title.
     summary=$(api GET "issue/$key?fields=summary" | jq -r .fields.summary)
