@@ -119,6 +119,7 @@ Generic rules: my personal preferences. They apply to every repo. Repo-specific 
 ## Styling
 - Build toward a design system: keep style constants in one place and reuse them.
 - Prefer native nested CSS over repeating parent selectors.
+- Don't change `font-weight` (bolding) to mark a selected or active state. Bold shifts text width and does not fix low contrast; raise the text/background colour contrast (WCAG AA, 4.5:1) instead.
 
 ## Comments (Strictly Enforced)
 - Write code that reads like a sentence. Choose clear names and structure over explaining the code in a comment.
