@@ -28,7 +28,7 @@ Sections are numbered in investigation order but listed tests-first on purpose.
 - Product/Area:
 - Reporter:
 
-## 3) Test Names Added/Adjusted for Root Cause
+## 2) Test Names Added/Adjusted for Root Cause
 
 **Frontend**
 
