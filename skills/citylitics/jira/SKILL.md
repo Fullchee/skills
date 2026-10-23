@@ -13,7 +13,7 @@ All Jira I/O goes through `bash scripts/jira.sh` (relative to this skill's base 
 
 | File | Read it when |
 |---|---|
-| [tags.md](rules/tags.md) | Steps 2–3: what the epic's sequence tags mean, the codebase scan, the Approach format. |
+| [tags.md](rules/tags.md) | Steps 2–3: what the epic's sequence tags mean, the codebase scan. |
 | [bugs-improvements.md](rules/bugs-improvements.md) | `IsBug` or `IsImprovement` is true: priority labels, titles, templates. |
 | [implementation-plan.md](rules/implementation-plan.md) | Steps 3–4: the collapsed implementation plan and its PR breakdown. |
 
@@ -53,13 +53,12 @@ Run `jira.sh epic <EPIC-ID>` to list the sequence tags and the ticket each alrea
 2. **SO THAT** — derived from the epic scenario for the target tag
 3. **Scenarios** — declarative WHAT (not HOW); 2–3 of the 4 Ws (who/what/why/when); acceptance criteria; estimate days each (0.25, 0.5, 0.75, 1, 2, 3, 4, 5). In update mode, also decide which scenarios are completed — already prefixed `✅`, or shown done by merged PRs, the codebase or the conversation — and list them during the interview.
 4. **Background** — expansion on the epic scenario(s) addressed
-5. **Approach** — cite codebase scan; name models, endpoints, components to touch
-6. **Review instructions** — actionable steps with localhost URLs where possible
-7. **PR breakdown** — the small, reviewable PRs of the implementation plan, per `implementation-plan.md`; confirm the split with the user
+5. **Review instructions** — actionable steps with localhost URLs where possible
+6. **PR breakdown** — the small, reviewable PRs of the implementation plan, per `implementation-plan.md`; confirm the split with the user
 
 Story Points aren't a field: 1 pt = 1 day, and the script sums the `[N pts]` scenario lines.
 
-Bugs and improvements skip fields 2–6; resolve their template's sections from `bugs-improvements.md` instead. Every kind resolves field 7.
+Bugs and improvements skip fields 2–5; resolve their template's sections from `bugs-improvements.md` instead. Every kind resolves field 6.
 
 ---
 
@@ -86,10 +85,6 @@ Write the description as markdown to a temp file (e.g. `/tmp/<EPIC-or-ticket>-de
 ## Background
 
 {expansion on the epic scenario(s) this ticket addresses}
-
-## Approach
-
-{per `tags.md`}
 
 ## References
 

@@ -19,18 +19,3 @@ An epic's Gherkin lines carry sequence tags; each numbered tag (e.g. `[B1]`) is 
 1. Extract key nouns from the tag's scenario lines (model names, feature terms, action verbs).
 2. `grep -rl {term} {scan paths}` for each term.
 3. Cite relevant matches as `` `file:line` ``; with no match, write "not from existing code".
-
-## Approach section
-
-One group per scenario. Scenarios come from the epic only, never from scan results.
-
-```markdown
-## Approach
-
-**[Scenario 1]**
-- ai-proposal: {implementation hint} — {`file:line` | "not from existing code"}
-- ai-proposal: {additional hint if applicable} — {`file:line` | "not from existing code"}
-
-**[Scenario 2]**
-- ai-proposal: {implementation hint} — {`file:line` | "not from existing code"}
-```
