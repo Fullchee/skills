@@ -1,6 +1,6 @@
 ---
 name: review-pr
-description: Review a PR, branch, local diff or files/dirs in two independent passes, bugs (a provider review skill, default the built-in /code-review) and code style (generic [code-style.md](code-style.md) plus repo rules in [repos/](repos/)). Fixes the bug and style findings, commits and pushes them, posts one summary comment on the PR (plus a short quote reply when given a PR comment URL), then prints the findings as two tables; posts no other reviews or comments to GitHub. Use when asked to review a PR, a branch, local changes or specific files.
+description: Review a PR, branch, local diff or files/dirs in two independent passes, bugs (a provider review skill, default the built-in /code-review) and code style (generic [code-style.md](code-style.md) plus repo rules in [repos/](repos/)). Fixes the bug and style findings, commits and pushes them, posts one summary comment on the PR (plus a short quote reply when given a PR comment URL), then prints the fixed findings as two tables and any unfixed ones in a third; posts no other reviews or comments to GitHub. Use when asked to review a PR, a branch, local changes or specific files.
 user-invocable: true
 argument-hint: "[PR number | PR comment URL | branch | local | <files/dirs>...] [--provider <skill> (default: code-review)] [--base <branch>]"
 metadata:
@@ -9,7 +9,7 @@ metadata:
 
 # Review PR
 
-Two independent reviews of one target, **Bugs** and **Style**. Both are printed as two tables. Style rules live next to this file; never restate them here. [code-style.md](code-style.md) holds the generic rules (my personal preferences) and applies to every repo. [repos/](repos/) holds one file per repo (`repos/<repo-name>.md`, e.g. [repos/watrhub-django.md](repos/watrhub-django.md)) with rules that apply only to that repo. Bug and style findings are both fixed, committed and pushed to the target's branch. Post nothing to GitHub beyond the push and the comments in step 9 (the summary comment, and the quote reply only when a comment URL was given). No reviews or inline comments.
+Two independent reviews of one target, **Bugs** and **Style**. Fixed findings are printed as two tables; unfixed ones go in a separate third table. Style rules live next to this file; never restate them here. [code-style.md](code-style.md) holds the generic rules (my personal preferences) and applies to every repo. [repos/](repos/) holds one file per repo (`repos/<repo-name>.md`, e.g. [repos/watrhub-django.md](repos/watrhub-django.md)) with rules that apply only to that repo. Bug and style findings are both fixed, committed and pushed to the target's branch. Post nothing to GitHub beyond the push and the comments in step 9 (the summary comment, and the quote reply only when a comment URL was given). No reviews or inline comments.
 
 ## Steps
 
@@ -29,7 +29,7 @@ Two independent reviews of one target, **Bugs** and **Style**. Both are printed 
 5. **Merge.** In diff modes, drop findings on unchanged lines. Report each problem once: a bug goes in Bugs even if a rule also covers it; provider findings about standards go in Style. One Style row per problem, listing every location.
 6. **Fix bugs and style.** Apply every Bug and Style fix, on the target's branch, following step 1 of [push-fixes](../push-fixes/SKILL.md). For `local` and files/dirs, the uncommitted changes are the target: edit in place without stopping.
    - Fix bugs first, then style, so each gets its own commit. Add or update a test for each bug fix when the repo has tests for that code. Keep test code minimal: add a case to an existing parametrized test before writing a new test, and never duplicate an existing test.
-   - A fix that needs a judgement call (unclear intent, a product decision, a large redesign, or a change to public behaviour beyond the bug): leave it, and mark the row `⚠️ Not fixed: <reason>`, with the suggested code in Fix.
+   - A fix that needs a judgement call (unclear intent, a product decision, a large redesign, or a change to public behaviour beyond the bug): leave it, and put it in the Not fixed table with `⚠️ Not fixed: <reason>` and the suggested code in Fix.
    - No findings: skip to step 8.
 7. **Commit and push.** Make one commit for bug fixes (`fix(<scope>): apply review-pr bug fixes`, bug numbers in the body) and one for style fixes (`style(<scope>): apply review-pr style fixes`, the fixed problems in the body), staging only the files you fixed (`git add <files>`) for each. Then commit and push as [push-fixes](../push-fixes/SKILL.md) steps 2–4 say. Report a failed push in the Bugs and Style headings. Done when the fix commits are on the remote branch or the reason it isn't is recorded.
 8. **Update domain docs.** Only for targets with a diff (not files/dirs). Find the `CONTEXT.md` files that cover the changed code: the root one, or the per-context ones listed in `CONTEXT-MAP.md` (see `docs/agents/domain.md`). Check the diff against them, and fix any of these:
@@ -48,14 +48,14 @@ Two independent reviews of one target, **Bugs** and **Style**. Both are printed 
 9. **Comment on the PR.** Only when the target is a PR and at least one fix was made. Post one comment with `gh pr comment <number> --body-file <file>`, after the push, in plain words:
    - Say that you ran `/review-pr` on this PR.
    - Say that you fixed the bugs and style issues it found, with the counts and the short SHAs of the fix commits.
-   - Say how many findings you did not fix and why, if any. Never claim "all fixed" when a row is `Not fixed`.
+   - Say how many findings you did not fix and why, if any. Never claim "all fixed" when the Not fixed table has rows.
    - Commits not pushed: say so and skip the "fixed" claim.
    - No fixes made, or the target is not a PR: post nothing.
 10. **Quote reply.** Only when there is a valid source comment. Post one short comment with `gh pr comment <number> --body-file <file>`, even when no fixes were made:
     - Start with the source comment quoted: `> @<author> <body>` (every line prefixed with `> `, trimmed to about 5 lines), then the source URL.
     - Below it, reply in 1 to 3 plain sentences: what the review found about that comment's point, and the fix commit SHA if one covers it. Say plainly if the comment is not a problem, with the reason.
     - Do not repeat the summary comment or the tables.
-11. **Report.** Print the tables in the format below, so every bug and style issue found is shown, fixed or not. Post nothing else, even for a PR.
+11. **Report.** Print the tables in the format below, so every bug and style issue found is shown. Fixed rows go in Bugs and Style, unfixed rows only in Not fixed. Post nothing else, even for a PR.
 
 ## Output format
 
@@ -76,11 +76,18 @@ Domain docs: <updated <file>, pushed in <short sha> | up to date | none found>
 | # | Severity | Type | What's wrong | Why it's wrong | Fix | File |
 |---|---|---|---|---|---|---|
 | S1 | Low | Error handling | Generic `try/except` around the view | It can swallow errors monitoring should see | Removed it, kept only `report = build_report(request.user)` | app/x/views.py:88, app/x/views.py:120 |
+
+### ⚠️ Not fixed (<count>)
+| # | Severity | Type | What's wrong | Why it's wrong | Reason not fixed | Suggested fix | File |
+|---|---|---|---|---|---|---|---|
+| B2 | High | Product decision | Report totals ignore archived items | Customers may see wrong numbers | Unclear if archived items should count | `Item.objects.filter(archived=False)` | app/x/reports.py:30 |
 ````
 
 - Severity, by customer impact: `High` must be fixed before merge, `Medium` should be fixed, `Low` optional (e.g. tracking only).
-- Verdict: `Changes needed` if any `Not fixed` Bug or Style row is `High`, else `Ready to merge`.
-- Fix column: start a fixed row with `Fixed:` and an unfixed row with `⚠️ Not fixed:` (keep the emoji), so unfixed rows stand out.
+- Verdict: `Changes needed` if any Not fixed row is `High`, else `Ready to merge`.
+- Bugs and Style hold only fixed rows. Never put an unfixed row there. Start each Fix with `Fixed:`.
+- Not fixed: one table for both kinds, bugs first, keeping the B/S numbers. Start Reason not fixed with `⚠️ Not fixed:` (keep the emoji). Omit the table when everything was fixed.
+- Counts in the Bugs and Style headings are fixed rows only. A kind with no fixed rows: omit its table.
 - Bugs: most severe first. Style: grouped by file.
 - Important: Plain words, no jargon, no verbose explanations, simple language, No dashes "-" (outside code), Don't make the length too long. Assume the reader has no context.
 - Type: a short category for the problem (e.g. `Data integrity`, `Error handling`, `Naming`). The What's wrong column holds only the problem, with no path.
