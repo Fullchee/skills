@@ -9,7 +9,7 @@ metadata:
 
 # Update skill
 
-Apply a described change to one skill. Skills live under `/Users/fullchee/personal-projects/skills/skills/{citylitics,generic}/<skill_name>/`.
+Apply a described change to one skill. Skills live under `<repo>/skills/{citylitics,generic}/<skill_name>/`. `<repo>` is `~/personal-projects/skills` or `~/projects/skills`, whichever exists.
 
 Usage: `/update-skill <skill_name> <description of what to change>`
 
@@ -24,6 +24,6 @@ Usage: `/update-skill <skill_name> <description of what to change>`
    - Name the signs the agent can see. Say what the fix looks like.
    - Do not name the PR, ticket or files that prompted it.
 6. **`review-pr` only:** a rule for every repo goes in `code-style.md`. A rule for one repo goes in `repos/<repo-name>.md`.
-7. **Update the README row** in `/Users/fullchee/personal-projects/skills/README.md` only if the skill's behavior or description changed.
-8. **Commit and push** in `/Users/fullchee/personal-projects/skills` with a conventional commit (`docs(<skill_name>): ...`). Stage only the files you changed.
+7. **Update the README row** in `<repo>/README.md` only if the skill's behavior or description changed.
+8. **Commit and push** in `<repo>` with a conventional commit (`docs(<skill_name>): ...`). Stage only the files you changed.
 9. **Report** the change text and the file it went in.
