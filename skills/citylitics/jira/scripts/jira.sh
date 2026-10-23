@@ -19,13 +19,20 @@
 # Story drafts must follow the SKILL.md Story template (SO THAT, every section, a matching
 # Total), and a new Story's title must carry a [Tag#] from its epic. An update --title without a leading [..] keeps the old title's prefixes.
 #
+# Every draft is checked against its template (Story, Bug or Debt/Improvement); a P3 or
+# Improvement title must start with [I#C#]. Literal {expand} wiki macros are rejected: Jira's
+# wiki converter drops them, so write <details> instead.
+#
 # Labels are set at creation, where Jira automation keys on them (P1 incident, P3 tech debt).
 # create always files into DEV (the epic is only the parent link), then works around Jira
 # automation clobbering the description of fresh tickets: wait for it, self-assign, re-apply
-# the description, wait again. Each <details><summary>T</summary> … </details> block in the
-# draft becomes a collapsed expand titled T (new tickets need one: the implementation plan).
-# --link adds a "relates to" work item link and --confluence a
-# web link to a Confluence page; both skip links the ticket already has.
+# the description, wait again. P3 and Improvement titles lose automation's [I#C#][…]
+# placeholder. Each <details><summary>T</summary> … </details> block in the draft becomes a
+# collapsed expand titled T (new tickets need one: the implementation plan), written through
+# REST API v3 (ADF); the script re-reads the ticket and fails if any expand is missing.
+# --link adds a "relates to" work item link and --confluence a web link to a Confluence page;
+# DEV-N keys, /browse/ URLs and Confluence URLs in the draft are linked too. Both skip links
+# the ticket already has.
 # update writes once; no automation runs on edits of existing tickets.
 #
 # Auth: $ATLASSIAN_API_TOKEN + $ATLASSIAN_EMAIL (defaults to the acli login email), see jira-api.sh.
@@ -39,6 +46,8 @@ WAIT_FOR_JIRA_AUTOMATION_ATTEMPTS=3
 # Allowed per-scenario estimates, in days (1 pt = 1 day).
 SCENARIO_POINTS='0.25 0.5 0.75 1 2 3 4 5'
 STORY_SECTIONS=('Scenarios' 'Tests' 'Review Instructions' 'Background' 'Approach' 'References')
+BUG_SECTIONS=('What project/product' '3\) Test Names' '1\) Symptoms' '2\) Approach' 'References')
+DEBT_SECTIONS=('Where/What is the Debt' 'Complexity Rationale' 'Approach: Refinement' 'References')
 
 die() {
     echo "Error: $*" >&2
@@ -71,6 +80,22 @@ apply_expands() {
             else .out += [$n] end)
             | .out + (if .open then [.open] else [] end))' <<<"$adf")
     JIRA_API_VERSION=3 json_api PUT "issue/$key" "$(jq -n --argjson d "$adf" '{fields: {description: $d}}')" >/dev/null
+}
+
+# verify_expands <KEY> <N> — re-reads the ticket and fails unless it holds N expand nodes and
+# no leftover marker text. Folds again once first, in case automation rewrote it mid-write.
+verify_expands() {
+    local key=$1 want=$2 attempt adf found
+    for attempt in 1 2; do
+        adf=$(JIRA_API_VERSION=3 api GET "issue/$key?fields=description" | jq -c '.fields.description')
+        found=$(jq '[.content[]? | select(.type == "expand")] | length' <<<"$adf")
+        if ((found == want)) && ! grep -qF -e "$EXPAND_START" -e "$EXPAND_END" <<<"$adf"; then
+            ((want == 0)) || echo "Verified $found collapsed expand(s) on $key"
+            return 0
+        fi
+        ((attempt == 2)) || apply_expands "$key"
+    done
+    die "$key has $found expand(s), expected $want; check that each <details> line sits at the top level, not inside a list"
 }
 
 # Re-fetch until Jira holds the description we sent; re-apply on mismatch (automation still
@@ -114,9 +139,12 @@ link_work_items() {
             echo "Already linked to $other"
             continue
         fi
-        json_api POST issueLink "$(jq -n --arg a "$key" --arg b "$other" \
-            '{type: {name: "Relates"}, inwardIssue: {key: $a}, outwardIssue: {key: $b}}')" >/dev/null
-        echo "Linked $key to $other"
+        if json_api POST issueLink "$(jq -n --arg a "$key" --arg b "$other" \
+            '{type: {name: "Relates"}, inwardIssue: {key: $a}, outwardIssue: {key: $b}}')" >/dev/null; then
+            echo "Linked $key to $other"
+        else
+            echo "Warning: couldn't link $key to $other" >&2
+        fi
     done
 }
 
@@ -131,6 +159,25 @@ link_confluence_pages() {
     done
 }
 
+# unfenced <MD> — the draft without fenced code blocks.
+unfenced() {
+    awk '/^[ \t]*(```|~~~)/ { fenced = !fenced; next } !fenced' "$1"
+}
+
+# draft_work_items <MD> <SKIP>... — DEV-N keys and /browse/ keys cited outside fenced code.
+draft_work_items() {
+    local file=$1 skip
+    shift
+    skip=$(printf '%s\n' "$@")
+    unfenced "$file" | grep -oE '(/browse/[A-Z][A-Z0-9]+-[0-9]+|\bDEV-[0-9]+\b)' | sed 's|.*/||' |
+        sort -u | grep -vxF -e "${skip:-#}" || true
+}
+
+# draft_confluence_pages <MD> — Confluence page URLs cited outside fenced code.
+draft_confluence_pages() {
+    unfenced "$1" | grep -oE "$SITE/wiki/[^][ )>|\"']+" | sort -u || true
+}
+
 require_files() {
     local file
     for file; do
@@ -138,13 +185,13 @@ require_files() {
     done
 }
 
-# check_draft <MD> [strict] [plan] — prints the draft's story points: the sum of its
-# "[N pts] **Scenario" lines (✅-prefixed or not), or nothing if it has none. strict (Stories)
-# also requires the jira-ticket template: SO THAT, every section, ≥1 scenario and a Total.
-# plan (new tickets) requires a <details> implementation plan. Fenced code is ignored.
+# check_draft <MD> <story|bug|debt> [plan] — prints the draft's story points: the sum of its
+# "[N pts] **Scenario" lines (✅-prefixed or not), or nothing if it has none. Each kind needs
+# its template's sections; a story also needs SO THAT, ≥1 scenario and a Total. plan (new
+# tickets) requires a <details> implementation plan. Fenced code is ignored.
 check_draft() {
-    local file=$1 strict=${2:-} plan=${3:-} body n sum='' total section opens closes errors=''
-    body=$(awk '/^[ \t]*(```|~~~)/ { fenced = !fenced; next } !fenced' "$file")
+    local file=$1 kind=$2 plan=${3:-} body n sum='' total section opens closes errors='' sections=()
+    body=$(unfenced "$file")
     while read -r n; do
         [[ " $SCENARIO_POINTS " == *" $n "* ]] ||
             errors+=$'\n'"  - scenario estimate $n isn't one of: $SCENARIO_POINTS"
@@ -161,16 +208,40 @@ check_draft() {
         errors+=$'\n'"  - write each <details> as one line: <details><summary>Title</summary>"
     ((opens == closes)) || errors+=$'\n'"  - $opens <details> lines but $closes </details> lines"
     [[ -z $plan ]] || ((opens > 0)) || errors+=$'\n'"  - no <details><summary>…</summary> implementation plan"
-    if [[ -n $strict ]]; then
+    grep -qE '\{expand' <<<"$body" &&
+        errors+=$'\n'"  - replace {expand} macros with <details><summary>Title</summary> … </details>"
+    case $kind in
+    story) sections=("${STORY_SECTIONS[@]}") ;;
+    bug) sections=("${BUG_SECTIONS[@]}") ;;
+    debt) sections=("${DEBT_SECTIONS[@]}") ;;
+    *) die "check_draft: unknown kind $kind" ;;
+    esac
+    for section in "${sections[@]}"; do
+        grep -qE "^##[[:space:]]+$section" <<<"$body" || errors+=$'\n'"  - no '## ${section//\\/}' section"
+    done
+    if [[ $kind == story ]]; then
         grep -qF '**SO THAT**' <<<"$body" || errors+=$'\n'"  - no **SO THAT** line"
-        for section in "${STORY_SECTIONS[@]}"; do
-            grep -qE "^##[[:space:]]+$section" <<<"$body" || errors+=$'\n'"  - no '## $section' section"
-        done
         [[ -n $sum ]] || errors+=$'\n'"  - no '[N pts] **Scenario N**' lines"
         [[ -n $total ]] || errors+=$'\n'"  - no '**Total: N pts**' line"
     fi
     [[ -z $errors ]] || die "$file doesn't match the ticket template:$errors"
     printf '%s' "$sum"
+}
+
+# count_details <MD> — how many <details> blocks the draft has, outside fenced code.
+count_details() {
+    unfenced "$1" | grep -cE '^[[:space:]]*<details' || true
+}
+
+# ticket_kind <TYPE> <LABEL>... — the template a ticket follows: story, bug or debt.
+ticket_kind() {
+    local type=$1
+    shift
+    case $type in
+    Story) echo story ;;
+    Improvement) echo debt ;;
+    *) [[ " $* " == *" P3 "* ]] && echo debt || echo bug ;;
+    esac
 }
 
 # epic_tags <EPIC-DESCRIPTION> — one "TAG → TICKET" (or "TAG → (no ticket)") line per tag.
@@ -197,6 +268,24 @@ title_prefix() {
     if [[ $1 =~ $re ]]; then
         printf '%s' "${BASH_REMATCH[1]}"
     fi
+}
+
+# add_links <KEY> <MD> <PARENT> <TICKET>... -- <URL>... — links the given work items and
+# Confluence pages plus those the draft cites, minus the ticket itself and its parent.
+add_links() {
+    local key=$1 file=$2 parent=$3 items=() pages=()
+    shift 3
+    while (($#)) && [[ $1 != -- ]]; do items+=("$1") && shift; done
+    shift || true
+    pages=("$@")
+    while read -r item; do [[ -n $item ]] && items+=("$item"); done < <(draft_work_items "$file" "$key" "$parent")
+    while read -r item; do [[ -n $item ]] && pages+=("$item"); done < <(draft_confluence_pages "$file")
+    # shellcheck disable=SC2207 # keys and URLs hold no spaces
+    items=($(printf '%s\n' ${items[@]+"${items[@]}"} | grep -vxF -e "$key" -e "${parent:-#}" | sort -u))
+    # shellcheck disable=SC2207
+    pages=($(printf '%s\n' ${pages[@]+"${pages[@]}"} | sort -u))
+    link_work_items "$key" ${items[@]+"${items[@]}"}
+    link_confluence_pages "$key" ${pages[@]+"${pages[@]}"}
 }
 
 cmd_epic() {
@@ -236,7 +325,7 @@ cmd_view() {
 }
 
 cmd_create() {
-    local epic='' title='' points_flag='' desc_file='' type=Story files=() labels=() links=() pages=() strict='' points wiki key me
+    local epic='' title='' points_flag='' desc_file='' type=Story files=() labels=() links=() pages=() kind points wiki key me summary
     while (($#)); do
         case $1 in
         --epic) epic=$2 && shift 2 ;;
@@ -259,8 +348,11 @@ cmd_create() {
         die "a ticket can't carry both P1 and P3"
     fi
 
-    [[ $type == Story ]] && strict=1
-    points=$(check_draft "$desc_file" "$strict" plan)
+    kind=$(ticket_kind "$type" ${labels[@]+"${labels[@]}"})
+    if [[ $kind == debt && ! $title =~ ^\[I[1-5]C[1-5]\]\  ]]; then
+        die "a P3 or Improvement title starts with [I#C#] (impact, complexity 1-5): $title"
+    fi
+    points=$(check_draft "$desc_file" "$kind" plan)
     if [[ -z $points ]]; then
         [[ -n $points_flag ]] || die "no [N pts] scenario lines in $desc_file; pass --points"
         [[ $points_flag =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "--points must be a number: $points_flag"
@@ -268,7 +360,7 @@ cmd_create() {
     elif [[ -n $points_flag ]]; then
         die "points come from the scenario lines in $desc_file ($points); drop --points"
     fi
-    [[ -z $strict ]] || check_title_tag "$epic" "$title"
+    [[ $kind != story ]] || check_title_tag "$epic" "$title"
 
     wiki=$(to_wiki_description "$desc_file")
     key=$(JIRA_RETRIES=0 json_api POST issue "$(jq -n --arg type "$type" --arg title "$title" --arg epic "$epic" \
@@ -287,16 +379,22 @@ cmd_create() {
     # Assigning can re-trigger automation, so this re-apply is what makes the description stick.
     reset_description_after_jira_automation_override "$key" "$wiki"
     wait_for_jira_automation "$key" "$wiki"
+    verify_expands "$key" "$(count_details "$desc_file")"
+    # P3/Improvement automation prepends a literal [I#C#][…] placeholder to the title.
+    summary=$(api GET "issue/$key?fields=summary" | jq -r .fields.summary)
+    if [[ $kind == debt && $summary != "$title" ]]; then
+        json_api PUT "issue/$key" "$(jq -n --arg s "$title" '{fields: {summary: $s}}')" >/dev/null
+        echo "Title: $summary → $title"
+    fi
 
     attach "$key" ${files[@]+"${files[@]}"}
-    link_work_items "$key" ${links[@]+"${links[@]}"}
-    link_confluence_pages "$key" ${pages[@]+"${pages[@]}"}
+    add_links "$key" "$desc_file" "$epic" ${links[@]+"${links[@]}"} -- ${pages[@]+"${pages[@]}"}
     echo "$SITE/browse/$key"
 }
 
 cmd_update() {
     local key=${1:?usage: jira.sh update <TICKET> --description-file <MD> [--title <TITLE>] [--file <PATH>]...}
-    local title='' desc_file='' files=() links=() pages=() strict='' issue old_title points fields
+    local title='' desc_file='' files=() links=() pages=() issue old_title points fields parent labels
     shift
     while (($#)); do
         case $1 in
@@ -311,10 +409,11 @@ cmd_update() {
     [[ -n $desc_file ]] || die "update needs --description-file"
     require_files "$desc_file" ${files[@]+"${files[@]}"}
 
-    issue=$(api GET "issue/$key?fields=summary,issuetype")
+    issue=$(api GET "issue/$key?fields=summary,issuetype,labels,parent")
     old_title=$(jq -r .fields.summary <<<"$issue")
-    [[ $(jq -r .fields.issuetype.name <<<"$issue") == Story ]] && strict=1
-    points=$(check_draft "$desc_file" "$strict")
+    parent=$(jq -r '.fields.parent.key // empty' <<<"$issue")
+    read -ra labels <<<"$(jq -r '.fields.labels | join(" ")' <<<"$issue")"
+    points=$(check_draft "$desc_file" "$(ticket_kind "$(jq -r .fields.issuetype.name <<<"$issue")" ${labels[@]+"${labels[@]}"})")
     [[ -z $title || $title == '['* ]] || title="$(title_prefix "$old_title")$title"
     [[ $title == "$old_title" ]] && title=''
     fields=$(jq -n --arg d "$(to_wiki_description "$desc_file")" --arg s "$title" \
@@ -325,12 +424,12 @@ cmd_update() {
     json_api PUT "issue/$key" "$fields" >/dev/null
     apply_expands "$key"
     echo "Updated $key description"
+    verify_expands "$key" "$(count_details "$desc_file")"
     [[ -z $points ]] || echo "Story points: $points"
     [[ -z $title ]] || echo "Title: $old_title → $title"
 
     attach "$key" ${files[@]+"${files[@]}"}
-    link_work_items "$key" ${links[@]+"${links[@]}"}
-    link_confluence_pages "$key" ${pages[@]+"${pages[@]}"}
+    add_links "$key" "$desc_file" "$parent" ${links[@]+"${links[@]}"} -- ${pages[@]+"${pages[@]}"}
     echo "$SITE/browse/$key"
 }
 

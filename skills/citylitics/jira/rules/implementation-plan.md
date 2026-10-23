@@ -4,7 +4,7 @@ Every new ticket ends with an implementation plan in a collapsed expand. Humans 
 
 ## Format
 
-`jira.sh` turns each `<details><summary>Title</summary>` … `</details>` block into a collapsed Jira expand. Write the opening tag on one line and leave blank lines around both tags, so the markdown inside renders. Nest no `<details>` inside it.
+`jira.sh` turns each `<details><summary>Title</summary>` … `</details>` block into a collapsed Jira expand and fails if one doesn't appear. Write the opening tag on one line, at the top level (not indented into a list), with blank lines around both tags, so the markdown inside renders. Nest no `<details>` inside it.
 
 ```markdown
 <details><summary>🤖 Implementation plan (for agents)</summary>

@@ -7,7 +7,7 @@ argument-hint: "<EPIC-ID> [tag e.g. B1] [title]"
 
 # jira
 
-All Jira I/O goes through `bash scripts/jira.sh` (relative to this skill's base directory); its header documents every subcommand. `scripts/jira-api.sh` is the shared REST library that `playwright` and `repro` also source; change it with care.
+All Jira I/O goes through `bash scripts/jira.sh` (relative to this skill's base directory); its header documents every subcommand. Don't write descriptions through the Atlassian MCP: `jira.sh` alone builds the collapsed expands, through REST API v3, and verifies them. `scripts/jira-api.sh` is the shared REST library that `playwright` and `repro` also source; change it with care.
 
 ## Rules files
 
@@ -66,7 +66,7 @@ Bugs and improvements skip fields 2–7; resolve their template's sections from 
 
 ## Step 4 — Draft the description
 
-Write the description as markdown to a temp file (e.g. `/tmp/<EPIC-or-ticket>-description.md`). Stories use the template below — the script rejects a Story draft missing any of its sections; bugs and improvements use theirs from `bugs-improvements.md`.
+Write the description as markdown to a temp file (e.g. `/tmp/<EPIC-or-ticket>-description.md`). Stories use the template below; bugs and improvements use theirs from `bugs-improvements.md`. The script rejects a draft missing any section of its template.
 
 ```markdown
 **SO THAT** {from the epic scenario: <subject> can perform <action>}
@@ -111,7 +111,7 @@ Write the description as markdown to a temp file (e.g. `/tmp/<EPIC-or-ticket>-de
 </details>
 ```
 
-Every new ticket, of any kind, ends with the implementation plan; `create` rejects a draft without one. In update mode, keep or refresh the existing plan.
+Every new ticket, of any kind, ends with the implementation plan; `create` rejects a draft without one. Write collapsible blocks only as `<details>`; the script rejects `{expand}` macros, which Jira's wiki converter drops. In update mode, keep or refresh the existing plan.
 
 In update mode, prefix every completed scenario line with `✅ ` (e.g. `✅ [1 pts] **Scenario 2**`). Completed scenarios keep their points and still count toward the Total.
 
@@ -126,6 +126,6 @@ Collect attachments: every `--file <path>` in `$ARGUMENTS`, plus every context f
 - **Create:** `jira.sh create --epic <EPIC-ID> --title <Title> --description-file <draft> [--bug | --improvement] [--label <L>]...`, with `--bug` if IsBug or `--improvement` if IsImprovement, and `--label P1` / `--label P3` (plus any other labels) per `bugs-improvements.md`. Add `--points <N>` only if the draft has no `[N pts]` scenario lines.
 - **Update:** `jira.sh update <ticket> --description-file <draft> [--title <descriptive part>]`, with `--title` unless the user objected to the rename.
 
-Collect links: every Jira work item key (e.g. `DEV-4969`) and every Confluence page URL the ticket cites, in `$ARGUMENTS`, the conversation or the References section. Pass each as `--link <KEY>` or `--confluence <URL>` so they show in the ticket's Links panel, not only in the description. Keep them in References too.
+Links: the script links every `DEV-N` key, `/browse/` URL and Confluence URL in the draft. Pass `--link <KEY>` or `--confluence <URL>` only for ones cited in `$ARGUMENTS` or the conversation but not in the draft; better, add them to References.
 
-The script handles the DEV project, story points, automation settling, self-assignment, attachments and links. Before writing, it rejects a Story draft that breaks the template or a title whose `[Tag#]` isn't in the epic — fix what it lists and rerun. Relay its output to the user: the ticket URL, story points, any old → new title, and any warning.
+The script handles the DEV project, story points, automation settling, the `[I#C#]` title placeholder, self-assignment, attachments and links. Before writing, it rejects a draft that breaks its template, a Story title whose `[Tag#]` isn't in the epic, or a P3/Improvement title without `[I#C#]` — fix what it lists and rerun. After writing, it fails if any `<details>` didn't become a collapsed expand. Relay its output to the user: the ticket URL, story points, any old → new title, the verified expand count, and any warning or error.
