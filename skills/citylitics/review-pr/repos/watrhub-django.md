@@ -18,6 +18,7 @@ Apply only when the target repo is `WatrHub/watrhub-django`. These add to [code-
 
 ### React
 - Use antd components before building custom ones.
+- Don't deviate from the design's `font-weight` (bolding) for antd components.
 - MUI is deprecated. Don't add new MUI imports; use antd. Leave existing MUI usage alone unless the PR touches it.
 - Redux is deprecated. Don't add new Redux code (`connect`, thunks, sagas, slices). Leave existing Redux alone unless the PR touches it. Server data goes through Query hooks.
 
