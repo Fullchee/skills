@@ -1,5 +1,5 @@
 ---
-name: ci-logs
+name: fix-ci
 description: Fetch the failed CI/CD logs of a GitHub PR from GCP Cloud Build, from this branch's PR or a PR link. Use when the user asks why CI failed, for build logs, or to debug a red PR check.
 user-invocable: true
 argument-hint: "[github PR url or number (default: this branch's PR)]"

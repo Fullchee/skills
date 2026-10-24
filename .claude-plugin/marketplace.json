@@ -11,7 +11,7 @@
       "description": "Citylitics skills for Fullchee Zhang",
       "skills": [
         "./skills/citylitics/address-review",
-        "./skills/citylitics/ci-logs",
+        "./skills/citylitics/fix-ci",
         "./skills/citylitics/explain-change",
         "./skills/citylitics/jira",
         "./skills/citylitics/playwright",

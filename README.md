@@ -5,7 +5,7 @@ Agent skills, grouped by domain.
 | Skill | Group | What it does |
 | --- | --- | --- |
 | [`address-review`](./skills/citylitics/address-review/SKILL.md) | citylitics | Triage the review comments of this branch's PR, or of a PR or review link: judge each comment, fix the valid ones, commit and push, reply, and resolve the threads. |
-| [`ci-logs`](./skills/citylitics/ci-logs/SKILL.md) | citylitics | Fetch the failed CI logs of a PR from GCP Cloud Build, asking the human to run `gcloud auth login` when needed. |
+| [`fix-ci`](./skills/citylitics/fix-ci/SKILL.md) | citylitics | Fetch the failed CI logs of a PR from GCP Cloud Build, asking the human to run `gcloud auth login` when needed. |
 | [`explain-change`](./skills/citylitics/explain-change/SKILL.md) | citylitics | Answer a question about changed lines and post the answer as an inline comment on this branch's PR. |
 | [`jira`](./skills/citylitics/jira/SKILL.md) | citylitics | Create and update Jira tickets. |
 | [`playwright`](./skills/citylitics/playwright/SKILL.md) | citylitics | Generate and run Playwright specs for the current PR's Jira scenarios, capturing screenshots, a trace, and annotated before/after side-by-sides, or a before/after table of DB or API evidence when nothing visible changes (never video). |
