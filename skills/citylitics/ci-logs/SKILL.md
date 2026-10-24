@@ -55,4 +55,14 @@ Every failed check gets one entry:
 - **Error:** the first real error and about 20 lines around it. Skip the retries and noise after it.
 - **Log file:** the saved path.
 
-Done when every failed check has an entry. Offer to diagnose or fix. Do not fix anything unprompted.
+### 5. Hand off to a fixer agent
+
+Start one `general-purpose` agent per failed check, all in one message so they run in parallel. Each prompt is self-contained and carries:
+
+- **PR:** number, URL and branch.
+- **Check:** name, link and failed step from the entry.
+- **Error:** the excerpt from the entry, verbatim.
+- **Log file:** the saved path, for further Grep and Read.
+- **Task:** find the root cause, fix it in this checkout, run the failing step locally when possible, then report the cause, the fix and the verification result.
+
+Done when every failed check has an entry and a fixer agent. Relay each agent's result. Commit and push only the fixes it reports as verified.
