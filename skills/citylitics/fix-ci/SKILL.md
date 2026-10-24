@@ -44,6 +44,7 @@ gcloud builds log <BUILD_ID> --project="$PROJECT" > "${TMPDIR:-/tmp}/build-<BUIL
 
 - Take `<BUILD_ID>` from the check link. Never use `gcloud builds list --filter`: the filter runs client-side and pages forever.
 - Save the log to a file, then read it with Grep and Read. Build logs are large.
+- **Vitest logs:** strip ANSI codes (`sed 's/\x1b\[[0-9;]*m//g'`), then grep `FAIL|Failed Tests|Test Files`. Plain `error` matches expected stderr noise from passing tests.
 - A permission error means the account lacks access to the project. Report the error and stop.
 
 ### 4. Report
@@ -63,6 +64,7 @@ Start one `general-purpose` agent per failed check, all in one message so they r
 - **Check:** name, link and failed step from the entry.
 - **Error:** the excerpt from the entry, verbatim.
 - **Log file:** the saved path, for further Grep and Read.
+- **Vitest failure:** compare the failing test with recent source commits (`git log -5 -- <component>`). A source change that was intended makes the test stale: update the test and add a case for the new behavior. Change the source only when the test still states the intended behavior.
 - **Task:** find the root cause, fix it in this checkout, run the failing step locally when possible, then report the cause, the fix and the verification result.
 
 Done when every failed check has an entry and a fixer agent. Relay each agent's result. Commit and push only the fixes it reports as verified.
