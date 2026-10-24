@@ -1,13 +1,13 @@
 ---
 name: fix-ci
-description: Fetch the failed CI/CD logs of a GitHub PR from GCP Cloud Build, from this branch's PR or a PR link. Use when the user asks why CI failed, for build logs, or to debug a red PR check.
+description: Fix a red GitHub PR by fetching its failed GCP Cloud Build logs and handing each failure to a fixer agent, from this branch's PR or a PR link. Use when the user asks to fix CI, why CI failed, for build logs, or to debug a red PR check.
 user-invocable: true
 argument-hint: "[github PR url or number (default: this branch's PR)]"
 ---
 
-# Fetch failed CI logs
+# Fix failed CI
 
-Find each failed check of a PR and return the failing part of its Cloud Build log. With no argument the target is this branch's PR.
+Find each failed check of a PR, extract the failing part of its Cloud Build log, then hand each failure to a fixer agent. With no argument the target is this branch's PR.
 
 ## Steps
 
