@@ -5,12 +5,14 @@ Agent skills, grouped by domain.
 | Skill | Group | What it does |
 | --- | --- | --- |
 | [`address-review`](./skills/citylitics/address-review/SKILL.md) | citylitics | Triage the review comments of this branch's PR, or of a PR or review link: judge each comment, fix the valid ones, commit and push, reply, and resolve the threads. |
+| [`ask-devteam`](./skills/citylitics/ask-devteam/SKILL.md) | citylitics | Check Jira tickets, epics and Confluence PRDs for an answer, then draft the question in #devteam with that context via Slack CLI. |
 | [`fix-ci`](./skills/citylitics/fix-ci/SKILL.md) | citylitics | Fix a red PR: fetch its failed GCP Cloud Build logs and hand each failure to a fixer agent, asking the human to run `gcloud auth login` when needed. |
 | [`explain-change`](./skills/citylitics/explain-change/SKILL.md) | citylitics | Answer a question about changed lines and post the answer as an inline comment on this branch's PR. |
 | [`jira`](./skills/citylitics/jira/SKILL.md) | citylitics | Create and update Jira tickets. |
 | [`playwright`](./skills/citylitics/playwright/SKILL.md) | citylitics | Generate and run Playwright specs for the current PR's Jira scenarios, capturing screenshots, a trace, and annotated before/after side-by-sides, or a before/after table of DB or API evidence when nothing visible changes (never video). |
 | [`playwright-harness`](./skills/citylitics/playwright-harness/SKILL.md) | citylitics | Shared Playwright harness, spec rules and gotchas for the citylitics local stack, read by `playwright` and `repro`. |
 | [`push-fixes`](./skills/citylitics/push-fixes/SKILL.md) | citylitics | Shared rules for committing and pushing fixes to a PR or branch safely, read by `review-pr` and `address-review`. |
+| [`read-devteam-answers`](./skills/citylitics/read-devteam-answers/SKILL.md) | citylitics | Read only the new replies to a #devteam thread, update the PRD and Jira, and draft a thread reply. Safe to rerun. |
 | [`repro`](./skills/citylitics/repro/SKILL.md) | citylitics | Check whether a Jira bug reproduces on the checked-out commit with a throwaway Playwright spec of its expected behaviour, then post the verdict, screenshots, and spec to the ticket. |
 | [`review-pr`](./skills/citylitics/review-pr/SKILL.md) | citylitics | [Reviews the PR, branch, or files in two passes: bugs via a provider skill (default built-in `code-review`) and style via `code-style.md` plus per-repo rules in `repos/`, fixes bugs and style issues, commits, pushes, and prints both as tables without posting to GitHub.] |
 | [`sync-pr`](./skills/citylitics/sync-pr/SKILL.md) | citylitics | Ensure a `.plans/` file exists for the branch, then create/update the PR description. |
