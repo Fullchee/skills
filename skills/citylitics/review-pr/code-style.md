@@ -50,7 +50,7 @@ Generic rules: my personal preferences. They apply to every repo. Repo-specific 
 
 ## Tests
 - Write the least test code that covers the behaviour. Fewer lines and fewer tests is the goal.
-- No duplicate tests. Two tests that differ only in input or expected value become one parametrized test. Flag tests that cover the same branch or assert the same thing.
+- No duplicate tests. Two tests that differ only in input or expected value become one parametrized test. Flag tests that cover the same branch or assert the same thing, including a new test that repeats one already in the module or an existing test file for the same code.
 - Parametrize (`pytest.mark.parametrize`, `it.each`) as much as possible. Give each case an `id` (`pytest.param(..., id="expired_token")`) so a failure names the case.
 - Parametrize on the smallest value that varies. If every case wraps the same shape (`{ user_type: "Sales User" }`), make the case the bare value (`userType: "Sales User"`) and build the object once in the test body.
 - Add a case to an existing test before writing a new test. Move repeated setup into a fixture or a helper.
@@ -58,7 +58,7 @@ Generic rules: my personal preferences. They apply to every repo. Repo-specific 
 - Keep each test readable: one behaviour, a name that states it, and arrange/act/assert in order. No logic (loops, `if`) in the test body. Don't parametrize so far that the test needs branching to work.
 - Mock async tasks and everything outside the project. Never call a real third-party API.
 - Don't test library, framework or other vetted third-party code; test your integration with it.
-- Reuse existing fixtures; add a new fixture when its setup will be reused.
+- Search `conftest.py` files and the test module for an existing fixture before writing setup. Flag new tests that build objects inline (`User.objects.create(...)`, a factory call) that a fixture already provides; use the fixture. Add a new fixture only when its setup will be reused.
 - Mark the module with `pytestmark = pytest.mark.django_db`, not per-test decorators.
 - Group tests in classes (`class TestOwnerList:`) with `endpoint` or `view_name` as class attributes.
 - Resolve URLs with `reverse()`, never hardcoded paths.
