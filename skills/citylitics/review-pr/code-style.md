@@ -50,6 +50,7 @@ Generic rules: my personal preferences. They apply to every repo. Repo-specific 
 
 ## Tests
 - Write the least test code that covers the behaviour. Fewer lines and fewer tests is the goal.
+- Require 100% test coverage of added and changed lines. Flag any new branch, function or component that no test runs (`pytest --cov` or `vitest --coverage` shows it). Fix by adding the smallest test, preferably a new case in an existing parametrized test.
 - No duplicate tests. Two tests that differ only in input or expected value become one parametrized test. Flag tests that cover the same branch or assert the same thing, including a new test that repeats one already in the module or an existing test file for the same code.
 - Parametrize (`pytest.mark.parametrize`, `it.each`) as much as possible. Give each case an `id` (`pytest.param(..., id="expired_token")`) so a failure names the case.
 - Parametrize on the smallest value that varies. If every case wraps the same shape (`{ user_type: "Sales User" }`), make the case the bare value (`userType: "Sales User"`) and build the object once in the test body.
