@@ -16,8 +16,6 @@ Write a handoff document with `/handoff`, then launch a new Claude Code agent in
 
 Invoke the `handoff` skill with the Skill tool. Pass `$ARGUMENTS` through unchanged.
 
-If the Skill tool refuses (`handoff` sets `disable-model-invocation`), read `~/.claude/skills/handoff/SKILL.md` and follow it directly.
-
 Tell it to save the document in the OS temp directory: `$TMPDIR`, else `/tmp`. Never save it in the workspace.
 
 ### 2. Launch a new Claude Code agent

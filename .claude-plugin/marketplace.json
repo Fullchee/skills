@@ -31,7 +31,9 @@
       "description": "Generic skills for Fullchee Zhang",
       "skills": [
         "./skills/generic/explain-diff",
+        "./skills/generic/handoff",
         "./skills/generic/handoff-orca",
+        "./skills/generic/handoff-zed",
         "./skills/generic/todo"
       ]
     }
