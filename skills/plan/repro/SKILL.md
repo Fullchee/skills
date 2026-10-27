@@ -59,13 +59,14 @@ This skill reads tickets with the `jira` skill's `jira.sh`, so install `jira` to
 
 6. **Look.** `Read` the PNG in `$SPEC_DIR/shots/plain/` of every 🐞 and ✅ scenario (for evidence scenes, read the `.json`). A 🐞 shot must show the reported symptom, and a ✅ shot the expected state. A shot that shows neither (a covering modal, a login wall, an error page, a clipped element) is a step 5 problem. Fix it, or make the claim ⚠️.
 
-7. **Publish.** Skip this step when every scenario is ⏭️.
+7. **Publish.**
+   - Run `$SKILL_DIR/scripts/verdict.py <one verdict per scenario>`, e.g. `verdict.py 🐞 ✅ ⏭️`. It prints `VERDICT=`, `LABEL=`, and `PUBLISH=`. On `PUBLISH=no` (every scenario is ⏭️), skip the rest of this step.
    - Write `$SPEC_DIR/repro.md`:
 
      ```markdown
      ### Repro on `<BRANCH>@<sha>` (local stack, <YYYY-MM-DD>)
 
-     **Verdict:** 🐞 Reproduced | ✅ Not reproduced | ⚠️ Inconclusive: <one line on why>
+     **Verdict:** <VERDICT> <LABEL>[: <for ⚠️, one line on why>]
 
      #### 🐞 <scenario title>
 
@@ -78,7 +79,7 @@ This skill reads tickets with the `jira` skill's `jira.sh`, so install `jira` to
      ![<key>](./<key>.png)
      ```
 
-     Write one `####` section per scenario. Show an evidence scene's data in a code block in place of the image. Then list the ⏭️ claims, one line each with its reason. The overall verdict is 🐞 if any scenario is 🐞, ✅ if every in-scope one is ✅, and ⚠️ otherwise.
+     Write one `####` section per scenario. Show an evidence scene's data in a code block in place of the image. Then list the ⏭️ claims, one line each with its reason.
    - Run `$SKILL_DIR/publish.sh $TICKET $SPEC_DIR/repro.md`. It prints `JIRA=` and `ATTACHED=`.
    - It never edits or deletes anything on the ticket. After a `JIRA=failed` that posted no comment, fix the cause and run it once more. A rerun attaches fresh copies of the files.
 
