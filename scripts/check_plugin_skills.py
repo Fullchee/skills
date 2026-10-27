@@ -235,7 +235,8 @@ def readme_blurb_of(readme_text: str, path: str) -> str:
     if not row:
         return ""
     cells = [c.strip() for c in row.strip().strip("|").split(" | ")]
-    return cells[2] if len(cells) >= 3 else ""
+    # Unescape: readme_add_row escapes pipes again when the blurb is reused.
+    return cells[2].replace("\\|", "|") if len(cells) >= 3 else ""
 
 
 def row_sort_key(row: str) -> tuple[str, str]:
@@ -411,8 +412,9 @@ def main(
             plugin_del_skill(plugin_data, old)
             plugin_add_skill(plugin_data, new)
             readme_text = readme_del_row(readme_text, old)
-            final_blurb = blurb or first_sentence(skill_field(new, "description"))
-            readme_text = readme_add_row(readme_text, new, final_blurb)
+            if not readme_row_for(readme_text, new):
+                final_blurb = blurb or first_sentence(skill_field(new, "description"))
+                readme_text = readme_add_row(readme_text, new, final_blurb)
             changed = True
         else:
             declined = True

@@ -1,0 +1,26 @@
+{
+  "name": "fullchee",
+  "owner": {
+    "name": "Fullchee Zhang",
+    "url": "https://github.com/Fullchee"
+  },
+  "plugins": [
+    {
+      "name": "plan",
+      "source": "./",
+      "description": "Plan: tickets, questions, bug repro",
+      "skills": [
+        "./skills/plan/jira",
+        "./skills/plan/todo"
+      ]
+    },
+    {
+      "name": "review",
+      "source": "./",
+      "description": "Review: PR review, feedback, CI fixes",
+      "skills": [
+        "./skills/review/fix-ci"
+      ]
+    }
+  ]
+}
