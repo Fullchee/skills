@@ -424,6 +424,9 @@ cmd_update() {
     echo "$SITE/browse/$key"
 }
 
+# Sourced (by tests): define the functions only.
+[[ ${BASH_SOURCE[0]} == "$0" ]] || return 0
+
 command=${1:-}
 shift || true
 case $command in
