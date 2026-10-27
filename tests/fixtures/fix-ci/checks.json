@@ -1,0 +1,44 @@
+[
+  {
+    "name": "cb-test",
+    "state": "FAILURE",
+    "workflow": "",
+    "link": "https://console.cloud.google.com/cloud-build/builds;region=us-central1/0a1b2c3d-1111-2222-3333-444455556666?project=123456"
+  },
+  {
+    "name": "cb-lint",
+    "state": "ERROR",
+    "workflow": "",
+    "link": "https://console.cloud.google.com/cloud-build/builds/9f8e7d6c-1111-2222-3333-444455556666?project=123456"
+  },
+  {
+    "name": "gha-test",
+    "state": "FAILURE",
+    "workflow": "CI",
+    "link": "https://github.com/o/r/actions/runs/42/job/777"
+  },
+  {
+    "name": "gha-run",
+    "state": "FAILURE",
+    "workflow": "CI",
+    "link": "https://github.com/o/r/actions/runs/43"
+  },
+  {
+    "name": "cb-pending",
+    "state": "FAILURE",
+    "workflow": "",
+    "link": "https://console.cloud.google.com/cloud-build/triggers/edit/abc?project=123456"
+  },
+  {
+    "name": "other",
+    "state": "FAILURE",
+    "workflow": "",
+    "link": "https://ci.example.com/x"
+  },
+  {
+    "name": "ok",
+    "state": "SUCCESS",
+    "workflow": "",
+    "link": "https://github.com/o/r/actions/runs/44"
+  }
+]

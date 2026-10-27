@@ -1,0 +1,298 @@
+import json
+import runpy
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from tests.script_loader import REPO, load_script
+
+fl = load_script("skills/review/fix-ci/scripts/failed_logs.py")
+FIXTURES = REPO / "tests/fixtures/fix-ci"
+CHECKS = json.loads((FIXTURES / "checks.json").read_text())
+CB_REGIONAL, CB_GLOBAL, GHA_JOB, GHA_RUN, TRIGGER, OTHER, OK = CHECKS
+BUILD_REGIONAL = "0a1b2c3d-1111-2222-3333-444455556666"
+BUILD_GLOBAL = "9f8e7d6c-1111-2222-3333-444455556666"
+PR_CHECKS = ("gh", "pr", "checks", "--json", "name,state,link,workflow")
+AUTH = ("gcloud", "auth", "print-access-token")
+PROJECT = ("gcloud", "projects", "describe", "123456", "--format=value(projectId)")
+DESCRIBE = {
+    "status": "FAILURE",
+    "failureInfo": {"detail": "Build step failure"},
+    "steps": [{"id": "setup", "status": "SUCCESS"}, {"id": "test", "status": "FAILURE"}],
+}
+
+
+def fixture(name: str) -> str:
+    return (FIXTURES / name).read_text()
+
+
+def describe_cmd(build: str, *scope: str) -> tuple:
+    return ("gcloud", "builds", "describe", build, "--project=proj", *scope, "--format=json")
+
+
+def log_cmd(build: str, *scope: str) -> tuple:
+    return ("gcloud", "builds", "log", build, "--project=proj", *scope)
+
+
+class FakeRun:
+    """Answers commands from a table; (code, stdout, stderr) per command tuple."""
+
+    def __init__(self, table: dict):
+        self.table = table
+        self.calls: list[tuple] = []
+
+    def __call__(self, cmd):
+        self.calls.append(tuple(cmd))
+        code, out, err = self.table[tuple(cmd)]
+        return subprocess.CompletedProcess(cmd, code, out, err)
+
+
+def ok(out="") -> tuple:
+    return (0, out, "")
+
+
+def fail(err) -> tuple:
+    return (1, "", err)
+
+
+@pytest.fixture
+def fake(monkeypatch):
+    def install(table):
+        f = FakeRun(table)
+        monkeypatch.setattr(fl, "run", f)
+        return f
+
+    return install
+
+
+@pytest.mark.parametrize(
+    ("check", "expected"),
+    [
+        (CB_REGIONAL, {"kind": "cloud_build", "build_id": BUILD_REGIONAL, "project_number": "123456", "region": "us-central1"}),
+        (CB_GLOBAL, {"kind": "cloud_build", "build_id": BUILD_GLOBAL, "project_number": "123456", "region": None}),
+        ({"link": "https://x/cloud-build/builds;region=global/b1?a=1&project=9"}, {"kind": "cloud_build", "build_id": "b1", "project_number": "9", "region": None}),
+        (GHA_JOB, {"kind": "github_actions", "run_id": "42", "job_id": "777"}),
+        (GHA_RUN, {"kind": "github_actions", "run_id": "43", "job_id": None}),
+        (TRIGGER, {"kind": "trigger"}),
+        (OTHER, {"kind": "unknown"}),
+    ],
+)
+def test_classify(check, expected):
+    assert fl.classify(check["link"]) == expected
+
+
+def test_failed_checks_keeps_failure_and_error():
+    assert OK not in fl.failed_checks(CHECKS)
+    assert len(fl.failed_checks(CHECKS)) == len(CHECKS) - 1
+
+
+@pytest.mark.parametrize(
+    ("log", "anchor", "absent"),
+    [
+        # Vitest: skip the stderr "Error:" noise and anchor on FAIL.
+        ("vitest.log", "FAIL src/Button.test.tsx", "RUN"),
+        ("cloud-build.log", "Traceback (most recent call last)", "setup 0"),
+        ("actions.log", "FAILED tests/test_x.py", None),
+    ],
+)
+def test_excerpt_anchors_on_first_real_error(log, anchor, absent):
+    text, index = fl.excerpt(fixture(log))
+    assert index is not None
+    lines = text.splitlines()
+    assert "\x1b" not in text
+    assert anchor in lines[min(index, fl.CONTEXT_BEFORE)]
+    assert len(lines) <= fl.CONTEXT_BEFORE + fl.CONTEXT_AFTER + 1
+    if absent:
+        assert absent not in text
+
+
+@pytest.mark.parametrize(
+    ("lines", "anchor"),
+    [
+        (["vitest run", "x", " Failed Tests 2 ", " FAIL a.test.ts"], 2),
+        (["Test Files  1 failed (1)"], 0),
+    ],
+)
+def test_vitest_anchor_order(lines, anchor):
+    assert fl.anchor_line(lines) == anchor
+
+
+def test_excerpt_without_error_returns_tail():
+    log = "\n".join(f"line {i}" for i in range(50))
+    text, index = fl.excerpt(log)
+    assert index is None
+    assert text.splitlines() == [f"line {i}" for i in range(30, 50)]
+
+
+@pytest.mark.parametrize(
+    ("describe", "step"),
+    [
+        (DESCRIBE, "test"),
+        ({"steps": [{"name": "gcr.io/x", "status": "TIMEOUT"}]}, "gcr.io/x"),
+        ({"steps": [{"id": "a", "status": "SUCCESS"}]}, None),
+        ({}, None),
+    ],
+)
+def test_failed_build_step(describe, step):
+    assert fl.failed_build_step(describe) == step
+
+
+@pytest.mark.parametrize(
+    ("log", "index", "step"),
+    [
+        ("job\tstep\tline\n", None, "job / step"),
+        ("a\tb\tx\nc\td\ty\n", 1, "c / d"),
+        ("no tabs\n", 0, None),
+        ("", None, None),
+    ],
+)
+def test_actions_step(log, index, step):
+    assert fl.actions_step(log, index) == step
+
+
+def test_project_id_is_cached_per_number(fake):
+    f = fake({PROJECT: ok("proj\n")})
+    cache: dict = {}
+    assert fl.project_id("123456", cache) == ("proj", None)
+    assert fl.project_id("123456", cache) == ("proj", None)
+    assert f.calls == [PROJECT]
+
+
+def test_all_kinds_end_to_end(fake, tmp_path):
+    f = fake(
+        {
+            PR_CHECKS: (1, json.dumps(CHECKS), ""),
+            AUTH: ok("token"),
+            PROJECT: ok("proj\n"),
+            describe_cmd(BUILD_REGIONAL, "--region=us-central1"): ok(json.dumps(DESCRIBE)),
+            log_cmd(BUILD_REGIONAL, "--region=us-central1"): ok(fixture("vitest.log")),
+            describe_cmd(BUILD_GLOBAL): ok(json.dumps({"status": "FAILURE", "steps": []})),
+            log_cmd(BUILD_GLOBAL): ok(fixture("cloud-build.log")),
+            ("gh", "run", "view", "--job", "777", "--log-failed"): ok(fixture("actions.log")),
+            ("gh", "run", "view", "43", "--log-failed"): fail("HTTP 404"),
+        }
+    )
+    result, code = fl.collect(None, tmp_path / "logs")
+    assert code == 0
+    assert result["status"] == "failures"
+    assert result["skipped"] == ["cb-pending"]
+    by_name = {e["name"]: e for e in result["checks"]}
+    assert set(by_name) == {"cb-test", "cb-lint", "gha-test", "gha-run", "other"}
+
+    cb = by_name["cb-test"]
+    assert (cb["kind"], cb["build_status"], cb["detail"], cb["failed_step"]) == (
+        "cloud_build", "FAILURE", "Build step failure", "test",
+    )
+    assert Path(cb["log_file"]) == tmp_path / "logs" / f"build-{BUILD_REGIONAL}.log"
+    assert Path(cb["log_file"]).read_text() == fixture("vitest.log")
+    assert "FAIL src/Button.test.tsx" in cb["error_excerpt"]
+
+    assert by_name["cb-lint"]["detail"] is None
+    assert "Traceback" in by_name["cb-lint"]["error_excerpt"]
+
+    gha = by_name["gha-test"]
+    assert gha["failed_step"] == "test / Run pytest"
+    assert gha["log_file"].endswith("job-777.log")
+
+    assert by_name["gha-run"]["fetch_error"] == "HTTP 404"
+    assert by_name["gha-run"]["log_file"] is None
+    assert by_name["other"]["kind"] == "unknown"
+    assert f.calls.count(PROJECT) == 1
+
+
+@pytest.mark.parametrize(
+    "table",
+    [
+        {PROJECT: fail("PERMISSION_DENIED: project")},
+        {PROJECT: ok("proj"), describe_cmd(BUILD_GLOBAL): fail("PERMISSION_DENIED: describe")},
+        {
+            PROJECT: ok("proj"),
+            describe_cmd(BUILD_GLOBAL): ok(json.dumps(DESCRIBE)),
+            log_cmd(BUILD_GLOBAL): fail("PERMISSION_DENIED: log"),
+        },
+    ],
+    ids=["project", "describe", "log"],
+)
+def test_gcloud_errors_are_reported_per_check(fake, tmp_path, table):
+    fake({PR_CHECKS: ok(json.dumps([CB_GLOBAL])), AUTH: ok(), **table})
+    result, code = fl.collect(None, tmp_path)
+    assert code == 0
+    assert result["checks"][0]["fetch_error"].startswith("PERMISSION_DENIED")
+
+
+def test_no_failures(fake, tmp_path):
+    f = fake({PR_CHECKS: ok(json.dumps([OK, TRIGGER]))})
+    assert fl.collect(None, tmp_path) == ({"status": "no_failures", "skipped": ["cb-pending"]}, 0)
+    assert AUTH not in f.calls
+
+
+def test_auth_required_runs_nothing_else(fake, tmp_path):
+    f = fake({PR_CHECKS: ok(json.dumps([CB_GLOBAL])), AUTH: fail("not logged in")})
+    result, code = fl.collect(None, tmp_path)
+    assert code == fl.EXIT_AUTH
+    assert result["status"] == "gcloud_auth_required"
+    assert "! gcloud auth login" in result["message"]
+    assert f.calls == [PR_CHECKS, AUTH]
+
+
+def test_actions_only_skips_gcloud_auth(fake, tmp_path):
+    f = fake(
+        {
+            ("gh", "pr", "checks", "12", "--json", "name,state,link,workflow"): ok(json.dumps([GHA_RUN])),
+            ("gh", "run", "view", "43", "--log-failed"): ok(fixture("actions.log")),
+        }
+    )
+    result, _ = fl.collect("12", tmp_path)
+    assert result["checks"][0]["log_file"] == str(tmp_path / "run-43.log")
+    assert AUTH not in f.calls
+
+
+@pytest.mark.parametrize(("out", "err"), [("", "no pull requests found"), ("not json", "")])
+def test_gh_error(fake, tmp_path, out, err):
+    fake({PR_CHECKS: (1, out, err)})
+    result, code = fl.collect(None, tmp_path)
+    assert code == fl.EXIT_GH_ERROR
+    assert result == {"status": "gh_error", "message": err or out}
+
+
+@pytest.mark.parametrize(("env", "argv", "expected"), [
+    ({"TMPDIR": "ENV"}, [], "ENV"),
+    ({}, [], "/tmp"),
+    ({}, ["--out-dir", "ARG"], "ARG"),
+])
+def test_main_prints_json_and_returns_code(monkeypatch, capsys, tmp_path, env, argv, expected):
+    monkeypatch.delenv("TMPDIR", raising=False)
+    for k, v in env.items():
+        monkeypatch.setenv(k, str(tmp_path / v))
+    seen = {}
+
+    def collect(pr, out_dir):
+        seen["args"] = (pr, out_dir)
+        return {"status": "no_failures", "skipped": []}, 0
+
+    monkeypatch.setattr(fl, "collect", collect)
+    argv = [a if a != "ARG" else str(tmp_path / "ARG") for a in argv]
+    assert fl.main(["7", *argv]) == 0
+    assert json.loads(capsys.readouterr().out)["status"] == "no_failures"
+    want = Path("/tmp") if expected == "/tmp" else tmp_path / expected
+    assert seen["args"] == ("7", want)
+
+
+def test_run_calls_subprocess():
+    assert fl.run(["true"]).returncode == 0
+
+
+def test_script_runs_as_executable():
+    path = REPO / "skills/review/fix-ci/scripts/failed_logs.py"
+    r = subprocess.run([str(path), "--help"], capture_output=True, text=True)
+    assert r.returncode == 0
+    assert "gcloud auth login" in r.stdout
+
+
+def test_dunder_main_exits_with_code(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["failed_logs.py", "--help"])
+    with pytest.raises(SystemExit) as exc:
+        runpy.run_path(str(REPO / "skills/review/fix-ci/scripts/failed_logs.py"), run_name="__main__")
+    assert exc.value.code == 0
