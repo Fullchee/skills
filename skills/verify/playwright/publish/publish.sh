@@ -31,8 +31,8 @@ JIRA_COMMENT_LIMIT=32767
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 skill="$(dirname "$here")"
 cd "$(git rev-parse --show-toplevel)"
-# shellcheck source=../../../plan/jira/scripts/jira-api.sh
-source "$skill/../../plan/jira/scripts/jira-api.sh"
+# shellcheck source=../../jira/scripts/jira-api.sh
+source "$skill/../jira/scripts/jira-api.sh"
 spec_dir="app/frontend/app/tests/pr/$ticket"
 base="$(gh pr view --json baseRefName -q .baseRefName)" || { echo "no PR for this branch" >&2 && exit 1; }
 out="$(mktemp -d)"
