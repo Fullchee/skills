@@ -4,7 +4,6 @@ paths: "**/*.{jsx,tsx}"
 ---
 
 # React
-- Prefer smaller and focused components. Split a component that does too many things.
 - Don't overuse `useEffect`.
 - Keep business and reusable logic in custom hooks.
 - Use refs and state, not `querySelector` or `setTimeout` workarounds.

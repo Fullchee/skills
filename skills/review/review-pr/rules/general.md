@@ -46,4 +46,3 @@ Flag these as possible smells ("possible Feature Envy"), never hard violations. 
 
 ## General
 - Keep files under 800 lines unless there's a good reason.
-- Properly scan and look for a shorter, clearer way to write the same logic, better names, improved code structure and overall keeping the codebase readable, clean and maintainable.
