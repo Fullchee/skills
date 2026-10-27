@@ -30,4 +30,4 @@ Usage: `/update-skill <skill_name> <description of what to change>`
 
 ## Next
 
-End the reply with one recommended next step. Infer it from what just happened and the skills available (name it as a slash command), or say "Done".
+End with one recommendation: "Done", or name the skill to rerun to check the change.

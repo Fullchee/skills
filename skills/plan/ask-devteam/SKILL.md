@@ -57,4 +57,4 @@ Done when `draft_id` is in the state file. Tell the human: open Slack, send the 
 
 ## Next
 
-End the reply with one recommended next step. Infer it from what just happened and the skills available (name it as a slash command), or say "Done".
+After the human sends the draft, the next skill is `/read-devteam-answers <permalink>`.

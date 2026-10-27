@@ -94,4 +94,4 @@ Two branches load extra reference:
 
 ## Next
 
-End the reply with one recommended next step. Infer it from what just happened and the skills available (name it as a slash command), or say "Done".
+End the report with one recommendation: ❌ scenarios → `/diagnosing-bugs`, fix, then rerun; all ✅ → `/review-pr`, then `/sync-pr` to refresh the PR body.

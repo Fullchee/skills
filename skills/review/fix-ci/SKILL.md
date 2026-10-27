@@ -52,4 +52,4 @@ Done when every failed check has an entry and a fixer agent. Relay each agent's 
 
 ## Next
 
-End the reply with one recommended next step. Infer it from what just happened and the skills available (name it as a slash command), or say "Done".
+End with one recommendation: fixes pushed → wait for CI, then `/review-pr` if not yet reviewed, else "recheck CI in about 10 minutes"; a failure the fixers could not verify → name it and the human action needed.

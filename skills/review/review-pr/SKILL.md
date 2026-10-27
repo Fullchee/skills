@@ -114,4 +114,4 @@ Domain docs: <updated <file>, pushed in <short sha> | up to date | none found>
 
 ## Next
 
-End the reply with one recommended next step. Infer it from what just happened and the skills available (name it as a slash command), or say "Done".
+End the report with one recommendation: fixes pushed and the PR body is stale → `/sync-pr`; CI red → `/fix-ci`; reviewers already commented → `/address-review`; Not fixed rows → name the first one to decide; nothing left → "ready to merge".

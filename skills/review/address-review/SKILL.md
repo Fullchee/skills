@@ -98,4 +98,4 @@ A table: thread (`path:line`), reviewer, verdict, action (commit SHA or reason),
 
 ## Next
 
-End the reply with one recommended next step. Infer it from what just happened and the skills available (name it as a slash command), or say "Done".
+End the report with one recommendation: threads left open → name the first one the user must answer; pushed commits → `/fix-ci` if CI is red, else `/sync-pr` if the PR body is stale; all resolved → "ready for re-review".

@@ -109,4 +109,4 @@ Reply with the issue URL and the numbers it links to in one line — for a dupli
 
 ## Next
 
-End the reply with one recommended next step. Infer it from what just happened and the skills available (name it as a slash command), or say "Done".
+The hand-back line ends with one next step: `/handoff` to start a session on this issue, or "back to what you were doing".

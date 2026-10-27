@@ -48,4 +48,4 @@ Answer a reviewer-style question about a range of changed lines. Then post the a
 
 ## Next
 
-End the reply with one recommended next step. Infer it from what just happened and the skills available (name it as a slash command), or say "Done".
+End with one recommendation: if the answer exposed a real bug → fix it, then `/address-review`; else "Done".

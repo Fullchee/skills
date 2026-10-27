@@ -18,4 +18,4 @@ When called by an agent or skill, do not ask the user questions. Pick sensible d
 
 ## Next
 
-End the reply with one recommended next step. Infer it from what just happened and the skills available (name it as a slash command), or say "Done".
+End by telling the user the next step: start the new session and paste the handoff path.
