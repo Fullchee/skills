@@ -28,6 +28,22 @@ Usage: `/update-review-pr <description of what to change>`
    - One bullet, imperative, active voice.
    - Name the signs the agent can see. Say what the fix looks like.
    - Do not name the PR, ticket or files that prompted it.
-6. **Update the README row** for `review-pr` in `<repo>/README.md` only if its behavior or description changed.
-7. **Commit and push** in `<repo>` with a conventional commit (`docs(review-pr): ...`). Stage only the files you changed.
-8. **Report** the change text and the file it went in.
+6. **Mirror it into the write-time rules**, so Claude follows the rule while writing code, not only at review. Edit the mirror file that matches the review file:
+
+   | Review file | Mirror file |
+   |---|---|
+   | `rules/general.md`, `cross-file.md` | `## Coding` bullets in `~/.local/share/chezmoi/dot_config/opencode/AGENTS.md` |
+   | `rules/pytest.md`, `rules/tests.md` | `~/.local/share/chezmoi/dot_claude/rules/tests.md` |
+   | other `rules/<name>.md` | `~/.local/share/chezmoi/dot_claude/rules/<name>.md` (new: copy `paths`, drop `domain` and `exclude`) |
+   | `repos/watrhub-django/<name>.md` | `~/citylitics/django/main/.claude/rules/local/` file with matching `paths` (`antd.md` for antd) |
+
+   - Phrase it as what to write ("Use `items` on `Menu`"), not what to flag. Drop review-only wording: "flag", "only new lines", severity.
+   - Check that the API or pattern exists at the version the repo pins.
+   - Skip the mirror when the rule only makes sense in review, or Claude already writes that way by default. Say so in the report.
+   - Update the mirrored line in place when the change sharpens an existing review rule.
+7. **Update the README row** for `review-pr` in `<repo>/README.md` only if its behavior or description changed.
+8. **Commit and push** with conventional commits, staging only the files you changed (`git commit -- <paths>`):
+   - `<repo>`: `docs(review-pr): ...`.
+   - chezmoi, for a global mirror: a separate `docs(claude): ...` commit. Its pre-commit hook runs `chezmoi apply`, so run `chezmoi diff` first and copy any home-only edits into the source.
+   - The watrhub-django mirror is git-excluded: never commit it.
+9. **Report** the change text, the review file and the mirror file (or why there is none).
