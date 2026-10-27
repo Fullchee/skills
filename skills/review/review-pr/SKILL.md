@@ -38,9 +38,7 @@ Independent reviews of one target, **Bugs**, **Style** and (with a ticket) **Spe
    - It flags a pattern the rest of the codebase uses consistently.
    - It is a nit dressed up as a bigger problem.
 
-   Keep security and data loss findings unless you show the path is unreachable. Put each dismissed finding in the Dismissed table with the reason.
-
-   Then mutation-check the tests, in diff modes when the repo has tests for the changed code. Work in the checkout from step 1 of [push-fixes](../push-fixes/SKILL.md). For each condition the diff adds (up to 5, most important first): copy the file, invert the condition (drop a `not`, swap `and`/`or`, flip a comparison), run the tests for that code, then restore the copy. A mutation that stays green is a Style finding with Type `Tests`: name the missing test case. Done when every finding is kept or dismissed, every chosen mutation ran, and every mutated file is restored.
+   Keep security and data loss findings unless you show the path is unreachable. Put each dismissed finding in the Dismissed table with the reason. Done when every finding is kept or dismissed.
 7. **Fix bugs and style.** Apply every Bug and Style fix, on the target's branch, following step 1 of [push-fixes](../push-fixes/SKILL.md). For `local` and files/dirs, the uncommitted changes are the target: edit in place without stopping.
    - Fix bugs first, then style, so each gets its own commit. Add or update a test for each bug fix when the repo has tests for that code. Keep test code minimal: add a case to an existing parametrized test before writing a new test, and never duplicate an existing test.
    - A fix that needs a judgement call (unclear intent, a product decision, a large redesign, or a change to public behaviour beyond the bug): leave it, and put it in the Not fixed table with `⚠️ Not fixed: <reason>` and the suggested code in Fix.
