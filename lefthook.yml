@@ -8,3 +8,14 @@ pre-commit:
         - ".claude-plugin/marketplace.json"
         - "README.md"
       run: uv run scripts/check_plugin_skills.py
+    pytest:
+      glob:
+        - "skills/**"
+        - "scripts/**"
+        - "tests/**"
+      run: uv run pytest -q
+    node-test:
+      glob:
+        - "skills/**/*.ts"
+        - "tests/**/*.test.ts"
+      run: node --test "tests/**/*.test.ts"

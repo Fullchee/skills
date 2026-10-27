@@ -19,3 +19,5 @@ Single-context layout (`CONTEXT.md` + `docs/adr/` at root). See `docs/agents/dom
 ## Failure log
 
 - Source `jira-api.sh` from bash (`bash -c 'source …'`), never zsh: its `local path` overwrites zsh's `$path` and so `PATH`.
+- Force-add new files under `skills/build/` (`git add -f`): the global gitignore's `build/` hides them.
+- Put each skill's scripts in its own `scripts/` folder (stdlib-only Python or bash) and their tests in root `tests/`, loaded with `tests/script_loader.py`; run `mise run test`.
