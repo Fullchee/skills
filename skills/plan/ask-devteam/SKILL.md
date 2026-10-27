@@ -44,11 +44,13 @@ Show the draft to the user and apply their edits.
 ### 4. Create the draft and save state
 
 ```bash
-slackcli messages draft --recipient-id="#devteam" --message-file - --json <<'MSG'
+slackcli messages draft --recipient-id="#devteam" --message-file - --json <<'MSG' |
 …
 MSG
+  python3 ../read-devteam-answers/scripts/thread_state.py create --draft-json - --question "<question line>" \
+    [--ticket <KEY>]... [--epic <KEY>]... [--prd <URL>]...
 ```
 
-Write the state file with `draft_id`, `channel_id`, the question, the links from step 1 and `thread_ts` empty. Slack gives a draft no timestamp, so the thread link appears only after the human sends it.
+It writes the state file with `draft_id`, `channel_id`, the question, the links from step 1 and `thread_ts` empty, and prints `STATE_FILE=<path>`. Slack gives a draft no timestamp, so the thread link appears only after the human sends it.
 
 Done when `draft_id` is in the state file. Tell the human: open Slack, send the draft, then run `/read-devteam-answers <permalink of the sent message>`.

@@ -16,24 +16,28 @@ State file format: [../ask-devteam/state.md](../ask-devteam/state.md). Every Sla
 
 ### 1. Find the thread state
 
-- **Permalink given:** take `channel_id` from `/archives/<C…>/` and `thread_ts` from the `thread_ts=` query value, else from `p<digits>` (`p1712345678123456` is `1712345678.123456`). Open `~/.local/state/devteam-threads/<channel_id>-<thread_ts>.json`.
-- **First run after sending:** the file is named `<channel_id>-draft-<draft_id>.json`. Match it by `question` against the thread's first line, set `thread_ts` and `permalink`, and rename it.
-- **No argument:** one file in the folder: use it. Several: list their `question` lines and ask which.
-- **No file** (question asked outside the skill): create one from the thread and search Jira and Confluence as `ask-devteam` step 1 does.
+```bash
+python3 scripts/thread_state.py find [<permalink>]
+```
+
+- **Exit 0:** `STATE_FILE=<path>`. On the first run after sending, it already matched the draft file by `question` and renamed it.
+- **Exit 3:** several files match. Show their `question` lines and ask which.
+- **Exit 4:** no file (question asked outside the skill). Run `python3 scripts/thread_state.py create --permalink <permalink> --question "<first line>"`, then search Jira and Confluence as `ask-devteam` step 1 does.
+- **Exit 2:** not a Slack message link. Ask for the thread permalink.
 
 ### 2. Read only what is new
 
 ```bash
-slackcli conversations read <C…> --thread-ts=<ts> --oldest=<last_ts> --exclude-self --json --fields ts,user,text,reply_count
+python3 scripts/thread_state.py read <STATE_FILE>
 ```
 
-- First run: omit `--oldest`.
-- Keep `--exclude-self`; read your own messages only if a reply quotes them.
-- Resolve unknown `user` ids once with `slackcli search people`, then store them in `users`.
-- No new messages: report "no new replies since <time>", leave state alone and stop.
-- `has_more` true: repeat with `--oldest=<next_oldest>` until false.
+It reads every page after `last_ts`, without your own messages, and prints `messages`, `users` (id to name) and `newest_ts`.
 
-Done when every message after `last_ts` is read.
+- **`status` "no new replies since …":** report it, leave state alone and stop.
+- Read your own messages only if a reply quotes them.
+- An id in neither the output `users` nor the state `users`: look it up once with `slackcli search people`.
+
+Done when the output is read.
 
 ### 3. Extract decisions
 
@@ -74,6 +78,16 @@ Show the draft and apply edits before creating it.
 
 ### 6. Save state
 
-Set `last_ts` to the newest message read, append a digest line, update `users`, `decisions`, `open`, and store the new `draft_id`. A draft from the previous run that was never sent: `slackcli messages delete-draft <Dr…>` first, so the thread holds one draft.
+```bash
+python3 scripts/thread_state.py save <STATE_FILE> <<'JSON'
+{"newest_ts": "<from step 2>", "digest": "<one line for this batch>", "draft_id": "<Dr… from step 5>",
+ "users": {<step 2 users plus lookups>}, "decisions": [{"text": …, "by": …, "ts": …, "written_to": […]}], "open": [<full new list>]}
+JSON
+```
+
+Decisions merge by `text`, so send only new or changed ones. `open` replaces the old list.
+
+- **`UNSENT_DRAFT_ID=<Dr…>`:** the previous draft was never sent. Run `slackcli messages delete-draft <Dr…> --yes`, so the thread holds one draft.
+- **`DIGEST_OVER_LIMIT`:** merge the oldest lines and save again with `"digest": [<10 lines or fewer>]`.
 
 Done when `last_ts` moved and every decision has a `written_to` entry or an `open` entry. Tell the human: send the draft in Slack, then rerun this skill when replies arrive.
