@@ -23,7 +23,7 @@ Usage: `/update-skill <skill_name> <description of what to change>`
    - One bullet, imperative, active voice.
    - Name the signs the agent can see. Say what the fix looks like.
    - Do not name the PR, ticket or files that prompted it.
-6. **`review-pr` only:** a rule for every repo goes in `code-style.md`. A rule for one repo goes in `repos/<repo-name>.md`.
+6. **`review-pr` only:** a rule for every repo goes in the `rules/` file whose `paths` cover the files it applies to. A rule for one repo goes in `repos/<repo-name>/`. A rule that needs every changed file at once goes in `cross-file.md`. A new rule file needs `paths` frontmatter, plus `domain` when it belongs to the backend or frontend bucket; add a case to `tests/test_review_pr_route_rules.py`.
 7. **Update the README row** in `<repo>/README.md` only if the skill's behavior or description changed.
 8. **Commit and push** in `<repo>` with a conventional commit (`docs(<skill_name>): ...`). Stage only the files you changed.
 9. **Report** the change text and the file it went in.
