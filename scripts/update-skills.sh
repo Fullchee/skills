@@ -12,8 +12,8 @@ if [ -n "$(git -C "$(dirname "$0")" rev-list '@{u}..HEAD' 2>/dev/null)" ]; then
 fi
 
 # `add` installs skills created since the last run; `update` only refreshes installed ones.
-pnpx skills add Fullchee/skills -g -s '*' -a '*' -y
-pnpx skills update -g
+pnpx skills add Fullchee/skills --global --skill '*' --agent '*' --yes
+pnpx skills update --global
 chezmoi add "$HOME/.agents/.skill-lock.json"
 [ -z "$(tail -c1 "$lock")" ] || echo >> "$lock"
 git -C "$src" add dot_agents/dot_skill-lock.json
