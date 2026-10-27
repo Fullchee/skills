@@ -1,6 +1,6 @@
 ---
 name: review-pr
-description: Review a PR, branch, local diff or files/dirs in two independent passes, bugs (a provider review skill, default the built-in /code-review) and code style (generic [code-style.md](code-style.md) plus repo rules in [repos/](repos/)). Fixes the bug and style findings, commits and pushes them, posts one summary comment on the PR (plus a short quote reply when given a PR comment URL), then prints the fixed findings as two tables and any unfixed ones in a third; posts no other reviews or comments to GitHub. Use when asked to review a PR, a branch, local changes or specific files.
+description: Review a PR, branch, local diff or files/dirs in independent passes, bugs (a provider review skill, default the built-in /code-review), code style (generic [code-style.md](code-style.md) plus repo rules in [repos/](repos/)) and, when a Jira ticket exists, spec. Verifies findings, fixes the real ones, commits and pushes them, posts one summary comment on the PR (plus a short quote reply when given a PR comment URL), then prints the fixed findings as two tables, unfixed ones in a third and dismissed ones in a fourth; posts no other reviews or comments to GitHub. Use when asked to review a PR, a branch, local changes or specific files.
 user-invocable: true
 argument-hint: "[PR number | PR comment URL | branch | local | <files/dirs>...] [--provider <skill> (default: code-review)] [--base <branch>]"
 metadata:
@@ -9,7 +9,7 @@ metadata:
 
 # Review PR
 
-Two independent reviews of one target, **Bugs** and **Style**. Fixed findings are printed as two tables; unfixed ones go in a separate third table. Style rules live next to this file; never restate them here. [code-style.md](code-style.md) holds the generic rules (my personal preferences) and applies to every repo. [repos/](repos/) holds one file per repo (`repos/<repo-name>.md`, e.g. [repos/watrhub-django.md](repos/watrhub-django.md)) with rules that apply only to that repo. Bug and style findings are both fixed, committed and pushed to the target's branch. Post nothing to GitHub beyond the push and the comments in step 9 (the summary comment, and the quote reply only when a comment URL was given). No reviews or inline comments.
+Independent reviews of one target, **Bugs**, **Style** and (with a ticket) **Spec**. Fixed findings are printed as two tables; unfixed ones go in a separate third table and dismissed ones in a fourth. Style rules live next to this file; never restate them here. [code-style.md](code-style.md) holds the generic rules (my personal preferences) and applies to every repo. [repos/](repos/) holds one file per repo (`repos/<repo-name>.md`, e.g. [repos/watrhub-django.md](repos/watrhub-django.md)) with rules that apply only to that repo. Bug and style findings are both fixed, committed and pushed to the target's branch. Post nothing to GitHub beyond the push and the comments in steps 10 and 11 (the summary comment, and the quote reply only when a comment URL was given). No reviews or inline comments.
 
 ## Steps
 
@@ -23,16 +23,30 @@ Two independent reviews of one target, **Bugs** and **Style**. Fixed findings ar
    - Nothing to review: print `Nothing to review.` and stop.
 2. **Resolve the provider.** `--provider`, else the built-in `code-review`; any installed review skill works (e.g. `mattpocock-skills:code-review`). An explicit provider that isn't installed: stop and say so. Default unavailable (e.g. Copilot): the Bugs pass reviews the target itself for correctness only (logic errors, edge cases, security, data loss, broken tests), with no style comments; that rule covers this pass only.
 3. **Get ticket context.** Find the Jira ticket ID (pattern `[A-Z]+-[0-9]+`) in the branch name or PR title and fetch its summary and description. None found: continue without it.
-4. **Run both passes in parallel**, each in its own sub-agent, each given the target, base, head SHA and ticket context.
-   - **Bugs:** call the provider skill with step 1 target in a form it accepts and ticket context, and tell it to return findings only, not post them.
-   - **Style:** check added and changed lines (files/dirs: every line) against [code-style.md](code-style.md), plus the repo file `repos/<repo-name>.md` when one matches the target repo's name (`gh repo view --json nameWithOwner`, else the `origin` remote; match the part after `/`, case-insensitive; no match: generic rules only). Repo rules win when they conflict with a generic rule. Each finding gives the exact line and says what's wrong at that line, why it matters and the fix. For test files, apply the Tests rules strictly: look for duplicate or near-duplicate tests, tests that should be one parametrized test, and tests that add no coverage, and propose the shorter, readable version. Also flag (never fix) a PR that moves or renames a file and edits it heavily enough that git no longer shows it as a rename: suggest a move-only PR first, then the edits.
-5. **Merge.** In diff modes, drop findings on unchanged lines. Report each problem once: a bug goes in Bugs even if a rule also covers it; provider findings about standards go in Style. One Style row per problem, listing every location.
-6. **Fix bugs and style.** Apply every Bug and Style fix, on the target's branch, following step 1 of [push-fixes](../push-fixes/SKILL.md). For `local` and files/dirs, the uncommitted changes are the target: edit in place without stopping.
+4. **Run the passes in parallel**, each in its own sub-agent, each given the target, base, head SHA and ticket context.
+   - **Bugs:** call the provider skill with step 1 target in a form it accepts and ticket context, and tell it to return findings only, not post them. Also tell it to:
+     - Look past the diff, where grep stops: callers, API response shapes, DB columns, feature flags and code a few calls downstream.
+     - Ask whether each change fixes the cause or hides a symptom: a guard that masks a broken invariant, a retry that hides a broken contract.
+     - Ask what happens if an operation runs twice, or a previous run crashed halfway.
+     - Name the one fact the change's safety depends on, and prove it with a small script or test that runs the real code. If it can't, mark it unproven.
+   - **Spec:** only with ticket context. Compare the diff with the ticket and report requirements that are missing or partly done, behaviour nobody asked for, and requirements built wrong. Quote the ticket line for each finding.
+   - **Style:** check added and changed lines (files/dirs: every line) against [code-style.md](code-style.md), plus the repo file `repos/<repo-name>.md` when one matches the target repo's name (`gh repo view --json nameWithOwner`, else the `origin` remote; match the part after `/`, case-insensitive; no match: generic rules only). Repo rules win when they conflict with a generic rule. Skip anything a linter or formatter in the repo already enforces. Each finding gives the exact line and says what's wrong at that line, why it matters and the fix. For test files, apply the Tests rules strictly: look for duplicate or near-duplicate tests, tests that should be one parametrized test, and tests that add no coverage, and propose the shorter, readable version. Also flag (never fix) a PR that moves or renames a file and edits it heavily enough that git no longer shows it as a rename: suggest a move-only PR first, then the edits.
+5. **Merge.** In diff modes, drop findings on unchanged lines. Report each problem once: a bug goes in Bugs even if a rule also covers it; provider findings about standards go in Style. Spec findings go in Bugs with Type `Spec`, except behaviour nobody asked for, which goes in Not fixed: removing it is a product decision. One Style row per problem, listing every location.
+6. **Verify findings.** Every kept finding becomes a commit, so check each one against the code first. Dismiss a finding when:
+   - It describes a failure no caller can reach. Trace the call sites; keep it only when a real path leads there.
+   - It is a preference ("I would do it differently") with no concrete problem.
+   - It flags a pattern the rest of the codebase uses consistently.
+   - It is a nit dressed up as a bigger problem.
+
+   Keep security and data loss findings unless you show the path is unreachable. Put each dismissed finding in the Dismissed table with the reason.
+
+   Then mutation-check the tests, in diff modes when the repo has tests for the changed code. Work in the checkout from step 1 of [push-fixes](../push-fixes/SKILL.md). For each condition the diff adds (up to 5, most important first): copy the file, invert the condition (drop a `not`, swap `and`/`or`, flip a comparison), run the tests for that code, then restore the copy. A mutation that stays green is a Style finding with Type `Tests`: name the missing test case. Done when every finding is kept or dismissed, every chosen mutation ran, and every mutated file is restored.
+7. **Fix bugs and style.** Apply every Bug and Style fix, on the target's branch, following step 1 of [push-fixes](../push-fixes/SKILL.md). For `local` and files/dirs, the uncommitted changes are the target: edit in place without stopping.
    - Fix bugs first, then style, so each gets its own commit. Add or update a test for each bug fix when the repo has tests for that code. Keep test code minimal: add a case to an existing parametrized test before writing a new test, and never duplicate an existing test.
    - A fix that needs a judgement call (unclear intent, a product decision, a large redesign, or a change to public behaviour beyond the bug): leave it, and put it in the Not fixed table with `⚠️ Not fixed: <reason>` and the suggested code in Fix.
-   - No findings: skip to step 8.
-7. **Commit and push.** Make one commit for bug fixes (`fix(<scope>): apply review-pr bug fixes`, bug numbers in the body) and one for style fixes (`style(<scope>): apply review-pr style fixes`, the fixed problems in the body), staging only the files you fixed (`git add <files>`) for each. Then commit and push as [push-fixes](../push-fixes/SKILL.md) steps 2–4 say. Report a failed push in the Bugs and Style headings. Done when the fix commits are on the remote branch or the reason it isn't is recorded.
-8. **Update domain docs.** Only for targets with a diff (not files/dirs). Find the `CONTEXT.md` files that cover the changed code: the root one, or the per-context ones listed in `CONTEXT-MAP.md` (see `docs/agents/domain.md`). Check the diff against them, and fix any of these:
+   - No findings: skip to step 9.
+8. **Commit and push.** Make one commit for bug fixes (`fix(<scope>): apply review-pr bug fixes`, bug numbers in the body) and one for style fixes (`style(<scope>): apply review-pr style fixes`, the fixed problems in the body), staging only the files you fixed (`git add <files>`) for each. Then commit and push as [push-fixes](../push-fixes/SKILL.md) steps 2–4 say. Report a failed push in the Bugs and Style headings. Done when the fix commits are on the remote branch or the reason it isn't is recorded.
+9. **Update domain docs.** Only for targets with a diff (not files/dirs). Find the `CONTEXT.md` files that cover the changed code: the root one, or the per-context ones listed in `CONTEXT-MAP.md` (see `docs/agents/domain.md`). Check the diff against them, and fix any of these:
    - A new domain term the code uses that is missing from the glossary.
    - A renamed or redefined term whose entry is now wrong.
    - A glossary entry that contradicts the code, or a synonym the glossary says to avoid.
@@ -44,18 +58,18 @@ Two independent reviews of one target, **Bugs** and **Style**. Fixed findings ar
    - Write an ADR only when the change is hard to reverse, surprising without context and a real trade-off; otherwise skip it.
    - Create a file only when there is something to write.
 
-   No `CONTEXT.md` and nothing to add, or the diff changes no domain language: skip. Commit with `docs(<scope>): update CONTEXT.md` and push the same way as step 7 (same worktree rules, no force push).
-9. **Comment on the PR.** Only when the target is a PR and at least one fix was made. Post one comment with `gh pr comment <number> --body-file <file>`, after the push, in plain words:
+   No `CONTEXT.md` and nothing to add, or the diff changes no domain language: skip. Commit with `docs(<scope>): update CONTEXT.md` and push the same way as step 8 (same worktree rules, no force push).
+10. **Comment on the PR.** Only when the target is a PR and at least one fix was made. Post one comment with `gh pr comment <number> --body-file <file>`, after the push, in plain words:
    - Say that you ran `/review-pr` on this PR.
    - Say that you fixed the bugs and style issues it found, with the counts and the short SHAs of the fix commits.
    - Say how many findings you did not fix and why, if any. Never claim "all fixed" when the Not fixed table has rows.
    - Commits not pushed: say so and skip the "fixed" claim.
    - No fixes made, or the target is not a PR: post nothing.
-10. **Quote reply.** Only when there is a valid source comment. Post one short comment with `gh pr comment <number> --body-file <file>`, even when no fixes were made:
+11. **Quote reply.** Only when there is a valid source comment. Post one short comment with `gh pr comment <number> --body-file <file>`, even when no fixes were made:
     - Start with the source comment quoted: `> @<author> <body>` (every line prefixed with `> `, trimmed to about 5 lines), then the source URL.
     - Below it, reply in 1 to 3 plain sentences: what the review found about that comment's point, and the fix commit SHA if one covers it. Say plainly if the comment is not a problem, with the reason.
     - Do not repeat the summary comment or the tables.
-11. **Report.** Print the tables in the format below, so every bug and style issue found is shown. Fixed rows go in Bugs and Style, unfixed rows only in Not fixed. Post nothing else, even for a PR.
+12. **Report.** Print the tables in the format below, so every bug and style issue found is shown. Fixed rows go in Bugs and Style, unfixed rows only in Not fixed, dismissed rows only in Dismissed. Post nothing else, even for a PR.
 
 ## Output format
 
@@ -81,12 +95,18 @@ Domain docs: <updated <file>, pushed in <short sha> | up to date | none found>
 | # | Severity | Type | What's wrong | Why it's wrong | Reason not fixed | Suggested fix | File |
 |---|---|---|---|---|---|---|---|
 | B2 | High | Product decision | Report totals ignore archived items | Customers may see wrong numbers | Unclear if archived items should count | `Item.objects.filter(archived=False)` | [app/x/reports.py:30](zed://file/Users/me/repo/app/x/reports.py:30) |
+
+### Dismissed (<count>)
+| # | Type | Finding | Reason dismissed | File |
+|---|---|---|---|---|
+| B3 | Null handling | `user` may be `None` | Both callers pass a logged in user | [app/x/services.py:12](zed://file/Users/me/repo/app/x/services.py:12) |
 ````
 
 - Severity, by customer impact: `High` must be fixed before merge, `Medium` should be fixed, `Low` optional (e.g. tracking only).
 - Verdict: `Changes needed` if any Not fixed row is `High`, else `Ready to merge`.
 - Bugs and Style hold only fixed rows. Never put an unfixed row there. Start each Fix with `Fixed:`.
 - Not fixed: one table for both kinds, bugs first, keeping the B/S numbers. Start Reason not fixed with `⚠️ Not fixed:` (keep the emoji). Omit the table when everything was fixed.
+- Dismissed: one table for both kinds, keeping the B/S numbers. Omit it when nothing was dismissed.
 - Counts in the Bugs and Style headings are fixed rows only. A kind with no fixed rows: omit its table.
 - Bugs: most severe first. Style: grouped by file.
 - Important: Plain words, no jargon, no verbose explanations, simple language, No dashes "-" (outside code), Don't make the length too long. Assume the reader has no context.

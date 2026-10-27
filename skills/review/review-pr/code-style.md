@@ -5,7 +5,7 @@ Generic rules: my personal preferences. They apply to every repo. Repo-specific 
 ## Python
 - Docstrings use the Google format, stay to one line, and are omitted for self-explanatory code. Add more only for a non-obvious *why*, never to restate *what* the code does.
 - Type hints also go on non-obvious variable assignments.
-- No new `Any` (`typing.Any`, `Any` in annotations, casts to `Any`); use the precise type (`TypedDict`, `Protocol`, a generic, `object` or a union). A new `Any` often comes with a `# noqa`: flag that too.
+- No new `Any` (`typing.Any`, `Any` in annotations, casts to `Any`); use the precise type (`TypedDict`, `Protocol`, a generic, `object` or a union).
 - Write `X | None`, not `Optional[X]`, and drop the `Optional` import if it's now unused.
 - Use keyword-only arguments (`def item_buy(*, item, user)`) when a function takes more than one argument.
 - Use `django.utils.timezone` for datetime operations, `datetime.timezone.utc` for UTC and `zoneinfo` for other timezones.
@@ -126,6 +126,10 @@ Generic rules: my personal preferences. They apply to every repo. Repo-specific 
 - Comment only as a last resort. Never explain *what* the code does; explain what the code can't say: reasoning, caveats, side effects.
 - Remove outdated, redundant or unnecessary comments.
 
+## Lint suppressions
+- Flag every new `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `# noqa`, `# type: ignore` and similar. Fix the code the rule caught instead.
+- Keep a suppression only when its rule is style-only or wrong for that line, with a comment that says why.
+
 ## Naming
 - Booleans read as questions (`is_active`, `hasAccess`).
 - Use one word per concept across the codebase, and never one word for two concepts.
@@ -140,6 +144,21 @@ Generic rules: my personal preferences. They apply to every repo. Repo-specific 
 - If a shared helper needs a flag for each caller, rethink the boundary.
 - Flag over-engineering: an abstraction built before a second caller needs it. Signs: a new shared component, hook or file with one caller; a slot or prop (`children`, a render prop, a widened `ReactNode` type) that only one caller fills, always with the same value; a new file for a few lines of layout. Propose the simpler version: keep it local to the one caller (a private component or inline code in the same file) and extract when a second caller appears. Judge by what the reader must follow: if reading the call site means opening extra files to see what renders, flag it.
 - Code should be robust, but treat over-defensive code as a red flag. Unnecessary checks and guards (e.g., `if x is not None` before every use, object existence checks) can indicate design issues.
+- A new `if` added to an unrelated flow is a design problem, not a nit. Move the logic into its own function, state or module.
+- The same `if` or `switch` on the same value at several sites means a missing map or dispatcher. Replace them with one that every site shares.
+- A refactor must cut the number of concepts a reader holds. Moving the same logic somewhere new is not simpler. Prefer the version where whole branches, modes or layers disappear.
+- Reuse the existing helper instead of writing a near-copy. Keep feature logic in the module that owns it, out of shared modules.
+- A silent fallback (`?? default`, `or {}`, an `except` that returns `None`) that hides an unclear invariant: make the type or boundary explicit instead.
+- A new API that keeps the old one alive: move every caller in the same PR and delete the old path, unless outside consumers still need it.
+- Delete code the change leaves unused: functions, components, constants, imports.
+
+### Code smells
+Flag these as possible smells ("possible Feature Envy"), never hard violations. A repo rule that endorses the pattern wins.
+- **Feature Envy**: a function that uses another object's data more than its own. Move it onto that data.
+- **Data Clumps**: the same few fields or arguments that keep travelling together. Bundle them into one type.
+- **Primitive Obsession**: a string or number standing in for a domain concept. Give the concept its own small type.
+- **Shotgun Surgery**: one logical change that forces edits across many files. Gather what changes together into one module.
+- **Message Chains**: long `a.b().c().d()` navigation. Hide the walk behind one method on the first object.
 
 ## General
 - Keep files under 800 lines unless there's a good reason.
