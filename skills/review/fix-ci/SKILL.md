@@ -49,3 +49,7 @@ Start one `general-purpose` agent per failed check, all in one message so they r
 - **Task:** find the root cause, fix it in this checkout, run the failing step locally when possible, then report the cause, the fix and the verification result.
 
 Done when every failed check has an entry and a fixer agent. Relay each agent's result. Commit and push only the fixes it reports as verified.
+
+## Next
+
+End with one recommendation: fixes pushed → wait for CI, then `/review-pr` if not yet reviewed, else "recheck CI in about 10 minutes"; a failure the fixers could not verify → name it and the human action needed.

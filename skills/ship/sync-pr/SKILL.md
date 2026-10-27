@@ -94,3 +94,7 @@ gh pr edit --title "<title>" --body-file <tmp>/body.md
 ```
 
 `restore-demo` puts back the old demo verbatim (replacing a rewritten one, or at its old position if dropped), removes a demo the old body never had, and makes the first line `# <title>`. `$SKILL_DIR/scripts/pr_helpers.py extract-demo < <tmp>/old.md` prints just the saved demo, to check by eye.
+
+## Next
+
+End with one recommendation: `/review-pr` if the PR is unreviewed, `/address-review` if reviewers commented, else "Done".

@@ -91,3 +91,7 @@ Decisions merge by `text`, so send only new or changed ones. `open` replaces the
 - **`DIGEST_OVER_LIMIT`:** merge the oldest lines and save again with `"digest": [<10 lines or fewer>]`.
 
 Done when `last_ts` moved and every decision has a `written_to` entry or an `open` entry. Tell the human: send the draft in Slack, then rerun this skill when replies arrive.
+
+## Next
+
+End with one recommendation: open decisions → rerun this skill when replies arrive; all decisions written → `/jira` to update the ticket, or `/tdd` to build.

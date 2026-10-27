@@ -111,3 +111,7 @@ Domain docs: <updated <file>, pushed in <short sha> | up to date | none found>
 - Important: Plain words, no jargon, no verbose explanations, simple language, No dashes "-" (outside code), Don't make the length too long. Assume the reader has no context.
 - Type: a short category for the problem (e.g. `Data integrity`, `Error handling`, `Naming`). The What's wrong column holds only the problem, with no path.
 - File is the right-most column. Make each location a clickable link with `$SKILL_DIR/scripts/review_helpers.py link <path> <line>`, run inside the target repo, where `<path>` is from the repo root. It prints `[path:line](zed://file/<abs repo root>/<path>:<line>)`. One link per location, separated by `, `, each with the full path. No GitHub permalinks.
+
+## Next
+
+End the report with one recommendation: fixes pushed and the PR body is stale → `/sync-pr`; CI red → `/fix-ci`; reviewers already commented → `/address-review`; Not fixed rows → name the first one to decide; nothing left → "ready to merge".

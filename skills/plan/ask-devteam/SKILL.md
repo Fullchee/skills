@@ -54,3 +54,7 @@ MSG
 It writes the state file with `draft_id`, `channel_id`, the question, the links from step 1 and `thread_ts` empty, and prints `STATE_FILE=<path>`. Slack gives a draft no timestamp, so the thread link appears only after the human sends it.
 
 Done when `draft_id` is in the state file. Tell the human: open Slack, send the draft, then run `/read-devteam-answers <permalink of the sent message>`.
+
+## Next
+
+After the human sends the draft, the next skill is `/read-devteam-answers <permalink>`.

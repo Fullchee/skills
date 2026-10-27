@@ -115,3 +115,7 @@ Collect attachments: every `--file <path>` in `$ARGUMENTS`, plus every context f
 Links: the script links every `DEV-N` key, `/browse/` URL and Confluence URL in the draft. Pass `--link <KEY>` or `--confluence <URL>` only for ones cited in `$ARGUMENTS` or the conversation but not in the draft; better, add them to References.
 
 The script handles the DEV project, story points, automation settling, the `[I#C#]` title placeholder, self-assignment, attachments and links. Before writing, it rejects a draft that breaks its template, a Story title whose `[Tag#]` isn't in the epic, or a P3/Improvement title without `[I#C#]` — fix what it lists and rerun. After writing, it fails if any `<details>` didn't become a collapsed expand. Relay its output to the user: the ticket URL, story points, any old → new title, the verified expand count, and any warning or error.
+
+## Next
+
+End the reply with one recommended next skill, named with its slash command: bug ticket → `/repro <ticket>` to confirm the bug; improvement or story → `/tdd` to build it test-first, or `/handoff` to start a fresh session on it.
