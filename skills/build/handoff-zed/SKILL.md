@@ -18,35 +18,20 @@ Invoke the `handoff` skill with the Skill tool. Pass `$ARGUMENTS` through unchan
 
 Tell it to save the document in the OS temp directory: `$TMPDIR`, else `/tmp`. Never save it in the workspace.
 
-### 2. Open a new Zed agent thread
+### 2. Open Zed and copy the path
 
-Resolve the saved file to an absolute path. Open a `zed://agent` URL with a URL-encoded prompt.
-
-Name the variable `doc_path`. Never name it `path`: in zsh, `path` is tied to `$PATH`, so assigning it makes `jq`, `open` and `pbcopy` "command not found". Use the same name in step 3.
+Resolve the saved file to an absolute path, then run:
 
 ```bash
-prompt="Read $doc_path and continue the work it describes."
-url="zed://agent?prompt=$(jq -rn --arg p "$prompt" '$p | @uri')"
-open "$url"        # macOS
-xdg-open "$url"    # Linux
+$SKILL_DIR/scripts/open-zed.sh "$doc_path"
 ```
 
-Zed focuses the agent panel and starts a new thread with the prompt in the message box. It does not send the prompt — the user presses Enter. The URL does not select an agent, so the thread uses the agent Zed picks by default.
+`$SKILL_DIR` is this skill's base directory. Name the variable `doc_path`, never `path`: in zsh, `path` is tied to `$PATH`.
 
-If the open command fails, say so and continue.
+It prints the path on the first line, then `OPENED=` and `COPIED=`. Each is `yes`, or `no` with the reason. A `no` never stops it.
 
-### 3. Copy the absolute path
+Zed focuses the agent panel and starts a new thread with the prompt in the message box. It does not send the prompt: the user presses Enter. The URL does not select an agent, so the thread uses the agent Zed picks by default.
 
-Copy the path as a fallback, without a trailing newline:
+### 3. Hand back
 
-| OS | Command |
-| --- | --- |
-| macOS | `printf %s "$doc_path" \| pbcopy` |
-| Linux (Wayland) | `printf %s "$doc_path" \| wl-copy` |
-| Linux (X11) | `printf %s "$doc_path" \| xclip -selection clipboard` |
-
-Verify on macOS with `pbpaste`. If no clipboard tool exists, say so and print the path.
-
-### 4. Hand back
-
-Reply with the absolute path on the first line. Then tell the user to press Enter in the new Zed thread, and that the path is on the clipboard.
+Reply with the absolute path on the first line. Then tell the user to press Enter in the new Zed thread, and that the path is on the clipboard. For each `no`, say what failed instead.
