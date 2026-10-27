@@ -27,7 +27,3 @@ Usage: `/update-skill <skill_name> <description of what to change>`
 7. **Update the README row** in `<repo>/README.md` only if the skill's behavior or description changed.
 8. **Commit and push** in `<repo>` with a conventional commit (`docs(<skill_name>): ...`). Stage only the files you changed.
 9. **Report** the change text and the file it went in.
-
-## Next
-
-End with one recommendation: "Done", or name the skill to rerun to check the change.

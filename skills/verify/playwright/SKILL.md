@@ -91,7 +91,3 @@ Two branches load extra reference:
    - any data facts that make a scenario impossible or role-limited (e.g. a NOT NULL column);
    - what Publish did, from its four lines. If a destination failed or Publish was skipped, say which and why;
    - an offer to promote any spec into `app/frontend/app/tests/`. Promotion is the user's call. Leave everything uncommitted.
-
-## Next
-
-End the report with one recommendation: ❌ scenarios → `/diagnosing-bugs`, fix, then rerun; all ✅ → `/review-pr`, then `/sync-pr` to refresh the PR body.

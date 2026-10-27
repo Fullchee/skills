@@ -106,7 +106,3 @@ Links, the area of the codebase, a quote from the conversation that started it �
 ### 5. Hand back
 
 Reply with the issue URL and the numbers it links to in one line — for a duplicate, say whether it was updated, commented on, or already covered it — and return to whatever was in flight. Capturing the idea is the whole job; the work on it starts in its own session.
-
-## Next
-
-The hand-back line ends with one next step: `/handoff` to start a session on this issue, or "back to what you were doing".

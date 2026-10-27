@@ -89,7 +89,3 @@ This skill reads tickets with the `jira` skill's `jira.sh`, so install `jira` to
    - how to look: `app/frontend/app/tests/pr/run.sh $TICKET --ui`;
    - what Publish did, from its two lines;
    - for 🐞, next steps: the fix goes on a branch named after the ticket, and the `playwright` skill reuses this spec from there.
-
-## Next
-
-End the report with one recommendation: 🐞 → fix on a branch named after the ticket (`/tdd` or `/diagnosing-bugs`), then `/playwright` to prove the fix; ✅ → `/ask-devteam` if the reporter needs to clarify, else update the ticket with `/jira`; ⚠️ → name the missing condition and who can supply it.

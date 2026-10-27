@@ -95,7 +95,3 @@ A table: thread (`path:line`), reviewer, verdict, action (commit SHA or reason),
 
 - Two IDs that are not interchangeable: replying needs the comment's numeric `databaseId`, resolving needs the thread's `threadId` (GraphQL node ID).
 - Replying and resolving are outward-facing. Do them only after the fix is pushed.
-
-## Next
-
-End the report with one recommendation: threads left open → name the first one the user must answer; pushed commits → `/fix-ci` if CI is red, else `/sync-pr` if the PR body is stale; all resolved → "ready for re-review".

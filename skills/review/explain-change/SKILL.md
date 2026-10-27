@@ -45,7 +45,3 @@ Answer a reviewer-style question about a range of changed lines. Then post the a
    Pass `start_line` only when `START < END`. Fallback for unchanged lines: `gh pr comment $NUMBER --body "$BODY"`.
 
 6. **Report.** Give the answer and the comment URL. Name any commit you pushed in step 4.
-
-## Next
-
-End with one recommendation: if the answer exposed a real bug → fix it, then `/address-review`; else "Done".
