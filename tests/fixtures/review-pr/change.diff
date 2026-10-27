@@ -1,0 +1,29 @@
+diff --git a/app/x.py b/app/x.py
+index 1111111..2222222 100644
+--- a/app/x.py
++++ b/app/x.py
+@@ -1,4 +1,5 @@
+ import os
+-import sys
++import json
++import re
+ 
+ def f():
+@@ -10,2 +11,3 @@ def f():
+     a = 1
++    b = 2
+     return a
+\ No newline at end of file
+diff --git a/old.py b/old.py
+deleted file mode 100644
+--- a/old.py
++++ /dev/null
+@@ -1,2 +0,0 @@
+-x = 1
+-y = 2
+diff --git a/new.py b/new.py
+new file mode 100644
+--- /dev/null
++++ b/new.py	
+@@ -0,0 +1 @@
++z = 3

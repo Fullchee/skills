@@ -1,0 +1,9 @@
+[
+  {"id": "B1", "file": "app/x.py", "line": 2},
+  {"id": "B2", "file": "app/x.py", "line": 1},
+  {"id": "S1", "file": "app/x.py", "line": "12"},
+  {"id": "S2", "file": "app/x.py", "line": 13},
+  {"id": "S3", "file": "old.py", "line": 1},
+  {"id": "S4", "file": "new.py", "line": 1},
+  {"id": "S5", "file": "moved.py"}
+]

@@ -13,16 +13,16 @@ Independent reviews of one target, **Bugs**, **Style** and (with a ticket) **Spe
 
 ## Steps
 
-1. **Resolve the target.** Base: `--base`, else the PR's base, else `main`.
-   - None: the current branch.
+1. **Resolve the target.** Run `$SKILL_DIR/scripts/review_helpers.py target <args>` (`$SKILL_DIR` is this skill's base directory; `--help` lists every subcommand). It prints JSON with `kind` (`current`, `branch`, `pr`, `local`, `paths`, or `unknown` with exit 1) and, for `pr`, the number, repo, URL and `source_comment`, following the rules below. Base: `--base`, else the PR's base, else `main`.
+   - None: the current branch, or its open PR.
    - PR number, or a branch with an open PR: the PR (`gh pr view --json number,url,title,baseRefName,headRefOid`, `gh pr diff`).
    - Branch: `git diff <base>...<branch>`.
    - `local`: uncommitted changes (`git diff HEAD`, plus untracked files).
    - Files/dirs: the whole files, no diff.
-   - PR comment URL (`https://github.com/<owner>/<repo>/pull/<n>#issuecomment-<id>`, `#discussion_r<id>` or `#pullrequestreview-<id>`): the PR `<n>`. Fetch the comment with `gh api` (`repos/<owner>/<repo>/issues/comments/<id>`, `pulls/comments/<id>` or `pulls/<n>/reviews/<id>`) and keep its author, body and URL as the **source comment**. The URL is valid only when the fetch succeeds and the repo matches the PR's repo. Invalid: ignore it and review the PR without a source comment.
+   - PR comment URL (`https://github.com/<owner>/<repo>/pull/<n>#issuecomment-<id>`, `#discussion_r<id>` or `#pullrequestreview-<id>`): the PR `<n>`. The script fetches the comment with `gh api` and returns its author, body and URL as `source_comment`, the **source comment**. It is `null` when the fetch fails or the comment belongs to another PR: review the PR without a source comment.
    - Nothing to review: print `Nothing to review.` and stop.
 2. **Resolve the provider.** `--provider`, else the built-in `code-review`; any installed review skill works (e.g. `mattpocock-skills:code-review`). An explicit provider that isn't installed: stop and say so. Default unavailable (e.g. Copilot): the Bugs pass reviews the target itself for correctness only (logic errors, edge cases, security, data loss, broken tests), with no style comments; that rule covers this pass only.
-3. **Get ticket context.** Find the Jira ticket ID (pattern `[A-Z]+-[0-9]+`) in the branch name or PR title and fetch its summary and description. None found: continue without it.
+3. **Get ticket context.** Find the Jira ticket ID with `$SKILL_DIR/scripts/review_helpers.py ticket <branch> "<PR title>"` (prints the ID or an empty line) and fetch its summary and description. None found: continue without it.
 4. **Run the passes in parallel**, each in its own sub-agent, each given the target, base, head SHA and ticket context.
    - **Bugs:** call the provider skill with step 1 target in a form it accepts and ticket context, and tell it to return findings only, not post them. Also tell it to:
      - Look past the diff, where grep stops: callers, API response shapes, DB columns, feature flags and code a few calls downstream.
@@ -31,7 +31,7 @@ Independent reviews of one target, **Bugs**, **Style** and (with a ticket) **Spe
      - Name the one fact the change's safety depends on, and prove it with a small script or test that runs the real code. If it can't, mark it unproven.
    - **Spec:** only with ticket context. Compare the diff with the ticket and report requirements that are missing or partly done, behaviour nobody asked for, and requirements built wrong. Quote the ticket line for each finding.
    - **Style:** check added and changed lines (files/dirs: every line) against [code-style.md](code-style.md), plus the repo file `repos/<repo-name>.md` when one matches the target repo's name (`gh repo view --json nameWithOwner`, else the `origin` remote; match the part after `/`, case-insensitive; no match: generic rules only). Repo rules win when they conflict with a generic rule. Skip anything a linter or formatter in the repo already enforces. Each finding gives the exact line and says what's wrong at that line, why it matters and the fix. For test files, apply the Tests rules strictly: look for duplicate or near-duplicate tests, tests that should be one parametrized test, and tests that add no coverage, and propose the shorter, readable version. Also flag (never fix) a PR that moves or renames a file and edits it heavily enough that git no longer shows it as a rename: suggest a move-only PR first, then the edits.
-5. **Merge.** In diff modes, drop findings on unchanged lines. Report each problem once: a bug goes in Bugs even if a rule also covers it; provider findings about standards go in Style. Spec findings go in Bugs with Type `Spec`, except behaviour nobody asked for, which goes in Not fixed: removing it is a product decision. One Style row per problem, listing every location.
+5. **Merge.** In diff modes, drop findings on unchanged lines: write the findings as a JSON list of `{"file", "line", ...}` and run `$SKILL_DIR/scripts/review_helpers.py changed-lines --findings <file> --base <base> --head <head>` (or `--diff <file>` for a saved diff, e.g. `gh pr diff`). It prints the kept findings; one with no `line` is kept. Report each problem once: a bug goes in Bugs even if a rule also covers it; provider findings about standards go in Style. Spec findings go in Bugs with Type `Spec`, except behaviour nobody asked for, which goes in Not fixed: removing it is a product decision. One Style row per problem, listing every location.
 6. **Verify findings.** Every kept finding becomes a commit, so check each one against the code first. Dismiss a finding when:
    - It describes a failure no caller can reach. Trace the call sites; keep it only when a real path leads there.
    - It is a preference ("I would do it differently") with no concrete problem.
@@ -101,7 +101,7 @@ Domain docs: <updated <file>, pushed in <short sha> | up to date | none found>
 ````
 
 - Severity, by customer impact: `High` must be fixed before merge, `Medium` should be fixed, `Low` optional (e.g. tracking only).
-- Verdict: `Changes needed` if any Not fixed row is `High`, else `Ready to merge`.
+- Verdict: `Changes needed` if any Not fixed row is `High`, else `Ready to merge`. Get it from `$SKILL_DIR/scripts/review_helpers.py verdict --rows <file>`, given the Not fixed rows as JSON (`[{"severity": "High"}, ...]`).
 - Bugs and Style hold only fixed rows. Never put an unfixed row there. Start each Fix with `Fixed:`.
 - Not fixed: one table for both kinds, bugs first, keeping the B/S numbers. Start Reason not fixed with `⚠️ Not fixed:` (keep the emoji). Omit the table when everything was fixed.
 - Dismissed: one table for both kinds, keeping the B/S numbers. Omit it when nothing was dismissed.
@@ -109,4 +109,4 @@ Domain docs: <updated <file>, pushed in <short sha> | up to date | none found>
 - Bugs: most severe first. Style: grouped by file.
 - Important: Plain words, no jargon, no verbose explanations, simple language, No dashes "-" (outside code), Don't make the length too long. Assume the reader has no context.
 - Type: a short category for the problem (e.g. `Data integrity`, `Error handling`, `Naming`). The What's wrong column holds only the problem, with no path.
-- File is the right-most column. Make each location a clickable link: `[path:line](zed://file/<abs repo root>/<path>:<line>)`. The text is the path from the repo root; the URL uses the absolute repo root (`git rev-parse --show-toplevel`). One link per location, separated by `, `, each with the full path. No GitHub permalinks.
+- File is the right-most column. Make each location a clickable link with `$SKILL_DIR/scripts/review_helpers.py link <path> <line>`, run inside the target repo, where `<path>` is from the repo root. It prints `[path:line](zed://file/<abs repo root>/<path>:<line>)`. One link per location, separated by `, `, each with the full path. No GitHub permalinks.
