@@ -10,7 +10,7 @@ Apply to every file.
 - Require 100% test coverage of added and changed lines. Flag any new branch, function or component that no test runs (`pytest --cov` or `vitest --coverage` shows it). Fix by adding the smallest test, preferably a new case in an existing parametrized test.
 
 ## Comments (Strictly Enforced)
-- Write code that reads like a sentence. Choose clear names and structure over explaining the code in a comment.
+- Write code that reads like a sentence. Flag a comment that restates the check or outcome of the lines below it (`# only members own a list, so others are denied` above a guard that raises `PermissionDenied`). Fix by renaming the function, variable or error message (`member_team_id` → `team_id_if_member`), then delete the comment.
 - Comment only as a last resort. Never explain *what* the code does; explain what the code can't say: reasoning, caveats, side effects.
 - Remove outdated, redundant or unnecessary comments.
 
