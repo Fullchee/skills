@@ -60,15 +60,17 @@ Name only skills that exist for this repo — check your available skills, or `f
 
 ### 4. Publish
 
-`gh issue create --title "<short imperative phrase>" --body "$(cat <<'EOF' … EOF)"`, using this body. Follow `docs/agents/issue-tracker.md` instead if the repo has one, and apply the `needs-triage` label when the repo defines it (`gh label list`) — a jotted idea is unexamined, not ready for an agent.
+Run `$SKILL_DIR/scripts/issue.py labels`, where `$SKILL_DIR` is this skill's base directory. It prints `NEEDS_TRIAGE=yes` or `no`. On `yes`, pass `--label needs-triage`: a jotted idea is unexamined, not ready for an agent.
+
+`gh issue create --title "<short imperative phrase>" [--label needs-triage] --body "$(cat <<'EOF' … EOF)"`, using this body. Follow `docs/agents/issue-tracker.md` instead if the repo has one.
 
 Link every related issue from step 2 in the body's **Related issues** section as `#<n>`. GitHub turns each mention into a cross-reference on the other issue's timeline, so the link shows up from both sides — no comment on the related issue needed. When a related issue must land before this one can start, also record it as a native dependency after creating the issue:
 
 ```
-gh api --method POST repos/<owner>/<repo>/issues/<new>/dependencies/blocked_by -F issue_id=$(gh api repos/<owner>/<repo>/issues/<blocker> --jq .id)
+$SKILL_DIR/scripts/issue.py block <new> <blocker>
 ```
 
-Only for a real blocker; plain overlap stays a mention.
+It prints `BLOCKED_BY=#<blocker>`, or the gh error and exits 1. Only for a real blocker; plain overlap stays a mention.
 
 <issue-template>
 
