@@ -97,4 +97,4 @@ gh pr edit --title "<title>" --body-file <tmp>/body.md
 
 ## Next
 
-End with one recommendation: `/review-pr` if the PR is unreviewed, `/address-review` if reviewers commented, else "Done".
+End the reply with one recommended next step. Infer it from what just happened and the skills available (name it as a slash command), or say "Done".

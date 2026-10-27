@@ -94,4 +94,4 @@ Done when `last_ts` moved and every decision has a `written_to` entry or an `ope
 
 ## Next
 
-End with one recommendation: open decisions → rerun this skill when replies arrive; all decisions written → `/jira` to update the ticket, or `/tdd` to build.
+End the reply with one recommended next step. Infer it from what just happened and the skills available (name it as a slash command), or say "Done".

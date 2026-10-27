@@ -92,4 +92,4 @@ This skill reads tickets with the `jira` skill's `jira.sh`, so install `jira` to
 
 ## Next
 
-End the report with one recommendation: 🐞 → fix on a branch named after the ticket (`/tdd` or `/diagnosing-bugs`), then `/playwright` to prove the fix; ✅ → `/ask-devteam` if the reporter needs to clarify, else update the ticket with `/jira`; ⚠️ → name the missing condition and who can supply it.
+End the reply with one recommended next step. Infer it from what just happened and the skills available (name it as a slash command), or say "Done".

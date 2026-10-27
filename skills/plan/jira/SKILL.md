@@ -118,4 +118,4 @@ The script handles the DEV project, story points, automation settling, the `[I#C
 
 ## Next
 
-End the reply with one recommended next skill, named with its slash command: bug ticket → `/repro <ticket>` to confirm the bug; improvement or story → `/tdd` to build it test-first, or `/handoff` to start a fresh session on it.
+End the reply with one recommended next step. Infer it from what just happened and the skills available (name it as a slash command), or say "Done".
