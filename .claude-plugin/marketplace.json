@@ -33,7 +33,8 @@
       "description": "Verify: Playwright evidence for a change",
       "skills": [
         "./skills/verify/playwright",
-        "./skills/verify/playwright-harness"
+        "./skills/verify/playwright-harness",
+        "./skills/verify/url"
       ]
     },
     {
