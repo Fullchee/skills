@@ -5,8 +5,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "mise run update-skills >> \"$HOME/.local/state/update-skills.log\" 2>&1",
-            "timeout": 300
+            "command": "nohup mise run update-skills >> \"$HOME/.local/state/update-skills.log\" 2>&1 < /dev/null &",
+            "timeout": 10
           }
         ]
       }
