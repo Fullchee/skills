@@ -25,6 +25,9 @@ app = typer.Typer(add_completion=False)
 PLUGIN_PATH = Path(".claude-plugin/marketplace.json")
 README_PATH = Path("README.md")
 
+# Lifecycle order for README rows; unknown groups sort last.
+PHASE_ORDER = ["plan", "build", "verify", "review", "ship", "meta"]
+
 SEPARATOR_LINE = "| --- | --- | --- |"
 ROW_LINK_RE = re.compile(r"\]\(\.(/skills/[^)]*)/SKILL\.md\)")
 SENTENCE_RE = re.compile(r"([.!?]) +[A-Z].*", re.S)
@@ -238,7 +241,9 @@ def readme_blurb_of(readme_text: str, path: str) -> str:
 def row_sort_key(row: str) -> tuple[str, str]:
     m = ROW_LINK_RE.search(row)
     path = f".{m.group(1)}" if m else ""
-    return group_of(path), name_of(path)
+    group = group_of(path)
+    rank = PHASE_ORDER.index(group) if group in PHASE_ORDER else len(PHASE_ORDER)
+    return f"{rank:02d}{group}", name_of(path)
 
 
 def readme_put_rows(readme_text: str, rows: list[str]) -> str:

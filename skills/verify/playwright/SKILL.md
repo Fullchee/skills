@@ -34,7 +34,7 @@ Two branches load extra reference:
    - Then run `node $SKILL_DIR/rerun/delta.ts $SPEC_DIR --base $BASE [--before-after]`. If it prints `MODE=partial` or `MODE=none`, read [reference/reruns.md](reference/reruns.md) and follow it instead of steps 2–8. `MODE=full` means do every step.
 
 2. **Gather.**
-   - Read the ticket: run `$SKILL_DIR/../jira/scripts/jira.sh view $TICKET`. It prints the title and the description in Jira wiki markup.
+   - Read the ticket: run `$SKILL_DIR/../../plan/jira/scripts/jira.sh view $TICKET`. It prints the title and the description in Jira wiki markup.
    - Read the diff: `git diff $TICKET_RANGE`.
 
 3. **Scope every scenario.**

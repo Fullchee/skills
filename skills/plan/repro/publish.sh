@@ -50,7 +50,7 @@ for f in ${images[@]+"${images[@]}"}; do
     FROM="](./$f)" TO="]($name)" perl -0pi -e 's/\Q$ENV{FROM}\E/$ENV{TO}/g' "$out/comment.md"
 done
 
-"$(dirname "$here")/playwright-harness/bundle.sh" "$ticket" "$out" >/dev/null || stop "failed: bundle.sh"
+"$(dirname "$here")/../verify/playwright-harness/bundle.sh" "$ticket" "$out" >/dev/null || stop "failed: bundle.sh"
 name="$ticket-repro-$stamp.zip"
 zip_id="$(attach_file "$ticket" "$out/$ticket-playwright.zip" "$name")" || stop "failed: zip upload"
 attached+=("$name")

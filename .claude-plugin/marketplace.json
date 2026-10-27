@@ -6,35 +6,63 @@
   },
   "plugins": [
     {
-      "name": "citylitics",
+      "name": "plan",
       "source": "./",
-      "description": "Citylitics skills for Fullchee Zhang",
+      "description": "Plan: tickets, questions, bug repro",
       "skills": [
-        "./skills/citylitics/address-review",
-        "./skills/citylitics/ask-devteam",
-        "./skills/citylitics/fix-ci",
-        "./skills/citylitics/explain-change",
-        "./skills/citylitics/jira",
-        "./skills/citylitics/playwright",
-        "./skills/citylitics/playwright-harness",
-        "./skills/citylitics/push-fixes",
-        "./skills/citylitics/read-devteam-answers",
-        "./skills/citylitics/repro",
-        "./skills/citylitics/review-pr",
-        "./skills/citylitics/sync-pr",
-        "./skills/citylitics/update-skill"
+        "./skills/plan/ask-devteam",
+        "./skills/plan/jira",
+        "./skills/plan/read-devteam-answers",
+        "./skills/plan/repro",
+        "./skills/plan/todo"
       ]
     },
     {
-      "name": "generic",
+      "name": "build",
       "source": "./",
-      "description": "Generic skills for Fullchee Zhang",
+      "description": "Build: hand work to another agent",
       "skills": [
-        "./skills/generic/explain-diff",
-        "./skills/generic/handoff",
-        "./skills/generic/handoff-orca",
-        "./skills/generic/handoff-zed",
-        "./skills/generic/todo"
+        "./skills/build/handoff",
+        "./skills/build/handoff-orca",
+        "./skills/build/handoff-zed"
+      ]
+    },
+    {
+      "name": "verify",
+      "source": "./",
+      "description": "Verify: Playwright evidence for a change",
+      "skills": [
+        "./skills/verify/playwright",
+        "./skills/verify/playwright-harness"
+      ]
+    },
+    {
+      "name": "review",
+      "source": "./",
+      "description": "Review: PR review, feedback, CI fixes",
+      "skills": [
+        "./skills/review/address-review",
+        "./skills/review/explain-change",
+        "./skills/review/explain-diff",
+        "./skills/review/fix-ci",
+        "./skills/review/push-fixes",
+        "./skills/review/review-pr"
+      ]
+    },
+    {
+      "name": "ship",
+      "source": "./",
+      "description": "Ship: PR descriptions",
+      "skills": [
+        "./skills/ship/sync-pr"
+      ]
+    },
+    {
+      "name": "meta",
+      "source": "./",
+      "description": "Meta: maintain the skills themselves",
+      "skills": [
+        "./skills/meta/update-skill"
       ]
     }
   ]

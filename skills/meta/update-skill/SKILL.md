@@ -9,7 +9,7 @@ metadata:
 
 # Update skill
 
-Apply a described change to one skill. Skills live under `<repo>/skills/{citylitics,generic}/<skill_name>/`. `<repo>` is `~/personal-projects/skills` or `~/projects/skills`, whichever exists.
+Apply a described change to one skill. Skills live under `<repo>/skills/<phase>/<skill_name>/`. `<repo>` is `~/personal-projects/skills` or `~/projects/skills`, whichever exists.
 
 Usage: `/update-skill <skill_name> <description of what to change>`
 
