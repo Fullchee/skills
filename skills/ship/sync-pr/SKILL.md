@@ -14,6 +14,8 @@ Given more than one PR or branch, run all steps once per branch, each in its own
 
 ## Steps
 
+`$SKILL_DIR` is this skill's base directory. `$SKILL_DIR/scripts/pr_helpers.py --help` lists its subcommands.
+
 ### 1. Resolve base branch
 
 Run `git fetch` first.
@@ -25,13 +27,10 @@ No PR → log an error that no PR exists for this branch and exit.
 ### 2. Extract ticket ID
 
 ```
-git rev-parse --abbrev-ref HEAD
+$SKILL_DIR/scripts/pr_helpers.py plan-path
 ```
 
-Parse out the Jira ticket ID (pattern: `[A-Z]+-[0-9]+`). If none found, log an error and exit.
-
-Derive the plan filename: `<TICKET>-<branch-slug>.md`
-— sanitize the branch slug by replacing `/` and whitespace with `-`, removing other unsafe chars, collapsing repeated `-`.
+It prints `TICKET=<id>` and `PLAN=.plans/<TICKET>-<branch-slug>.md` from the current branch. It exits non-zero when the branch has no Jira ticket ID: log its error and exit.
 
 ### 3. Check for an existing plan file
 
@@ -73,6 +72,8 @@ Format: `[<TICKET>] <type>(<scope>): <description>` — a conventional commit af
 - `<description>`: what the change does, imperative mood, no trailing period.
 - Whole title **under 65 characters**. Shorten the description, not the ticket ID.
 
+Check it with `$SKILL_DIR/scripts/pr_helpers.py check-title "<title>" --ticket <TICKET>`. It prints each problem and exits non-zero; fix them and check again until it passes.
+
 Base it on the plan TLDR and the diff, not the Jira summary.
 
 - Bad: `[DEV-4903] Print deploy notes instead of posting to Slack`
@@ -80,8 +81,16 @@ Base it on the plan TLDR and the diff, not the Jira summary.
 
 ### 6. Update the PR
 
-The PR is guaranteed to exist (Step 1 exits otherwise). First save the current PR body (`gh pr view --json body -q .body`) and extract the Playwright demo section (the `playwright` heading and everything under it, up to the next heading of the same or higher level). Then call the Skill tool with `skill: "create-pr"` and `args: "update"`. `create-pr` is a repo skill (`.claude/skills/create-pr` in the project), so never look for it on disk or in `~/.claude/skills`. If the Skill tool reports it unavailable, stop and tell the user; do not hand-write the body. It runs to regenerate the PR body from the current diff and the plan file. The regenerated body must keep the Playwright demo section **exactly as it was** — never rewrite, reformat, or drop it. If the regenerated body lacks it, re-insert the saved section verbatim at its original position; if the PR had none, don't add one. Then set the title from Step 5, and make the body's first line `# <title>` to match:
+The PR is guaranteed to exist (Step 1 exits otherwise). First save the current PR body: `gh pr view --json body -q .body > <tmp>/old.md`.
+
+Then call the Skill tool with `skill: "create-pr"` and `args: "update"`. `create-pr` is a repo skill (`.claude/skills/create-pr` in the project), so never look for it on disk or in `~/.claude/skills`. If the Skill tool reports it unavailable, stop and tell the user; do not hand-write the body. It runs to regenerate the PR body from the current diff and the plan file.
+
+The Playwright demo section must stay **exactly as it was**. Restore it and set the title line, then write both back:
 
 ```
-gh pr edit --title "<title>"
+gh pr view --json body -q .body > <tmp>/new.md
+$SKILL_DIR/scripts/pr_helpers.py restore-demo --old <tmp>/old.md --new <tmp>/new.md --title "<title>" > <tmp>/body.md
+gh pr edit --title "<title>" --body-file <tmp>/body.md
 ```
+
+`restore-demo` puts back the old demo verbatim (replacing a rewritten one, or at its old position if dropped), removes a demo the old body never had, and makes the first line `# <title>`. `$SKILL_DIR/scripts/pr_helpers.py extract-demo < <tmp>/old.md` prints just the saved demo, to check by eye.
