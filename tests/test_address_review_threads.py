@@ -1,0 +1,367 @@
+import json
+import os
+import runpy
+import sys
+from pathlib import Path
+
+import pytest
+
+from tests.script_loader import REPO, load_script
+
+SCRIPT = "skills/review/address-review/scripts/threads.py"
+FIXTURES = Path(__file__).parent / "fixtures" / "address-review"
+threads = load_script(SCRIPT)
+
+PR_URL = "https://github.com/acme/app/pull/7"
+
+
+def fixture(name: str) -> str:
+    return (FIXTURES / name).read_text()
+
+
+class FakeGh:
+    """Answers gh calls from (args -> stdout | GhError) rules, matched by substring of the joined args."""
+
+    def __init__(self, rules: dict[str, str | Exception]):
+        self.rules = rules
+        self.calls: list[list[str]] = []
+
+    def __call__(self, args: list[str]) -> str:
+        self.calls.append(args)
+        joined = " ".join(args)
+        for key, out in self.rules.items():
+            if key in joined:
+                if isinstance(out, Exception):
+                    raise out
+                return out
+        raise AssertionError(f"unexpected gh call: {args}")
+
+
+@pytest.fixture
+def gh(monkeypatch):
+    def install(rules):
+        fake = FakeGh(rules)
+        monkeypatch.setattr(threads, "run", fake)
+        return fake
+
+    return install
+
+
+def graphql_rules(**extra):
+    # Page 2 rule first: it is the only call carrying a cursor.
+    return {
+        "cursor=CUR1": fixture("threads_page2.json"),
+        "api graphql": fixture("threads_page1.json"),
+        **extra,
+    }
+
+
+# --- target parsing ---------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "url, kind, ident",
+    [
+        (PR_URL, "pr", None),
+        (PR_URL + "/", "pr", None),
+        (PR_URL + "#pullrequestreview-456", "review", 456),
+        (PR_URL + "/files#discussion_r789", "comment", 789),
+        (PR_URL + "?tab=x#discussion_r789", "comment", 789),
+    ],
+)
+def test_parse_url(url, kind, ident):
+    t = threads.parse_url(url)
+    assert t == {
+        "owner": "acme",
+        "repo": "app",
+        "number": 7,
+        "kind": kind,
+        "id": ident,
+        "whole_pr": kind == "pr",
+    }
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://github.com/acme/app/issues/7",
+        "acme/app#7",
+        PR_URL + "#issuecomment-1",
+        "not a url",
+    ],
+)
+def test_parse_url_rejects(url):
+    with pytest.raises(threads.TargetError, match="not a PR link"):
+        threads.parse_url(url)
+
+
+def test_resolve_target_from_branch(gh):
+    gh({"pr view": json.dumps({"number": 7, "url": PR_URL})})
+    assert threads.resolve_target(None)["number"] == 7
+
+
+def test_resolve_target_no_pr(gh):
+    gh({"pr view": threads.GhError("no pull requests found")})
+    with pytest.raises(threads.TargetError, match="no PR found"):
+        threads.resolve_target(None)
+
+
+def test_resolve_target_url_skips_gh(gh):
+    fake = gh({})
+    assert threads.resolve_target(PR_URL)["kind"] == "pr"
+    assert fake.calls == []
+
+
+# --- pure filters -----------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "body, expected",
+    [
+        ("Fix this", True),
+        ("[no-bot] for me", False),
+        ("🤖 done", False),
+        ("a 🤖 inside", True),
+    ],
+)
+def test_actionable(body, expected):
+    assert threads.actionable(body) is expected
+
+
+def all_nodes():
+    pages = [json.loads(fixture(f"threads_page{i}.json")) for i in (1, 2)]
+    return [
+        n
+        for p in pages
+        for n in p["data"]["repository"]["pullRequest"]["reviewThreads"]["nodes"]
+    ]
+
+
+@pytest.mark.parametrize(
+    "ids, kept",
+    [
+        (None, ["T_open", "T_followup"]),
+        ([51], ["T_followup"]),
+        ([41, 21], []),  # answered and resolved threads stay dropped
+        ([999], []),
+    ],
+)
+def test_filter_threads(ids, kept):
+    assert [t["threadId"] for t in threads.filter_threads(all_nodes(), ids)] == kept
+
+
+def test_filter_threads_shape():
+    first = threads.filter_threads(all_nodes(), None)[0]
+    assert first["comments"][0] == {
+        "databaseId": 11,
+        "author": "alice",
+        "path": "a.py",
+        "line": 3,
+        "body": "Rename this",
+        "diffHunk": "@@ a",
+    }
+    assert first["comments"][1]["author"] == "(deleted user)"
+
+
+@pytest.mark.parametrize(
+    "bodies, kept",
+    [
+        (["a", "🤖 r", "[no-bot] x", "b", "c"], ["b", "c"]),
+        (["a", "b"], ["a", "b"]),
+        (["a", "🤖 r"], []),
+        ([], []),
+    ],
+)
+def test_filter_general(bodies, kept):
+    comments = [{"author": {"login": "u"}, "body": b, "url": "x"} for b in bodies]
+    assert [c["body"] for c in threads.filter_general(comments)] == kept
+
+
+def test_filter_general_fixture():
+    got = threads.filter_general(
+        json.loads(fixture("general_comments.json"))["comments"]
+    )
+    assert got == [
+        {"author": "(deleted user)", "body": "Typo in title", "url": "u4"},
+        {"author": "alice", "body": "Also add docs", "url": "u5"},
+    ]
+
+
+@pytest.mark.parametrize(
+    "body, expected",
+    [
+        ("Fixed in abc", "🤖 Fixed in abc"),
+        ("🤖 Fixed", "🤖 Fixed"),
+        ("🤖Fixed", "🤖 Fixed"),
+        ("🤖  x", "🤖  x"),
+    ],
+)
+def test_with_prefix(body, expected):
+    assert threads.with_prefix(body) == expected
+
+
+# --- fetch ------------------------------------------------------------------
+
+
+def test_fetch_whole_pr_paginates(gh):
+    fake = gh(graphql_rules(**{"pr view 7": fixture("general_comments.json")}))
+    result = threads.fetch(threads.parse_url(PR_URL))
+    assert [t["threadId"] for t in result["threads"]] == ["T_open", "T_followup"]
+    assert [c["url"] for c in result["general_comments"]] == ["u4", "u5"]
+    assert result["review_body"] is None
+    graphql = [c for c in fake.calls if c[:2] == ["api", "graphql"]]
+    assert len(graphql) == 2 and "cursor=CUR1" in graphql[1]
+
+
+@pytest.mark.parametrize(
+    "body, expected",
+    [
+        ("Please also check X\n", "Please also check X"),
+        ("\n", None),
+        ("🤖 summary", None),
+        ("[no-bot] hi", None),
+    ],
+)
+def test_fetch_review(gh, body, expected):
+    fake = gh(
+        graphql_rules(**{"reviews/456/comments": "51\n52\n", "reviews/456": body})
+    )
+    result = threads.fetch(threads.parse_url(PR_URL + "#pullrequestreview-456"))
+    assert [t["threadId"] for t in result["threads"]] == ["T_followup"]
+    assert result["general_comments"] == []
+    assert result["review_body"] == expected
+    assert "--paginate" in fake.calls[0]
+
+
+def test_fetch_comment(gh):
+    gh(graphql_rules())
+    result = threads.fetch(threads.parse_url(PR_URL + "#discussion_r11"))
+    assert [t["threadId"] for t in result["threads"]] == ["T_open"]
+    assert result["general_comments"] == [] and result["review_body"] is None
+
+
+# --- reply / resolve --------------------------------------------------------
+
+
+def test_reply_thread(gh):
+    fake = gh({"replies": "https://github.com/acme/app/pull/7#discussion_r99\n"})
+    assert threads.reply("acme/app", 7, "Fixed in abc", 11).endswith("discussion_r99")
+    assert fake.calls[0][1] == "repos/acme/app/pulls/7/comments/11/replies"
+    assert "body=🤖 Fixed in abc" in fake.calls[0]
+
+
+def test_reply_general(gh):
+    fake = gh({"pr comment": "https://github.com/acme/app/pull/7#issuecomment-1\n"})
+    threads.reply("acme/app", 7, "🤖 Thanks", None)
+    assert fake.calls[0] == [
+        "pr",
+        "comment",
+        "7",
+        "-R",
+        "acme/app",
+        "--body",
+        "🤖 Thanks",
+    ]
+
+
+@pytest.mark.parametrize(
+    "out, expected",
+    [
+        ('{"data":{"resolveReviewThread":{"thread":{"isResolved":true}}}}', "resolved"),
+        ('{"errors":[{"type":"FORBIDDEN"}]}', "forbidden"),
+        (
+            threads.GhError(
+                '{"errors":[{"type":"FORBIDDEN"}]} gh: Resource not accessible'
+            ),
+            "forbidden",
+        ),
+    ],
+)
+def test_resolve(gh, out, expected):
+    gh({"api graphql": out})
+    assert threads.resolve("T_open") == expected
+
+
+def test_resolve_other_error(gh):
+    gh({"api graphql": threads.GhError("HTTP 502")})
+    with pytest.raises(threads.GhError, match="502"):
+        threads.resolve("T_open")
+
+
+# --- run / CLI --------------------------------------------------------------
+
+
+@pytest.fixture
+def fake_gh_bin(tmp_path, monkeypatch):
+    def install(script: str):
+        exe = tmp_path / "gh"
+        exe.write_text("#!/bin/sh\n" + script)
+        exe.chmod(0o755)
+        monkeypatch.setenv("PATH", f"{tmp_path}:/usr/bin:/bin")
+
+    return install
+
+
+def test_run_ok(fake_gh_bin):
+    fake_gh_bin('echo "args: $*"\n')
+    assert threads.run(["pr", "view"]) == "args: pr view\n"
+
+
+def test_run_fails(fake_gh_bin):
+    fake_gh_bin("echo out; echo err >&2; exit 1\n")
+    with pytest.raises(threads.GhError, match="out\nerr"):
+        threads.run(["x"])
+
+
+@pytest.mark.parametrize(
+    "argv, rules, code, stdout",
+    [
+        (["target", PR_URL], {}, 0, '"kind": "pr"'),
+        (["target", "bad"], {}, 2, ""),
+        (
+            ["fetch", PR_URL + "#discussion_r11"],
+            graphql_rules(),
+            0,
+            '"threadId": "T_open"',
+        ),
+        (["fetch", PR_URL], {"api graphql": threads.GhError("HTTP 500")}, 1, ""),
+        (
+            ["reply", "acme/app", "7", "--body", "ok", "--to", "11"],
+            {"replies": "U\n"},
+            0,
+            "URL=U",
+        ),
+        (
+            ["reply", "acme/app", "7", "--body", "ok", "--general"],
+            {"pr comment": "G\n"},
+            0,
+            "URL=G",
+        ),
+        (["resolve", "T1"], {"api graphql": "{}"}, 0, "STATUS=resolved"),
+        (
+            ["resolve", "T1"],
+            {"api graphql": threads.GhError("FORBIDDEN")},
+            0,
+            "STATUS=forbidden",
+        ),
+    ],
+)
+def test_main(gh, capsys, argv, rules, code, stdout):
+    gh(rules)
+    assert threads.main(argv) == code
+    out, err = capsys.readouterr()
+    assert stdout in out
+    assert bool(err) == (code != 0)
+
+
+def test_reply_needs_a_target():
+    with pytest.raises(SystemExit):
+        threads.main(["reply", "acme/app", "7", "--body", "x"])
+
+
+def test_script_entrypoint(monkeypatch, capsys):
+    assert os.access(REPO / SCRIPT, os.X_OK)
+    monkeypatch.setattr(sys, "argv", ["threads.py", "target", "bad"])
+    with pytest.raises(SystemExit) as exit_info:
+        runpy.run_path(str(REPO / SCRIPT), run_name="__main__")
+    assert exit_info.value.code == 2 and "not a PR link" in capsys.readouterr().err

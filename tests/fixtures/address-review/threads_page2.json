@@ -1,0 +1,15 @@
+{"data": {"repository": {"pullRequest": {"reviewThreads": {
+  "pageInfo": {"hasNextPage": false, "endCursor": null},
+  "nodes": [
+    {"id": "T_answered", "isResolved": false, "comments": {"nodes": [
+      {"databaseId": 41, "body": "Why?", "author": {"login": "carol"}, "path": "d.py", "line": 9, "diffHunk": "@@ d"},
+      {"databaseId": 42, "body": "🤖 Because.", "author": {"login": "me"}, "path": "d.py", "line": 9, "diffHunk": "@@ d"}
+    ]}},
+    {"id": "T_followup", "isResolved": false, "comments": {"nodes": [
+      {"databaseId": 51, "body": "Add a test", "author": {"login": "carol"}, "path": "e.py", "line": 4, "diffHunk": "@@ e"},
+      {"databaseId": 52, "body": "🤖 Done in abc123", "author": {"login": "me"}, "path": "e.py", "line": 4, "diffHunk": "@@ e"},
+      {"databaseId": 53, "body": "Still missing the edge case", "author": {"login": "carol"}, "path": "e.py", "line": 4, "diffHunk": "@@ e"}
+    ]}},
+    {"id": "T_empty", "isResolved": false, "comments": {"nodes": []}}
+  ]
+}}}}}
