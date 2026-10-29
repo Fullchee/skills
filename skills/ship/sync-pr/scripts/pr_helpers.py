@@ -115,10 +115,14 @@ def _join(head: list[str], middle: str, tail: list[str]) -> str:
     return text + middle + "".join(tail)
 
 
+# The PR template opens with "### [DEV-000] Issue Title"; it must not stay under the new "# title".
+TITLE_HEADING_RE = re.compile(r"#{1,6} \[[A-Z]+-\d+\]")
+
+
 def set_title_line(body: str, title: str) -> str:
     lines = body.splitlines(keepends=True)
     first = f"# {title}\n"
-    if lines and lines[0].startswith("# "):
+    if lines and (lines[0].startswith("# ") or TITLE_HEADING_RE.match(lines[0])):
         return first + "".join(lines[1:])
     return first + "\n" + "".join(lines)
 

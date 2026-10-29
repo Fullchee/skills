@@ -68,6 +68,8 @@ def test_restore_demo_from_fixture(new):
         # No demo before: an added one is removed, otherwise only the title changes.
         ("## A\n", "# Old\n\n## A\n\n## Playwright\n\nx\n", f"# {TITLE}\n\n## A\n\n"),
         ("## A\n", "## A\n", f"# {TITLE}\n\n## A\n"),
+        # A ticket heading from the PR template is replaced, not kept under the new title.
+        ("## A\n", "### [DEV-1] Old\n\n## A\n", f"# {TITLE}\n\n## A\n"),
         # Demo is the first heading: appended at the end.
         ("## Playwright\n\nx", "## A\n\nnew", f"# {TITLE}\n\n## A\n\nnew\n\n## Playwright\n\nx\n"),
         # Preceding heading missing from the new body: appended at the end.
