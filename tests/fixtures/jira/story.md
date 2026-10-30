@@ -2,12 +2,12 @@
 
 ## Scenarios
 
-### [1] Scenario 1 — the planner downloads a CSV
+### [1] Scenario 1: the planner downloads a CSV
 - the file has one row per asset
 
-### ✅ [0.5] Scenario 2 — the export link shows on the report page
+### ✅ [0.5] Scenario 2: the export link shows on the report page
 
-### [0.25] Scenario 3 — an empty report exports a header row
+### [0.25] Scenario 3: an empty report exports a header row
 
 **Total: 1.75 pts**
 
@@ -16,7 +16,7 @@
 1. Open http://localhost:8000/reports/1
 
 ```markdown
-### [9] Scenario 9 — fenced, so neither counted nor checked
+### [9] Scenario 9: fenced, so neither counted nor checked
 {expand}
 <details>
 ```

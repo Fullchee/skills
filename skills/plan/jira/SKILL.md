@@ -73,12 +73,12 @@ Write the description as markdown to a temp file (e.g. `/tmp/<EPIC-or-ticket>-de
 
 ## Scenarios
 
-### [N] Scenario 1 — {declarative behavior with 2–3 of the 4 Ws}
+### [N] Scenario 1: {declarative behavior with 2–3 of the 4 Ws}
 - {acceptance criteria / definition of done}
 
 ---
 
-### [N] Scenario 2 — ...
+### [N] Scenario 2: ...
 
 ---
 

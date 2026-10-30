@@ -60,7 +60,7 @@ def test_check_draft_accepts_each_template(name, kind, points):
 
 
 def test_check_draft_bug_with_scenarios_prints_their_sum(tmp_path):
-    text = fixture("bug.md").replace("## References", "### [2] Scenario 1 — fix\n\n## References")
+    text = fixture("bug.md").replace("## References", "### [2] Scenario 1: fix\n\n## References")
     result = jira('check_draft "$1" bug', draft(tmp_path, text))
     assert (result.returncode, result.stdout) == (0, "2")
 
