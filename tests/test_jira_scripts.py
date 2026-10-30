@@ -60,7 +60,7 @@ def test_check_draft_accepts_each_template(name, kind, points):
 
 
 def test_check_draft_bug_with_scenarios_prints_their_sum(tmp_path):
-    text = fixture("bug.md").replace("## References", "[2 pts] **Scenario 1** — fix\n\n## References")
+    text = fixture("bug.md").replace("## References", "### [2] Scenario 1 — fix\n\n## References")
     result = jira('check_draft "$1" bug', draft(tmp_path, text))
     assert (result.returncode, result.stdout) == (0, "2")
 
@@ -70,7 +70,7 @@ STORY_BREAKS = {
     "missing SO THAT": (("**SO THAT**", "SO THAT"), ["no **SO THAT** line"]),
     "wrong total": (("**Total: 1.75 pts**", "**Total: 3 pts**"), ["**Total: 3 pts** doesn't match the scenarios' sum (1.75)"]),
     "missing total": (("**Total: 1.75 pts**", "Total"), ["no '**Total: N pts**' line"]),
-    "bad estimate": (("[1 pts]", "[1.5 pts]"), ["scenario estimate 1.5 isn't one of: 0.25 0.5 0.75 1 2 3 4 5"]),
+    "bad estimate": (("### [1] Scenario", "### [1.5] Scenario"), ["scenario estimate 1.5 isn't one of: 0.25 0.5 0.75 1 2 3 4 5"]),
     "expand macro": (("## Background\n", "## Background\n\n{expand:Logs}x{expand}\n"), ["replace {expand} macros"]),
     "plan not last": (("</details>\n", "</details>\n\nTrailing note.\n"), ["end with the <details><summary>🤖 Implementation plan"]),
     "last details not the plan": (("🤖 Implementation plan (for agents)", "Notes"), ["end with the <details><summary>🤖 Implementation plan"]),
@@ -96,10 +96,10 @@ def test_check_draft_rejects_broken_story(tmp_path, change, errors):
 
 
 def test_check_draft_story_without_scenarios(tmp_path):
-    text = "\n".join(line for line in fixture("story.md").split("\n") if "**Scenario" not in line or "9 pts" in line)
+    text = "\n".join(line for line in fixture("story.md").split("\n") if "Scenario" not in line or "[9]" in line)
     result = jira('check_draft "$1" story', draft(tmp_path, text))
     assert result.returncode == 1
-    assert "no '[N pts] **Scenario N**' lines" in result.stderr
+    assert "no '### [N] Scenario N' headings" in result.stderr
 
 
 @pytest.mark.parametrize(
@@ -368,7 +368,7 @@ def test_to_wiki_description():
     assert out.rstrip().endswith("JIRA-EXPAND-END")
     assert f"[{SITE}/browse/OPS-7|{SITE}/browse/OPS-7|smart-link]" in out
     assert f"[design|{SITE}/wiki/spaces/ENG/pages/456]" in out
-    assert "{code:markdown}\n[9 pts] **Scenario 9**" in out  # fenced code stays verbatim
+    assert "{code:markdown}\n### [9] Scenario 9" in out  # fenced code stays verbatim
 
 
 @needs_pandoc
@@ -491,7 +491,7 @@ def test_cli_needs_token(monkeypatch):
         (["--epic", "DEV-1", "--title", "[I2C3] Fix", "--description-file", "story.md", "--improvement"],
          "story.md doesn't match the ticket template:"),
         (["--epic", "DEV-1", "--title", "Crash", "--description-file", "bug.md", "--bug"],
-         "no [N pts] scenario lines in bug.md; pass --points"),
+         "no ### [N] Scenario headings in bug.md; pass --points"),
         (["--epic", "DEV-1", "--title", "Crash", "--description-file", "bug.md", "--bug", "--points", "two"],
          "--points must be a number: two"),
         (["--epic", "DEV-1", "--title", "[B1] x", "--description-file", "story.md", "--points", "2"],

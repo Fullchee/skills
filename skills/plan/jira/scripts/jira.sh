@@ -14,8 +14,8 @@
 # Descriptions are markdown files, converted to Jira wiki markup with pandoc and sent
 # through REST API v2 (acli only takes plain text or ADF, and can't upload attachments).
 #
-# Story points are the sum of the draft's "[N pts] **Scenario" lines, including completed
-# "✅ [N pts] **Scenario" ones; --points is only for drafts without them (bugs/improvements).
+# Story points are the sum of the draft's "### [N] Scenario" headings, including completed
+# "### ✅ [N] Scenario" ones; --points is only for drafts without them (bugs/improvements).
 # Story drafts must follow the SKILL.md Story template (SO THAT, every section, a matching
 # Total), and a new Story's title must carry a [Tag#] from its epic. An update --title without a leading [..] keeps the old title's prefixes.
 #
@@ -178,7 +178,7 @@ require_files() {
 }
 
 # check_draft <MD> <story|bug|debt> — prints the draft's story points: the sum of its
-# "[N pts] **Scenario" lines (✅-prefixed or not), or nothing if it has none. Each kind needs
+# "### [N] Scenario" headings (✅-prefixed or not), or nothing if it has none. Each kind needs
 # its template's sections; a story also needs SO THAT, ≥1 scenario and a Total. Every draft
 # ends with a <details> implementation plan. Fenced code is ignored.
 check_draft() {
@@ -188,7 +188,7 @@ check_draft() {
         [[ " $SCENARIO_POINTS " == *" $n "* ]] ||
             errors+=$'\n'"  - scenario estimate $n isn't one of: $SCENARIO_POINTS"
         sum=$(awk -v a="$sum" -v b="$n" 'BEGIN { printf "%g", a + b }')
-    done < <(sed -nE 's/^(✅ )?\[([0-9.]+) pts?\] \*\*Scenario.*/\2/p' <<<"$body")
+    done < <(sed -nE 's/^###[[:space:]]+(✅ )?\[([0-9.]+)\][[:space:]]+Scenario.*/\2/p' <<<"$body")
     total=$(sed -nE 's/^\*\*Total: ([0-9.]+) pts?\*\*.*/\1/p' <<<"$body" | head -1)
 
     if [[ -n $sum && -n $total ]] && ! awk -v a="$sum" -v b="$total" 'BEGIN { exit a != b }'; then
@@ -215,7 +215,7 @@ check_draft() {
     done
     if [[ $kind == story ]]; then
         grep -qF '**SO THAT**' <<<"$body" || errors+=$'\n'"  - no **SO THAT** line"
-        [[ -n $sum ]] || errors+=$'\n'"  - no '[N pts] **Scenario N**' lines"
+        [[ -n $sum ]] || errors+=$'\n'"  - no '### [N] Scenario N' headings"
         [[ -n $total ]] || errors+=$'\n'"  - no '**Total: N pts**' line"
     fi
     [[ -z $errors ]] || die "$file doesn't match the ticket template:$errors"
@@ -348,7 +348,7 @@ cmd_create() {
     fi
     points=$(check_draft "$desc_file" "$kind")
     if [[ -z $points ]]; then
-        [[ -n $points_flag ]] || die "no [N pts] scenario lines in $desc_file; pass --points"
+        [[ -n $points_flag ]] || die "no ### [N] Scenario headings in $desc_file; pass --points"
         [[ $points_flag =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "--points must be a number: $points_flag"
         points=$points_flag
     elif [[ -n $points_flag ]]; then

@@ -12,7 +12,7 @@ Jira automation runs once, on creation, keyed on issue type + label; `jira.sh` t
 - Never combine `P1` and `P3`. The P3 branch wipes other labels, so add `bug-untestable` / `bug-unrelated-to-product-behavior` only to P1/P2 bugs.
 - P3 and Improvement: pass the title with its `[I#C#]`, e.g. `[I2C1] …`. `create` rejects a title without one and strips automation's `[I#C#][…]` placeholder afterwards.
 - `[I#C#]` = Impact 1–5 + Complexity 1–5, e.g. `[I5C1]` = high impact, easy.
-- No `[N pts] **Scenario` lines here: pass `--points <N>` (1 pt = 1 day).
+- No `### [N] Scenario` headings here: pass `--points <N>` (1 pt = 1 day).
 
 Examples: `Platform Table Export Emails not triggering when requested`, `[I4C4] CICD constantly runs into permissions error causing excessive retries to pass`, `[I5C5] Modernize infrastructure management so that every cloud resource is managed with Terraform`.
 

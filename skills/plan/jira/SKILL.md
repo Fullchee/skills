@@ -56,7 +56,7 @@ Run `jira.sh epic <EPIC-ID>` to list the sequence tags and the ticket each alrea
 5. **Review instructions** — actionable steps with localhost URLs where possible
 6. **PR breakdown** — the small, reviewable PRs of the implementation plan, per `implementation-plan.md`; confirm the split with the user
 
-Story Points aren't a field: 1 pt = 1 day, and the script sums the `[N pts]` scenario lines.
+Story Points aren't a field: 1 pt = 1 day, and the script sums the `[N]` scenario headings.
 
 Bugs and improvements skip fields 2–5; resolve their template's sections from `bugs-improvements.md` instead. Every kind resolves field 6.
 
@@ -69,22 +69,34 @@ Write the description as markdown to a temp file (e.g. `/tmp/<EPIC-or-ticket>-de
 ```markdown
 **SO THAT** {from the epic scenario: <subject> can perform <action>}
 
+---
+
 ## Scenarios
 
-[N pts] **Scenario 1** — {declarative behavior with 2–3 of the 4 Ws}
+### [N] Scenario 1 — {declarative behavior with 2–3 of the 4 Ws}
 - {acceptance criteria / definition of done}
 
-[N pts] **Scenario 2** — ...
+---
+
+### [N] Scenario 2 — ...
+
+---
 
 **Total: N pts**
+
+---
 
 ## Review Instructions
 
 1. {actionable step, with a localhost URL where possible}
 
+---
+
 ## Background
 
 {expansion on the epic scenario(s) this ticket addresses}
+
+---
 
 ## References
 
@@ -99,7 +111,7 @@ Write the description as markdown to a temp file (e.g. `/tmp/<EPIC-or-ticket>-de
 
 Every ticket, of any kind, ends with the implementation plan: nothing goes below it. `create` and `update` reject a draft whose last block isn't the plan. Write collapsible blocks only as `<details>`; the script rejects `{expand}` macros, which Jira's wiki converter drops. In update mode, keep or refresh the existing plan, or write one if the ticket has none.
 
-In update mode, prefix every completed scenario line with `✅ ` (e.g. `✅ [1 pts] **Scenario 2**`). Completed scenarios keep their points and still count toward the Total.
+In update mode, prefix every completed scenario line with `✅ ` (e.g. `### ✅ [1] Scenario 2`). Completed scenarios keep their points and still count toward the Total.
 
 Write links as bare URLs (e.g. `https://github.com/WatrHub/x/pull/22`) so they render as Jira smart links; use `[text](url)` only when the label matters more than the preview.
 
@@ -109,7 +121,7 @@ Write links as bare URLs (e.g. `https://github.com/WatrHub/x/pull/22`) so they r
 
 Collect attachments: every `--file <path>` in `$ARGUMENTS`, plus every context file in the conversation. Pass each as `--file <path>`.
 
-- **Create:** `jira.sh create --epic <EPIC-ID> --title <Title> --description-file <draft> [--bug | --improvement] [--label <L>]...`, with `--bug` if IsBug or `--improvement` if IsImprovement, and `--label P1` / `--label P3` (plus any other labels) per `bugs-improvements.md`. Add `--points <N>` only if the draft has no `[N pts]` scenario lines.
+- **Create:** `jira.sh create --epic <EPIC-ID> --title <Title> --description-file <draft> [--bug | --improvement] [--label <L>]...`, with `--bug` if IsBug or `--improvement` if IsImprovement, and `--label P1` / `--label P3` (plus any other labels) per `bugs-improvements.md`. Add `--points <N>` only if the draft has no `### [N] Scenario` headings.
 - **Update:** `jira.sh update <ticket> --description-file <draft> [--title <descriptive part>]`, with `--title` unless the user objected to the rename.
 
 Links: the script links every `DEV-N` key, `/browse/` URL and Confluence URL in the draft. Pass `--link <KEY>` or `--confluence <URL>` only for ones cited in `$ARGUMENTS` or the conversation but not in the draft; better, add them to References.
