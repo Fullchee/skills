@@ -20,6 +20,7 @@ Apply to every file.
 
 ## Naming
 - Booleans read as questions (`is_active`, `hasAccess`).
+- Name an access or visibility boolean by what it grants (`can_see_drafts`), not by a role (`is_admin`, `is_admin_view`). A role name turns false once an override returns `False` for that role. Never propose renaming a grant name to a role name.
 - Use one word per concept across the codebase, and never one word for two concepts.
 - If something is hard to name, it's probably two things; split it.
 
