@@ -26,4 +26,5 @@ Format:
     `white-space: pre-wrap` in its CSS, or the browser will collapse all newlines into a single line.
     Before saving the file, scan each code block in the HTML source and confirm its CSS includes
     `white-space: pre` or `pre-wrap`.
+  - Syntax-highlight every code block. Give each `<pre><code>` a `language-<lang>` class. Add a small inline script that tokenizes the text (comments, strings, keywords, numbers, names after `def`/`class`) and wraps tokens in `<span class="tok-…">`. Escape the HTML first. Define token colors as CSS variables with light and dark values. Use no CDN and no external file. Before saving, confirm plain-text blocks (no language) stay unhighlighted and every code block shows colors in both themes.
 - Use callouts for key concepts or definitions, important edge cases, etc.
