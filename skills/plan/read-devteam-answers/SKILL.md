@@ -1,6 +1,6 @@
 ---
 name: read-devteam-answers
-description: Read new replies to a #devteam question thread, update the PRD and Jira ticket or epic, and draft a reply in the thread. Use when the user asks to check, read or follow up on answers to a Slack question. Safe to rerun on the same thread.
+description: "Read new replies to a #devteam question thread, update the PRD and Jira ticket or epic, and draft a reply in the thread. Use when the user asks to check, read or follow up on answers to a Slack question. Safe to rerun on the same thread."
 model: opus
 user-invocable: true
 argument-hint: "[slack thread permalink (default: the only open thread)]"

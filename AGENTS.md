@@ -21,3 +21,4 @@ Single-context layout (`CONTEXT.md` + `docs/adr/` at root). See `docs/agents/dom
 - Source `jira-api.sh` from bash (`bash -c 'source …'`), never zsh: its `local path` overwrites zsh's `$path` and so `PATH`.
 - Keep `!skills/build/` in `.gitignore`: the global gitignore's `build/` otherwise hides new skill files.
 - Put each skill's scripts in its own `scripts/` folder (stdlib-only Python or bash) and their tests in root `tests/`, loaded with `tests/script_loader.py`; run `mise run test`.
+- Quote a SKILL.md `description` that contains ` #` (e.g. `#devteam`): YAML reads the rest as a comment and agents see a cut-off description.
