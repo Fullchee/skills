@@ -22,7 +22,7 @@ python3 scripts/thread_state.py find [<permalink>]
 
 - **Exit 0:** `STATE_FILE=<path>`. On the first run after sending, it already matched the draft file by `question` and renamed it.
 - **Exit 3:** several files match. Show their `question` lines and ask which.
-- **Exit 4:** no file (question asked outside the skill). Run `python3 scripts/thread_state.py create --permalink <permalink> --question "<first line>"`, then search Jira and Confluence as `ask-devteam` step 1 does.
+- **Exit 4:** no file (question asked outside the skill). Run `python3 scripts/thread_state.py create --permalink <permalink> --question "<first line>"`, then search Jira and Confluence as `research-before-asking-devteam` step 1 does.
 - **Exit 2:** not a Slack message link. Ask for the thread permalink.
 
 ### 2. Read only what is new

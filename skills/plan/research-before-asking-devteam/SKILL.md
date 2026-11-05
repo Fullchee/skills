@@ -1,14 +1,14 @@
 ---
-name: ask-devteam
-description: Draft a question for #devteam in Slack, after checking Jira and Confluence for an existing answer. Use when the user wants to ask the dev team something, or asks "is this already answered?".
+name: research-before-asking-devteam
+description: "Search Jira tickets, epics and Confluence PRDs for an answer to a dev-team question, and if none exists, draft the question for #devteam in Slack. Use when the user or an agent has a question for the dev team, asks \"is this already answered?\", or is blocked on a decision another developer owns."
 model: opus
 user-invocable: true
 argument-hint: "<question>"
 ---
 
-# Ask #devteam
+# Research before asking #devteam
 
-Check whether Jira or Confluence already answers `$ARGUMENTS`. If not, draft the question in #devteam with the context a reader needs to answer it in one reply. The human sends the draft.
+Check whether Jira or Confluence already answers `$ARGUMENTS`. If not, draft the question in #devteam with the context a reader needs to answer it in one reply. The human sends the draft, whether a human or an agent ran this skill.
 
 State lives in a file per question: format in [state.md](state.md). Every Slack call goes through the `slackcli` skill's checks (installed, authenticated, browser profile: drafts need it).
 

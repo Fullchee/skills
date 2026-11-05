@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""State files for #devteam question threads, shared by ask-devteam and read-devteam-answers.
+"""State files for #devteam question threads, shared by research-before-asking-devteam and read-devteam-answers.
 
 Usage:
   thread_state.py parse <permalink>
