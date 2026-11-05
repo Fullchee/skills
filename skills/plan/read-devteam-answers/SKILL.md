@@ -10,7 +10,7 @@ argument-hint: "[slack thread permalink (default: the only open thread)]"
 
 Read the replies posted since the last run, record each decision in the PRD and Jira, and draft a thank-you and follow-up in the thread. Rerun any time: only new messages are read.
 
-State file format: [../ask-devteam/state.md](../ask-devteam/state.md). Every Slack call goes through the `slackcli` skill's checks.
+State file format: [../research-before-asking-devteam/state.md](../research-before-asking-devteam/state.md). Every Slack call goes through the `slackcli` skill's checks.
 
 ## Steps
 
