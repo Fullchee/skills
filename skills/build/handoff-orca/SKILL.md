@@ -35,7 +35,7 @@ orca agent launch --agent claude --model "$model" --worktree active \
 ```
 
 - **Orca CLI**: resolve it as the `orca-cli` skill says. On Linux outside an Orca terminal use `orca-ide`, never bare `orca`.
-- **New checkout**: if the user asks for a separate worktree, use `orca worktree create --name <task-name> --no-parent --agent claude --model "$model" --prompt "..." --json` instead.
+- **New checkout**: if the user asks for a separate worktree, use `orca worktree create --name <task-name> --no-parent --agent claude --model "$model" --prompt "..." --json` instead. Its fields sit under `result.launch`; also report the new worktree id.
 - **Surface**: pass `--surface terminal` only if the user asks for a terminal, `--surface chat` only for a chat. Otherwise Orca's Chat UI setting decides.
 
 The handoff is done when `prompt.outcome` is `journaled` or `handed-to-terminal`. Do not wait for the new agent to finish.
