@@ -13,10 +13,7 @@ fi
 # `add` installs skills created since the last run; `update` only refreshes installed ones.
 pnpx skills add Fullchee/skills --global --skill '*' --agent '*' --yes
 pnpx skills update --global
-# chezmoi auto-commits on `add`, and the end-of-file hook rejects a lock without a final newline.
-home_lock="$HOME/.agents/.skill-lock.json"
-[ -z "$(tail -c1 "$home_lock")" ] || echo >> "$home_lock"
-chezmoi add "$home_lock"
+chezmoi add "$HOME/.agents/.skill-lock.json"
 git -C "$src" add dot_agents/dot_skill-lock.json
 git -C "$src" diff --cached --quiet -- dot_agents/dot_skill-lock.json \
     || git -C "$src" commit -m "chore(skills): update global skills" -- dot_agents/dot_skill-lock.json
