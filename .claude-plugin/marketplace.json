@@ -14,7 +14,8 @@
         "./skills/plan/jira",
         "./skills/plan/read-devteam-answers",
         "./skills/plan/repro",
-        "./skills/plan/todo"
+        "./skills/plan/todo",
+        "./skills/plan/process-todoist-inbox"
       ]
     },
     {
