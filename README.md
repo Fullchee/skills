@@ -9,7 +9,6 @@ Agent skills, grouped by software development lifecycle phase: plan, build, veri
 | [`read-devteam-answers`](./skills/plan/read-devteam-answers/SKILL.md) | plan | Read only the new replies to a #devteam thread, update the PRD and Jira, and draft a thread reply. Safe to rerun. |
 | [`repro`](./skills/plan/repro/SKILL.md) | plan | Check whether a Jira bug reproduces on the checked-out commit with a throwaway Playwright spec of its expected behaviour, then post the verdict, screenshots, and spec to the ticket. |
 | [`todo`](./skills/plan/todo/SKILL.md) | plan | Jot an idea into a GitHub issue that carries the skills to run when it is picked up. |
-| [`process-todoist-inbox`](./skills/plan/process-todoist-inbox/SKILL.md) | plan | Clarify the Todoist Inbox down to zero unsectioned items, with one disposition per task and one confirm gate.
 | [`handoff`](./skills/build/handoff/SKILL.md) | build | Compact the conversation into a handoff doc in the temp directory. Callable by users and agents. Fork of `mattpocock/skills`. |
 | [`handoff-orca`](./skills/build/handoff-orca/SKILL.md) | build | Run `/handoff` to write a handoff doc to the temp directory, then launch a new Claude Code instance (Sonnet or Opus) in Orca that reads it. |
 | [`handoff-zed`](./skills/build/handoff-zed/SKILL.md) | build | Run `/handoff` to write a handoff doc to the temp directory, open a new Zed agent thread pre-filled to read it, and copy its path to the clipboard. |
