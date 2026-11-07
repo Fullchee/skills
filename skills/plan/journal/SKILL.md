@@ -32,7 +32,7 @@ The handlers in `/Users/fullchee/personal-projects/journal/functions/api/` are t
 | Goals | `GET /api/notes/goals[/<id>]` | `POST` `{title, why, state}`; `PATCH /<id>` same fields; `PUT /<id>` `{body}`; `DELETE /<id>` |
 | Reflections | `GET /api/notes/reflections[/<id>]` | `POST` `{periodKind: week\|month\|quarter\|year, period: "2026-W45", body}`; `PUT /<id>` `{body}`; `DELETE /<id>` |
 | Clinical records | `GET /api/notes/clinical-records[/<id>]` | `POST` `{title, body}`; `PUT /<id>` `{body}`; `DELETE /<id>` |
-| Check-ins | `GET /api/check-ins` | `POST` `{score: 1-8, note}`; `PATCH` `{id, note, place, thought, anxious: 0-5, low: 0-5, score, checkedInAt}`; `DELETE` `{id}` |
+| Check-ins | `GET /api/check-ins` | `POST` `{score: 1-8, note}`; `PATCH` `{id, note, place, doing, thought, anxious: 0-5, low: 0-5, score, checkedInAt}`; `DELETE` `{id}` |
 | Connections | `GET /api/connections[/<id>]` | `POST` `{name}`; `PATCH /<id>` any of `{name, circle: ""\|close\|friend\|family, cadenceDays: null\|7\|14\|30\|90, followUps, dates: [{label, date: YYYY-MM-DD, yearly}], contacted: true}` (`dates` replaces all); `PUT /<id>` `{body}` (notes); `DELETE /<id>` |
 | Treatment plan | `GET /api/treatment-plan` | `PUT` `{body}` (Markdown, whole plan) |
 | Sleep | `GET /api/sleep` | `POST` `{rows: [{date, sleep_start, sleep_end, duration_min, sleep_score}]}` |
