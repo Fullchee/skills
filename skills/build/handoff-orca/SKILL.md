@@ -14,7 +14,7 @@ Write a handoff document with `/handoff`, then launch a new Claude Code agent in
 
 ### 1. Pick the model
 
-If `$ARGUMENTS` names Sonnet or Opus, use it. Otherwise ask with AskUserQuestion: Sonnet or Opus. Map the answer to `model` as `sonnet` or `opus`; Claude Code resolves these aliases to the latest version.
+Set `model` to `opus`. Use `sonnet` only if `$ARGUMENTS` names Sonnet. Do not ask. Claude Code resolves these aliases to the latest version.
 
 ### 2. Run `/handoff`
 
