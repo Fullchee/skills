@@ -12,6 +12,7 @@
       "skills": [
         "./skills/plan/research-before-asking-devteam",
         "./skills/plan/jira",
+        "./skills/plan/journal",
         "./skills/plan/read-devteam-answers",
         "./skills/plan/repro",
         "./skills/plan/todo"

@@ -6,6 +6,7 @@ Agent skills, grouped by software development lifecycle phase: plan, build, veri
 | --- | --- | --- |
 | [`research-before-asking-devteam`](./skills/plan/research-before-asking-devteam/SKILL.md) | plan | Check Jira tickets, epics and Confluence PRDs for an answer, then draft the question in #devteam with that context via Slack CLI. |
 | [`jira`](./skills/plan/jira/SKILL.md) | plan | Create and update Jira tickets. |
+| [`journal`](./skills/plan/journal/SKILL.md) | plan | Write Habits, Goals, Check-ins and notes to the live journal app through its API, confirming edits and deletes first. |
 | [`read-devteam-answers`](./skills/plan/read-devteam-answers/SKILL.md) | plan | Read only the new replies to a #devteam thread, update the PRD and Jira, and draft a thread reply. Safe to rerun. |
 | [`repro`](./skills/plan/repro/SKILL.md) | plan | Check whether a Jira bug reproduces on the checked-out commit with a throwaway Playwright spec of its expected behaviour, then post the verdict, screenshots, and spec to the ticket. |
 | [`todo`](./skills/plan/todo/SKILL.md) | plan | Jot an idea into a GitHub issue that carries the skills to run when it is picked up. |
