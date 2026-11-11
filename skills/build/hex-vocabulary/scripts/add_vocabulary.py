@@ -12,7 +12,15 @@ from pathlib import Path
 
 def add_term(settings: dict, term: str, sounds_like: list[str]) -> str:
     vocabulary = settings.setdefault("vocabulary", [])
-    for entry in vocabulary:
+    for i, entry in enumerate(vocabulary):
+        # Hex also stores a term with no sounds-like list as a bare string.
+        if isinstance(entry, str):
+            if entry != term:
+                continue
+            if not sounds_like:
+                return f"unchanged {term}: already present"
+            vocabulary[i] = {"term": term, "sounds_like": list(dict.fromkeys(sounds_like))}
+            return f"updated {term}: sounds like {', '.join(sounds_like)}"
         if entry["term"] == term:
             new = [s for s in sounds_like if s not in entry["sounds_like"]]
             entry["sounds_like"].extend(new)
