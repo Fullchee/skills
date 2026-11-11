@@ -1,44 +1,54 @@
 #!/usr/bin/env python3
-"""Add a term and its sounds-like spellings to Hex's dictation vocabulary.
+"""Add a "replace <misheard> with <term>" rule to Hex's dictation vocabulary.
 
-Usage: add_vocabulary.py <settings.json> <term> [sounds_like ...]
+Usage: add_vocabulary.py <settings.json> replace <misheard> with <term>
 Prints one line saying what changed: added, updated, or unchanged.
 """
 
 import json
+import re
 import sys
 from pathlib import Path
 
+REPLACE = re.compile(r"replace\s+(?P<misheard>.+?)\s+with\s+(?P<term>.+)", re.IGNORECASE)
 
-def add_term(settings: dict, term: str, sounds_like: list[str]) -> str:
+
+def parse_rule(text: str) -> tuple[str, str]:
+    match = REPLACE.fullmatch(text.strip())
+    if not match:
+        raise ValueError(f'expected "replace <misheard> with <term>", got "{text}"')
+    return match["misheard"], match["term"]
+
+
+def add_rule(settings: dict, misheard: str, term: str) -> str:
+    rule = f"{misheard} -> {term}"
     vocabulary = settings.setdefault("vocabulary", [])
     for i, entry in enumerate(vocabulary):
         # Hex also stores a term with no sounds-like list as a bare string.
         if isinstance(entry, str):
-            if entry != term:
-                continue
-            if not sounds_like:
-                return f"unchanged {term}: already present"
-            vocabulary[i] = {"term": term, "sounds_like": list(dict.fromkeys(sounds_like))}
-            return f"updated {term}: sounds like {', '.join(sounds_like)}"
+            if entry == term:
+                vocabulary[i] = {"term": term, "sounds_like": [misheard]}
+                return f"updated {rule}"
+            continue
         if entry["term"] == term:
-            new = [s for s in sounds_like if s not in entry["sounds_like"]]
-            entry["sounds_like"].extend(new)
-            if new:
-                return f"updated {term}: sounds like {', '.join(new)}"
-            return f"unchanged {term}: already present"
-    vocabulary.append({"term": term, "sounds_like": list(dict.fromkeys(sounds_like))})
-    hint = f": sounds like {', '.join(sounds_like)}" if sounds_like else ""
-    return f"added {term}{hint}"
+            if misheard in entry["sounds_like"]:
+                return f"unchanged {rule}: already present"
+            entry["sounds_like"].append(misheard)
+            return f"updated {rule}"
+    vocabulary.append({"term": term, "sounds_like": [misheard]})
+    return f"added {rule}"
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) < 3:
+    try:
+        misheard, term = parse_rule(" ".join(argv[2:]))
+    except ValueError as error:
+        print(error, file=sys.stderr)
         print(__doc__, file=sys.stderr)
         return 2
     path = Path(argv[1])
     settings = json.loads(path.read_text())
-    print(add_term(settings, argv[2], argv[3:]))
+    print(add_rule(settings, misheard, term))
     # Hex writes 2-space JSON with a trailing newline; matching it keeps chezmoi diffs to the new lines.
     path.write_text(json.dumps(settings, indent=2, ensure_ascii=False) + "\n")
     return 0
