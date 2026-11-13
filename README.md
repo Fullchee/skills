@@ -10,7 +10,7 @@ Agent skills, grouped by software development lifecycle phase: plan, build, veri
 | [`repro`](./skills/plan/repro/SKILL.md) | plan | Check whether a Jira bug reproduces on the checked-out commit with a throwaway Playwright spec of its expected behaviour, then post the verdict, screenshots, and spec to the ticket. |
 | [`todo`](./skills/plan/todo/SKILL.md) | plan | Jot an idea into a GitHub issue that carries the skills to run when it is picked up. |
 | [`handoff`](./skills/build/handoff/SKILL.md) | build | Compact the conversation into a handoff doc in the temp directory. Callable by users and agents. Fork of `mattpocock/skills`. |
-| [`handoff-orca`](./skills/build/handoff-orca/SKILL.md) | build | Run `/handoff` to write a handoff doc to the temp directory, then launch a new Claude Code instance (Opus by default, Sonnet on request) in Orca that reads it. |
+| [`handoff-orca`](./skills/build/handoff-orca/SKILL.md) | build | Run `/handoff` to write a handoff doc to the temp directory, then launch a new Claude chat (Opus by default, Sonnet on request, bypass permissions) in Orca's chat UI that reads it. |
 | [`handoff-zed`](./skills/build/handoff-zed/SKILL.md) | build | Run `/handoff` to write a handoff doc to the temp directory, open a new Zed agent thread pre-filled to read it, and copy its path to the clipboard. |
 | [`hex-vocabulary`](./skills/build/hex-vocabulary/SKILL.md) | build | Add a "replace work tree with worktree" rule to Hex's dictation vocabulary, commit it in the chezmoi repo, and report what changed. |
 | [`wizard`](./skills/build/wizard/SKILL.md) | build | Generate an interactive bash wizard that walks a human through steps only they can do, from a shfmt- and shellcheck-clean template. Fork of `mattpocock/skills`. |

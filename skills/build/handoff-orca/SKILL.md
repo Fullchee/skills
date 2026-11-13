@@ -1,6 +1,6 @@
 ---
 name: handoff-orca
-description: Run /handoff to write a handoff document to the OS temp directory, then launch a new Claude Code instance in Orca with a prompt to read it. Use when the user wants to hand off to a fresh Claude Code session in Orca.
+description: Run /handoff to write a handoff document to the OS temp directory, then launch a new Opus Claude chat in Orca's chat UI, in bypass permissions mode, with a prompt to read it. Use when the user wants to hand off to a fresh Claude session in Orca.
 user-invocable: true
 disable-model-invocation: true
 argument-hint: "What will the next session be used for?"
@@ -30,13 +30,14 @@ Name the variable `doc_path`. Never name it `path`: in zsh, `path` is tied to `$
 
 ```bash
 doc_path="<absolute path of the handoff doc>"
-orca agent launch --agent claude --model "$model" --worktree active \
+orca agent launch --agent claude --model "$model" --worktree active --surface chat \
   --prompt "Read $doc_path and continue the work it describes." --json
 ```
 
 - **Orca CLI**: resolve it as the `orca-cli` skill says. On Linux outside an Orca terminal use `orca-ide`, never bare `orca`.
-- **New checkout**: if the user asks for a separate worktree, use `orca worktree create --name <task-name> --no-parent --agent claude --model "$model" --prompt "..." --json` instead. Its fields sit under `result.launch`; also report the new worktree id.
-- **Surface**: pass `--surface terminal` only if the user asks for a terminal, `--surface chat` only for a chat. Otherwise Orca's Chat UI setting decides.
+- **New checkout**: if the user asks for a separate worktree, use `orca worktree create --name <task-name> --no-parent --agent claude --model "$model" --surface chat --prompt "..." --json` instead. Its fields sit under `result.launch`; also report the new worktree id.
+- **Surface**: always pass `--surface chat`, so the agent opens in Orca's chat UI, not a Claude Code terminal. Pass `--surface terminal` only if the user asks for a terminal. If `outcome.kind` comes back `terminal`, say the chat fell back and quote `receipt.detail`.
+- **Permissions**: the new chat must run in bypass permissions mode. `orca agent launch` has no permission flag, so Orca's Claude chat setting decides. If the receipt or chat shows another mode, tell the user to switch that chat to Bypass permissions.
 
 The handoff is done when `prompt.outcome` is `journaled` or `handed-to-terminal`. Do not wait for the new agent to finish.
 
@@ -44,4 +45,4 @@ If the launch fails, say so, print the doc path and stop. If the reply is lost, 
 
 ### 4. Hand back
 
-Reply with the absolute path on the first line. Then give the agent handle from `outcome.handle` and the model, and say the new Claude Code instance is running in Orca.
+Reply with the absolute path on the first line. Then give the agent handle from `outcome.handle` and the model, and say the new Claude chat is running in Orca's chat UI in bypass permissions mode.
