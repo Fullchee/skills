@@ -37,7 +37,7 @@ orca agent launch --agent claude --model "$model" --worktree active --surface ch
 - **Orca CLI**: resolve it as the `orca-cli` skill says. On Linux outside an Orca terminal use `orca-ide`, never bare `orca`.
 - **New checkout**: if the user asks for a separate worktree, use `orca worktree create --name <task-name> --no-parent --agent claude --model "$model" --surface chat --prompt "..." --json` instead. Its fields sit under `result.launch`; also report the new worktree id.
 - **Surface**: always pass `--surface chat`, so the agent opens in Orca's chat UI, not a Claude Code terminal. Pass `--surface terminal` only if the user asks for a terminal. If `outcome.kind` comes back `terminal`, say the chat fell back and quote `receipt.detail`.
-- **Permissions**: the new chat must run in bypass permissions mode. `orca agent launch` has no permission flag, so Orca's Claude chat setting decides. If the receipt or chat shows another mode, tell the user to switch that chat to Bypass permissions.
+- **Permissions**: the new chat must run in bypass permissions mode. `orca agent launch` has no permission flag. Orca uses its saved permission choice for Claude; with none saved (`own`), the chat inherits `permissions.defaultMode` from `~/.claude/settings.json`. If the chat opens in another mode, tell the user to set Claude's permission choice to Bypass in Orca's new-agent menu once.
 
 The handoff is done when `prompt.outcome` is `journaled` or `handed-to-terminal`. Do not wait for the new agent to finish.
 
