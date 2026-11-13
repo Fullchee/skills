@@ -15,7 +15,7 @@ Teach Hex a term, then record it in dotfiles.
 
 ### 1. Add the rule
 
-`$ARGUMENTS` reads `replace <misheard> with <term>`. `replace work tree with worktree` gives the rule `work tree -> worktree`: Hex types `worktree` when it hears "work tree".
+`$ARGUMENTS` reads `replace <misheard> with <term>`. `replace work tree with worktree` gives the rule `work tree -> worktree`: Hex types `worktree` when it hears "work tree". Join several rules with `and`: `replace claw.md with CLAUDE.md and agents.md with AGENTS.md`.
 
 Pass `$ARGUMENTS` through unchanged, as one quoted argument:
 
@@ -24,7 +24,7 @@ python3 ~/.agents/skills/hex-vocabulary/scripts/add_vocabulary.py \
   "$HOME/Library/Application Support/hex/settings.json" "$ARGUMENTS"
 ```
 
-It prints one line: `added`, `updated` or `unchanged`, then the rule. If it exits 2, show the user the expected form and stop.
+It prints one line per rule: `added`, `updated` or `unchanged`, then the rule. If it exits 2, show the user the expected form and stop.
 
 ### 2. Commit in chezmoi
 
@@ -46,7 +46,7 @@ git -C "$src" log --oneline @{u}..
 
 ### 3. Report
 
-Lead with the step 1 line:
+Lead with the step 1 lines:
 
 - **Added** `work tree -> worktree`.
 
