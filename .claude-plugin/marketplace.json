@@ -25,7 +25,8 @@
         "./skills/build/handoff",
         "./skills/build/handoff-orca",
         "./skills/build/handoff-zed",
-        "./skills/build/hex-vocabulary"
+        "./skills/build/hex-vocabulary",
+        "./skills/build/wizard"
       ]
     },
     {
