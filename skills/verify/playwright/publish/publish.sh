@@ -31,7 +31,7 @@ JIRA_COMMENT_LIMIT=32767
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 skill="$(dirname "$here")"
 cd "$(git rev-parse --show-toplevel)"
-# shellcheck source=../../jira/scripts/jira-api.sh
+# shellcheck source=../../../plan/jira/scripts/jira-api.sh
 source "$skill/../jira/scripts/jira-api.sh"
 spec_dir="app/frontend/app/tests/pr/$ticket"
 base="$(gh pr view --json baseRefName -q .baseRefName)" || { echo "no PR for this branch" >&2 && exit 1; }
@@ -64,6 +64,7 @@ jira_publish() {
     stamp="$(date +%Y%m%d-%H%M%S)"
 
     # Fail before attaching anything: the stamped names below add a few characters, hence the margin.
+    # shellcheck disable=SC2015 # the || branch is meant to run when either step fails
     node "$here/writeup.ts" "$spec_dir" --attachment-id 0 ${changed[@]+"${changed[@]}"} >"$out/jira.md" &&
         to_wiki_comment "$out/jira.md" "$out/jira.wiki" || { jira="failed: writeup.ts or pandoc" && return 1; }
     local length

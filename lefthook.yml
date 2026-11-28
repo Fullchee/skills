@@ -19,3 +19,6 @@ pre-commit:
         - "skills/**/*.ts"
         - "tests/**/*.ts"
       run: node --test "tests/**/*.test.ts"
+    shellcheck:
+      glob: "*.{sh,bash}"
+      run: shellcheck {staged_files}

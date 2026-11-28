@@ -106,6 +106,7 @@ gh pr view "$number" --json url -q .url
 missing="$(local_refs "$work/linked.md")"
 if [[ -n "$missing" ]]; then
     echo "not uploaded (still ./ references):" >&2
+    # shellcheck disable=SC2001 # indents every line; ${var//} can't anchor to each line start
     sed 's/^/  /' <<<"$missing" >&2
     exit 3
 fi
