@@ -72,7 +72,9 @@ local_head="$(git rev-parse HEAD)"
 pushed="$([[ "$head_oid" == "$local_head" ]] && echo yes || echo no)"
 pr_arg="$(tr ' ' '\n' <<<"$*" | grep -oE '^#?[0-9]+$' | tr -d '#' | head -1 || true)"
 if [[ -n "$pr_arg" && "$pr_arg" != "$pr" ]]; then
-    echo "PR #$pr_arg isn't this branch's PR ($branch is on PR $([[ $pr == none ]] && echo none || echo "#$pr"))." >&2
+    pr_label="#$pr"
+    [[ $pr != none ]] || pr_label=none
+    echo "PR #$pr_arg isn't this branch's PR ($branch is on PR $pr_label)." >&2
     echo "Ask the user to check it out (gh pr checkout $pr_arg) and run again; don't switch branches for them." >&2
     exit 1
 fi
@@ -112,6 +114,7 @@ echo "SPEC_DIR=app/frontend/app/tests/pr/$ticket"
 # tickets' commits and anything merged in from BASE. Commit messages don't reliably name the ticket.
 if merge_base="$(git merge-base "$base" HEAD 2>/dev/null)"; then
     range="$merge_base..HEAD"
-    echo "TICKET_RANGE=$range   ($(git rev-list --count --no-merges "$range") commits)"
+    commits="$(git rev-list --count --no-merges "$range")"
+    echo "TICKET_RANGE=$range   ($commits commits)"
     git diff --stat=120 "$range" | sed 's/^/  /'
 fi

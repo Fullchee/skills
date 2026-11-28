@@ -14,7 +14,11 @@ set -euo pipefail
 # Wizard library: delightful, consistent UX, identical across every wizard.
 # ──────────────────────────────────────────────────────────────────────────
 
-if [[ -t 1 ]] && command -v tput >/dev/null 2>&1 && [[ "$(tput colors 2>/dev/null || echo 0)" -ge 8 ]]; then
+colors=0
+if [[ -t 1 ]] && command -v tput >/dev/null 2>&1; then
+  colors=$(tput colors 2>/dev/null || echo 0)
+fi
+if ((colors >= 8)); then
   BOLD=$(tput bold)
   DIM=$(tput dim)
   RESET=$(tput sgr0)
@@ -105,19 +109,19 @@ confirm() {
   [[ "$reply" =~ ^[Yy] ]]
 }
 
-# _existing KEY: current value of KEY in ENV_FILE, if any, with write_env's single
-# quotes or a plain dotenv double-quoted value undone.
+# _existing KEY: current value of KEY in ENV_FILE, with write_env's single quotes
+# or a plain dotenv double-quoted value undone. Prints nothing when it has none.
 _existing() {
-  [[ -f "$ENV_FILE" ]] || return 1
+  [[ -f "$ENV_FILE" ]] || return 0
   local line value sq="'\\''"
-  line=$(grep -E "^${1}=" "$ENV_FILE" | tail -n1) || return 1
+  line=$(grep -E "^${1}=" "$ENV_FILE" | tail -n1) || return 0
   value="${line#*=}"
   if [[ "$value" == \'*\' ]]; then
     value="${value:1:${#value}-2}"
     value="${value//"$sq"/\'}"
   elif [[ "$value" == \"*\" ]]; then
     value="${value:1:${#value}-2}"
-    [[ "$value" == *[\\\$\"]* ]] && return 1 # escapes, $ or ": can't decode safely; ask again
+    [[ "$value" == *[\\\$\"]* ]] && return 0 # escapes, $ or ": can't decode safely; ask again
   fi
   printf '%s' "$value"
 }
@@ -127,7 +131,7 @@ _existing() {
 # with Readline. Fails at EOF with no input.
 ask() {
   local key="$1" prompt="$2" current input s=$'\001' e=$'\002' p rc=0
-  current=$(_existing "$key" || true)
+  current=$(_existing "$key")
   # Readline needs the colour codes wrapped in \001..\002 to place the cursor.
   p="  $s$BOLD$e$prompt$s$RESET$e "
   [[ -n "$current" ]] && p+="$s$DIM${e}[Enter keeps current]$s$RESET$e "
@@ -140,7 +144,7 @@ ask() {
 # ask_secret KEY "Prompt" is like ask, but input is hidden.
 ask_secret() {
   local key="$1" prompt="$2" current input rc=0
-  current=$(_existing "$key" || true)
+  current=$(_existing "$key")
   if [[ -n "$current" ]]; then
     printf '  %s%s%s %s[Enter keeps current]%s ' "$BOLD" "$prompt" "$RESET" "$DIM" "$RESET"
   else
@@ -232,7 +236,9 @@ run_wizard() {
   ask STRIPE_PUBLISHABLE_KEY "Paste the publishable key:"
   step "Click 'Reveal test key' on the Secret key row, then copy it."
   ask_secret STRIPE_SECRET_KEY "Paste the secret key:"
+  # shellcheck disable=SC2154 # ask and ask_secret set these with printf -v
   write_env STRIPE_PUBLISHABLE_KEY "$STRIPE_PUBLISHABLE_KEY"
+  # shellcheck disable=SC2154
   write_env STRIPE_SECRET_KEY "$STRIPE_SECRET_KEY"
   set_secret STRIPE_SECRET_KEY "$STRIPE_SECRET_KEY" # CI needs this one
   # ──────────────────────────────────────────────────────────────────────────

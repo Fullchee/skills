@@ -1,3 +1,7 @@
+# Every optional check, including the ones that catch failures `set -e` hides.
+enable=all
+# Turned on with its automatic fix in the next commit.
+disable=SC2250
 # Follow `source` paths relative to the script, so sourced libraries get checked too.
 external-sources=true
 source-path=SCRIPTDIR

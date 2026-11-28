@@ -26,11 +26,10 @@ cd "${2:?usage: pr-body.sh SECTION.md MEDIA_DIR [CACHE.json]}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-# Edits the body, falling back to REST when GraphQL fails ("Something went wrong"). Not with
-# attachments: gh saves the body even when one upload fails, and REST would undo its rewrites.
+# Edits the body, falling back to REST when GraphQL fails ("Something went wrong"). Uploads call
+# gh pr edit directly: gh saves the body even when one upload fails, and REST would undo its rewrites.
 save_body() {
-    gh pr edit "$number" --body-file "$1" "${@:2}" >/dev/null && return
-    (($# == 1)) || return 1
+    gh pr edit "$number" --body-file "$1" >/dev/null && return
     echo "gh pr edit failed; retrying over REST" >&2
     jq -n --rawfile body "$1" '{body: $body}' >"$work/patch.json"
     gh api -X PATCH "repos/{owner}/{repo}/pulls/$number" --input "$work/patch.json" >/dev/null
@@ -76,13 +75,13 @@ while IFS= read -r f; do
     if [[ -f "$f" ]]; then attach+=(--attach "./$f"); else echo "not in $PWD: $f" >&2; fi
 done <<<"$refs"
 if ((${#attach[@]})); then
-    save_body "$work/body.md" "${attach[@]:0:100}" || echo "some uploads failed" >&2
+    gh pr edit "$number" --body-file "$work/body.md" "${attach[@]:0:100}" >/dev/null || echo "some uploads failed" >&2
 else
     save_body "$work/body.md" # every file was in the cache
 fi
 for ((i = 100; i < ${#attach[@]}; i += 100)); do
     gh pr view "$number" --json body -q .body >"$work/body.md"
-    save_body "$work/body.md" "${attach[@]:i:100}" || echo "some uploads failed" >&2
+    gh pr edit "$number" --body-file "$work/body.md" "${attach[@]:i:100}" >/dev/null || echo "some uploads failed" >&2
 done
 
 gh pr view "$number" --json body -q .body >"$work/uploaded.md"
@@ -90,7 +89,9 @@ gh pr view "$number" --json body -q .body >"$work/uploaded.md"
 if [[ -n "$cache" ]]; then
     targets "$work/before-upload.md" >"$work/before.txt"
     targets "$work/uploaded.md" >"$work/after.txt"
-    if [[ "$(wc -l <"$work/before.txt")" == "$(wc -l <"$work/after.txt")" ]]; then
+    before_count="$(wc -l <"$work/before.txt")"
+    after_count="$(wc -l <"$work/after.txt")"
+    if [[ "$before_count" == "$after_count" ]]; then
         paste "$work/before.txt" "$work/after.txt" >"$work/pairs.tsv"
         while IFS=$'\t' read -r from to; do
             [[ "$from" == ./* && "$to" == https://* && -f "$from" ]] || continue

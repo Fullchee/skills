@@ -1,4 +1,4 @@
-# shellcheck shell=bash disable=SC2154,SC2034 # jira_auth sets $email; callers read $JIRA_AUTH_ERROR
+# shellcheck shell=bash disable=SC2154,SC2034,SC2312 # jira_auth sets $email; callers read $JIRA_AUTH_ERROR; callers set pipefail
 # The Jira REST library shared by jira.sh, playwright's publish.sh and repro's publish.sh.
 # Sourced, never run: it never exits and sets no shell options, so functions return non-zero
 # on failure. Call jira_auth first (not in $(...), that would lose $email), then the rest.

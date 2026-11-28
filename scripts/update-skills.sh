@@ -5,7 +5,9 @@ set -euo pipefail
 src="$(chezmoi source-path)"
 
 # `skills update` pulls from the remote, so unpushed commits would be missed.
-if [ -n "$(git -C "$(dirname "$0")" rev-list '@{u}..HEAD' 2>/dev/null)" ]; then
+here="$(dirname "$0")"
+unpushed="$(git -C "$here" rev-list '@{u}..HEAD' 2>/dev/null || true)"
+if [[ -n "$unpushed" ]]; then
     echo "update-skills: unpushed commits, skipping" >&2
     exit 0
 fi

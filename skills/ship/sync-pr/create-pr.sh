@@ -20,6 +20,7 @@ main | master | develop | HEAD)
     echo "Error: cannot create a PR from '$branch'." >&2
     exit 1
     ;;
+*) ;;
 esac
 
 ticket=$(grep -oE '[A-Z]+-[0-9]+' <<<"$branch" | head -1) || {
@@ -38,7 +39,8 @@ if ((${#title} >= 65)); then
 fi
 
 # gh can't open a PR with no commits ahead of the base.
-if [[ $(git rev-list --count "origin/$base..HEAD") -eq 0 ]]; then
+ahead=$(git rev-list --count "origin/$base..HEAD")
+if ((ahead == 0)); then
     git commit --allow-empty -m 'Empty commit: trigger GH actions'
 fi
 

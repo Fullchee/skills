@@ -54,6 +54,7 @@ die() {
     exit 1
 }
 
+# shellcheck disable=SC2310 # jira_auth reports its own failure in $JIRA_AUTH_ERROR
 jira_auth || die "$JIRA_AUTH_ERROR"
 
 write_description() {
@@ -107,6 +108,7 @@ wait_for_jira_automation() {
     while ((waited < AUTOMATION_TIMEOUT_SECONDS)); do
         sleep 2
         waited=$((waited + 2))
+        # shellcheck disable=SC2310 # a failed poll just polls again
         api GET "issue/$key/changelog" | jq -e '.values | any(.author.displayName == "Automation for Jira"
             and any(.items[]; .field == "description"))' >/dev/null && return 0
     done

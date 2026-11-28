@@ -31,13 +31,16 @@ urlencode() {
 }
 
 zed_url() {
-    printf 'zed://agent?prompt=%s' "$(urlencode "Read $1 and continue the work it describes.")"
+    local prompt
+    prompt="$(urlencode "Read $1 and continue the work it describes.")"
+    printf 'zed://agent?prompt=%s' "$prompt"
 }
 
 opener() {
     case "$1" in
         Darwin) echo open ;;
         Linux) echo xdg-open ;;
+        *) ;; # nothing: attempt reports an unsupported OS
     esac
 }
 
@@ -51,6 +54,7 @@ clipboard() {
                 echo xclip
             fi
             ;;
+        *) ;; # nothing: attempt reports an unsupported OS
     esac
 }
 
