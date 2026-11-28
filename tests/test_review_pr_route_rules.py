@@ -81,6 +81,12 @@ def test_routes_each_domain_to_its_own_rules():
     }
 
 
+def test_shell_scripts_get_bash_rules():
+    buckets = route(None, "scripts/deploy.sh", "lib/helpers.bash")
+
+    assert buckets["general"]["rules"]["rules/bash.md"] == ["scripts/deploy.sh", "lib/helpers.bash"]
+
+
 def test_unknown_repo_gets_generic_rules_only():
     buckets = route("other-repo", "src/reactQuery/useX.tsx")
 
