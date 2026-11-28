@@ -4,7 +4,7 @@ set -euo pipefail
 
 email="${1:?usage: reset-local-password.sh <email>}"
 
-docker exec -i -e EMAIL="$email" "${DJANGO_CONTAINER:-local-dev-django-1}" python manage.py shell <<'PY'
+docker exec -i -e EMAIL="${email}" "${DJANGO_CONTAINER:-local-dev-django-1}" python manage.py shell <<'PY'
 import os
 from django.contrib.auth import get_user_model
 user = get_user_model().objects.get(email=os.environ["EMAIL"])

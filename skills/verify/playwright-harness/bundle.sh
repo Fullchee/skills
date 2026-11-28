@@ -9,15 +9,15 @@ ticket="$1"
 out="$(cd "$2" && pwd)"
 harness="$(cd "$(dirname "${BASH_SOURCE[0]}")/harness" && pwd)"
 frontend="$(git rev-parse --show-toplevel)/app/frontend/app"
-spec="$frontend/tests/pr/$ticket/$ticket.spec.ts"
-[[ -f "$spec" ]] || { echo "no spec at $spec" >&2; exit 1; }
+spec="${frontend}/tests/pr/${ticket}/${ticket}.spec.ts"
+[[ -f "${spec}" ]] || { echo "no spec at ${spec}" >&2; exit 1; }
 
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
-mkdir -p "$stage/tests/pr/$ticket"
-cp "$harness/setup.sh" "$harness/run.sh" "$harness/support.ts" "$harness/results.ts" "$harness/reset-local-password.sh" \
-    "$stage/tests/pr/"
-cp "$spec" "$stage/tests/pr/$ticket/"
-chmod +x "$stage/tests/pr/"*.sh
-(cd "$stage" && zip -qr "$out/$ticket-playwright.zip" tests)
-echo "$out/$ticket-playwright.zip"
+mkdir -p "${stage}/tests/pr/${ticket}"
+cp "${harness}/setup.sh" "${harness}/run.sh" "${harness}/support.ts" "${harness}/results.ts" "${harness}/reset-local-password.sh" \
+    "${stage}/tests/pr/"
+cp "${spec}" "${stage}/tests/pr/${ticket}/"
+chmod +x "${stage}/tests/pr/"*.sh
+(cd "${stage}" && zip -qr "${out}/${ticket}-playwright.zip" tests)
+echo "${out}/${ticket}-playwright.zip"

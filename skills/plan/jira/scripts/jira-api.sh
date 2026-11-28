@@ -14,8 +14,8 @@ jira_auth() {
     JIRA_AUTH_ERROR=''
     [[ -n ${ATLASSIAN_API_TOKEN:-} ]] || { JIRA_AUTH_ERROR='ATLASSIAN_API_TOKEN is not set' && return 1; }
     email=${ATLASSIAN_EMAIL:-}
-    [[ -n $email ]] || email=$(acli jira auth status 2>/dev/null | awk '/Email:/ { print $2 }') || true
-    [[ -n $email ]] || { JIRA_AUTH_ERROR='set ATLASSIAN_EMAIL (no acli login to fall back on)' && return 1; }
+    [[ -n ${email} ]] || email=$(acli jira auth status 2>/dev/null | awk '/Email:/ { print $2 }') || true
+    [[ -n ${email} ]] || { JIRA_AUTH_ERROR='set ATLASSIAN_EMAIL (no acli login to fall back on)' && return 1; }
 }
 
 # api <METHOD> <PATH> [curl args...]: prints the response body; fails on HTTP >= 400.
@@ -23,14 +23,14 @@ jira_auth() {
 api() {
     local method=$1 endpoint=$2 response code retry=()
     shift 2
-    ((JIRA_RETRIES == 0)) || retry=(--retry "$JIRA_RETRIES" --retry-all-errors)
+    ((JIRA_RETRIES == 0)) || retry=(--retry "${JIRA_RETRIES}" --retry-all-errors)
     # HTTP/1.1 and retries: Jira's HTTP/2 uploads fail intermittently ("Error in the HTTP2 framing layer").
-    response=$(curl -sS --http1.1 ${retry[@]+"${retry[@]}"} -w '\n%{http_code}' -u "$email:$ATLASSIAN_API_TOKEN" -X "$method" \
-        -H 'Accept: application/json' "$@" "$SITE/rest/api/${JIRA_API_VERSION:-2}/$endpoint") || return 1
+    response=$(curl -sS --http1.1 ${retry[@]+"${retry[@]}"} -w '\n%{http_code}' -u "${email}:${ATLASSIAN_API_TOKEN}" -X "${method}" \
+        -H 'Accept: application/json' "$@" "${SITE}/rest/api/${JIRA_API_VERSION:-2}/${endpoint}") || return 1
     code=${response##*$'\n'}
     response=${response%$'\n'*}
-    ((code < 400)) || { echo "$method $endpoint → HTTP $code: ${response:0:500}" >&2 && return 1; }
-    printf '%s' "$response"
+    ((code < 400)) || { echo "${method} ${endpoint} → HTTP ${code}: ${response:0:500}" >&2 && return 1; }
+    printf '%s' "${response}"
 }
 
 # json_api <METHOD> <PATH> <JSON>
@@ -51,7 +51,7 @@ to_wiki_description() {
 # details_to_markers <MD>: <details><summary>T</summary> and </details> lines (outside fenced
 # code) become standalone "$EXPAND_START T" and "$EXPAND_END" paragraphs.
 details_to_markers() {
-    awk -v start="$EXPAND_START" -v end="$EXPAND_END" '
+    awk -v start="${EXPAND_START}" -v end="${EXPAND_END}" '
         /^[ \t]*(```|~~~)/ { fenced = !fenced }
         !fenced && /^[ \t]*<details><summary>.*<\/summary>[ \t]*$/ {
             sub(/^[ \t]*<details><summary>/, ""); sub(/<\/summary>[ \t]*$/, "")

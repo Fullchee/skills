@@ -29,10 +29,10 @@ trap 'rm -rf "$work"' EXIT
 # Edits the body, falling back to REST when GraphQL fails ("Something went wrong"). Uploads call
 # gh pr edit directly: gh saves the body even when one upload fails, and REST would undo its rewrites.
 save_body() {
-    gh pr edit "$number" --body-file "$1" >/dev/null && return
+    gh pr edit "${number}" --body-file "$1" >/dev/null && return
     echo "gh pr edit failed; retrying over REST" >&2
-    jq -n --rawfile body "$1" '{body: $body}' >"$work/patch.json"
-    gh api -X PATCH "repos/{owner}/{repo}/pulls/$number" --input "$work/patch.json" >/dev/null
+    jq -n --rawfile body "$1" '{body: $body}' >"${work}/patch.json"
+    gh api -X PATCH "repos/{owner}/{repo}/pulls/${number}" --input "${work}/patch.json" >/dev/null
 }
 
 local_refs() { grep -oE '\]\(\./[^)]+\)' "$1" | sed -E 's/^\]\(\.\/(.*)\)$/\1/' | sort -u || true; }
@@ -44,78 +44,78 @@ sha256() { shasum -a 256 "$1" | cut -d' ' -f1; }
     echo "<!-- pr-playwright:start -->"
     echo "## Playwright demo"
     echo
-    cat "$section"
+    cat "${section}"
     echo "<!-- pr-playwright:end -->"
-} >"$work/section.md"
-gh pr view "$number" --json body -q .body >"$work/old.md"
-SECTION="$work/section.md" perl -0pe '
+} >"${work}/section.md"
+gh pr view "${number}" --json body -q .body >"${work}/old.md"
+SECTION="${work}/section.md" perl -0pe '
     BEGIN { local $/; open my $f, "<", $ENV{SECTION} or die; $s = <$f>; $s =~ s/\s+\z// }
     s{<!-- pr-playwright:start -->.*?<!-- pr-playwright:end -->}{$s}s or $_ = ($_ =~ s/\s*\z//r) . "\n\n$s\n";
-' "$work/old.md" >"$work/body.md"
+' "${work}/old.md" >"${work}/body.md"
 
-if [[ -n "$cache" ]]; then
-    refs="$(local_refs "$work/body.md")"
+if [[ -n "${cache}" ]]; then
+    refs="$(local_refs "${work}/body.md")"
     while IFS= read -r f; do
-        [[ -f "$f" ]] || continue
-        sum="$(sha256 "$f")"
-        url="$(jq -r --arg h "$sum" '.[$h] // empty' "$cache")"
-        if [[ -n "$url" ]]; then
-            FROM="](./$f)" TO="]($url)" perl -0pi -e 's/\Q$ENV{FROM}\E/$ENV{TO}/g' "$work/body.md"
+        [[ -f "${f}" ]] || continue
+        sum="$(sha256 "${f}")"
+        url="$(jq -r --arg h "${sum}" '.[$h] // empty' "${cache}")"
+        if [[ -n "${url}" ]]; then
+            FROM="](./${f})" TO="](${url})" perl -0pi -e 's/\Q$ENV{FROM}\E/$ENV{TO}/g' "${work}/body.md"
         fi
-    done <<<"$refs"
+    done <<<"${refs}"
 fi
-cp "$work/body.md" "$work/before-upload.md"
+cp "${work}/body.md" "${work}/before-upload.md"
 
 # Upload in batches of 50 files (gh's limit; 100 args as --attach pairs); each later batch edits
 # the body the previous one rewrote.
 attach=()
-refs="$(local_refs "$work/body.md")"
+refs="$(local_refs "${work}/body.md")"
 while IFS= read -r f; do
-    [[ -n "$f" ]] || continue
-    if [[ -f "$f" ]]; then attach+=(--attach "./$f"); else echo "not in $PWD: $f" >&2; fi
-done <<<"$refs"
+    [[ -n "${f}" ]] || continue
+    if [[ -f "${f}" ]]; then attach+=(--attach "./${f}"); else echo "not in ${PWD}: ${f}" >&2; fi
+done <<<"${refs}"
 if ((${#attach[@]})); then
-    gh pr edit "$number" --body-file "$work/body.md" "${attach[@]:0:100}" >/dev/null || echo "some uploads failed" >&2
+    gh pr edit "${number}" --body-file "${work}/body.md" "${attach[@]:0:100}" >/dev/null || echo "some uploads failed" >&2
 else
-    save_body "$work/body.md" # every file was in the cache
+    save_body "${work}/body.md" # every file was in the cache
 fi
 for ((i = 100; i < ${#attach[@]}; i += 100)); do
-    gh pr view "$number" --json body -q .body >"$work/body.md"
-    gh pr edit "$number" --body-file "$work/body.md" "${attach[@]:i:100}" >/dev/null || echo "some uploads failed" >&2
+    gh pr view "${number}" --json body -q .body >"${work}/body.md"
+    gh pr edit "${number}" --body-file "${work}/body.md" "${attach[@]:i:100}" >/dev/null || echo "some uploads failed" >&2
 done
 
-gh pr view "$number" --json body -q .body >"$work/uploaded.md"
+gh pr view "${number}" --json body -q .body >"${work}/uploaded.md"
 # gh rewrites each ./ reference in place, so the Nth link target before and after the upload pair up.
-if [[ -n "$cache" ]]; then
-    targets "$work/before-upload.md" >"$work/before.txt"
-    targets "$work/uploaded.md" >"$work/after.txt"
-    before_count="$(wc -l <"$work/before.txt")"
-    after_count="$(wc -l <"$work/after.txt")"
-    if [[ "$before_count" == "$after_count" ]]; then
-        paste "$work/before.txt" "$work/after.txt" >"$work/pairs.tsv"
+if [[ -n "${cache}" ]]; then
+    targets "${work}/before-upload.md" >"${work}/before.txt"
+    targets "${work}/uploaded.md" >"${work}/after.txt"
+    before_count="$(wc -l <"${work}/before.txt")"
+    after_count="$(wc -l <"${work}/after.txt")"
+    if [[ "${before_count}" == "${after_count}" ]]; then
+        paste "${work}/before.txt" "${work}/after.txt" >"${work}/pairs.tsv"
         while IFS=$'\t' read -r from to; do
-            [[ "$from" == ./* && "$to" == https://* && -f "$from" ]] || continue
-            sum="$(sha256 "$from")"
-            jq --arg h "$sum" --arg u "$to" '.[$h] = $u' "$cache" >"$work/cache.json"
-            mv "$work/cache.json" "$cache"
-        done <"$work/pairs.tsv"
+            [[ "${from}" == ./* && "${to}" == https://* && -f "${from}" ]] || continue
+            sum="$(sha256 "${from}")"
+            jq --arg h "${sum}" --arg u "${to}" '.[$h] = $u' "${cache}" >"${work}/cache.json"
+            mv "${work}/cache.json" "${cache}"
+        done <"${work}/pairs.tsv"
     else
         echo "warning: link count changed during upload; upload cache not updated" >&2
     fi
 fi
 perl -0pe 's{(?<!\[)!\[([^\]]*)\]\((https://github\.com/user-attachments/assets/[^)\s]+)\)}{[![$1]($2)]($2)}g' \
-    "$work/uploaded.md" >"$work/linked.md"
-cmp -s "$work/uploaded.md" "$work/linked.md" || save_body "$work/linked.md"
+    "${work}/uploaded.md" >"${work}/linked.md"
+cmp -s "${work}/uploaded.md" "${work}/linked.md" || save_body "${work}/linked.md"
 
-expiring="$(gh api "repos/{owner}/{repo}/pulls/$number" -H "Accept: application/vnd.github.html+json" \
+expiring="$(gh api "repos/{owner}/{repo}/pulls/${number}" -H "Accept: application/vnd.github.html+json" \
     -q .body_html | grep -c 'href="https://private-user-images' || true)"
-((expiring == 0)) || echo "warning: $expiring image link(s) still point at expiring private-user-images URLs" >&2
+((expiring == 0)) || echo "warning: ${expiring} image link(s) still point at expiring private-user-images URLs" >&2
 
-gh pr view "$number" --json url -q .url
-missing="$(local_refs "$work/linked.md")"
-if [[ -n "$missing" ]]; then
+gh pr view "${number}" --json url -q .url
+missing="$(local_refs "${work}/linked.md")"
+if [[ -n "${missing}" ]]; then
     echo "not uploaded (still ./ references):" >&2
     # shellcheck disable=SC2001 # indents every line; ${var//} can't anchor to each line start
-    sed 's/^/  /' <<<"$missing" >&2
+    sed 's/^/  /' <<<"${missing}" >&2
     exit 3
 fi

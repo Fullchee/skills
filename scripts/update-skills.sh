@@ -6,8 +6,8 @@ src="$(chezmoi source-path)"
 
 # `skills update` pulls from the remote, so unpushed commits would be missed.
 here="$(dirname "$0")"
-unpushed="$(git -C "$here" rev-list '@{u}..HEAD' 2>/dev/null || true)"
-if [[ -n "$unpushed" ]]; then
+unpushed="$(git -C "${here}" rev-list '@{u}..HEAD' 2>/dev/null || true)"
+if [[ -n "${unpushed}" ]]; then
     echo "update-skills: unpushed commits, skipping" >&2
     exit 0
 fi
@@ -15,7 +15,7 @@ fi
 # `add` installs skills created since the last run; `update` only refreshes installed ones.
 pnpx skills add Fullchee/skills --global --skill '*' --agent '*' --yes
 pnpx skills update --global
-chezmoi add "$HOME/.agents/.skill-lock.json"
-git -C "$src" add dot_agents/dot_skill-lock.json
-git -C "$src" diff --cached --quiet -- dot_agents/dot_skill-lock.json \
-    || git -C "$src" commit -m "chore(skills): update global skills" -- dot_agents/dot_skill-lock.json
+chezmoi add "${HOME}/.agents/.skill-lock.json"
+git -C "${src}" add dot_agents/dot_skill-lock.json
+git -C "${src}" diff --cached --quiet -- dot_agents/dot_skill-lock.json \
+    || git -C "${src}" commit -m "chore(skills): update global skills" -- dot_agents/dot_skill-lock.json

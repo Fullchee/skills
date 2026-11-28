@@ -18,22 +18,22 @@ urlencode() {
     local LC_ALL=C s="$1" out="" c n i
     for ((i = 0; i < ${#s}; i++)); do
         c="${s:i:1}"
-        case "$c" in
-            [a-zA-Z0-9.~_-]) out+="$c" ;;
+        case "${c}" in
+            [a-zA-Z0-9.~_-]) out+="${c}" ;;
             *)
-                printf -v n '%d' "'$c"
+                printf -v n '%d' "'${c}"
                 printf -v c '%%%02X' $((n & 255))
-                out+="$c"
+                out+="${c}"
                 ;;
         esac
     done
-    printf '%s' "$out"
+    printf '%s' "${out}"
 }
 
 zed_url() {
     local prompt
     prompt="$(urlencode "Read $1 and continue the work it describes.")"
-    printf 'zed://agent?prompt=%s' "$prompt"
+    printf 'zed://agent?prompt=%s' "${prompt}"
 }
 
 opener() {
@@ -70,28 +70,28 @@ copy() {
 attempt() {
     local key="$1" tool="$2"
     shift 2
-    if [[ -z "$tool" ]]; then
-        echo "$key=no (unsupported OS)"
-    elif ! command -v "$tool" >/dev/null 2>&1; then
-        echo "$key=no ($tool not found)"
+    if [[ -z "${tool}" ]]; then
+        echo "${key}=no (unsupported OS)"
+    elif ! command -v "${tool}" >/dev/null 2>&1; then
+        echo "${key}=no (${tool} not found)"
     elif "$@" >/dev/null 2>&1; then
-        echo "$key=yes"
+        echo "${key}=yes"
     else
-        echo "$key=no ($tool failed)"
+        echo "${key}=no (${tool} failed)"
     fi
 }
 
 main() {
     local doc_path="${1:?usage: open-zed.sh <DOC_PATH>}" os url open_cmd copy_tool
-    [[ "$doc_path" == /* ]] || doc_path="$PWD/$doc_path"
+    [[ "${doc_path}" == /* ]] || doc_path="${PWD}/${doc_path}"
     os="${HANDOFF_OS:-$(uname -s 2>/dev/null)}"
-    url="$(zed_url "$doc_path")"
-    open_cmd="$(opener "$os")"
-    copy_tool="$(clipboard "$os")"
+    url="$(zed_url "${doc_path}")"
+    open_cmd="$(opener "${os}")"
+    copy_tool="$(clipboard "${os}")"
 
-    echo "$doc_path"
-    attempt OPENED "$open_cmd" "$open_cmd" "$url"
-    attempt COPIED "$copy_tool" copy "$copy_tool" "$doc_path"
+    echo "${doc_path}"
+    attempt OPENED "${open_cmd}" "${open_cmd}" "${url}"
+    attempt COPIED "${copy_tool}" copy "${copy_tool}" "${doc_path}"
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
