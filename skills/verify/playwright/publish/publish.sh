@@ -7,10 +7,7 @@
 #   comment that last showed them); the PR description shows every scene.
 #   --jira-only: resume after JIRA=failed with no comment posted; skips the PR and the run record.
 # Prints JIRA= (the comment URL, or why it was skipped), ATTACHED=, PR=, LINE_COMMENTS=; details on stderr.
-# Never deletes or edits anything on the ticket: each run adds its attachments and one comment. A file whose
-# name and size match an earlier attachment reuses it; any other name an earlier run attached gets a
-# timestamp, so the new comment can't pick up the earlier file. The comment's length is checked before any
-# upload, so an over-long write-up attaches nothing.
+# Never deletes or edits anything on the ticket: each run adds its attachments and one comment (see publish-jira.sh).
 # Jira auth, as jira.sh (see jira-api.sh): $ATLASSIAN_API_TOKEN + $ATLASSIAN_EMAIL (defaults to the acli login email).
 set -euo pipefail
 
@@ -27,94 +24,27 @@ while (($#)); do
     esac
 done
 
-JIRA_COMMENT_LIMIT=32767
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 skill="$(dirname "$here")"
 repo="$(git rev-parse --show-toplevel)"
 cd "$repo"
-# shellcheck source=../../../plan/jira/scripts/jira-api.sh
-source "$skill/../jira/scripts/jira-api.sh"
 spec_dir="app/frontend/app/tests/pr/$ticket"
 base="$(gh pr view --json baseRefName -q .baseRefName)" || { echo "no PR for this branch" >&2 && exit 1; }
 out="$(mktemp -d)"
 "$here/collect.sh" "$ticket" "$out" >/dev/null
 node "$here/writeup.ts" "$spec_dir" >/dev/null # fails fast on a missing scope.json, before any upload
 
-fresh_name() {
-    if grep -qxF "$1" <<<"$taken"; then echo "${1%.*}-$stamp.${1##*.}"; else echo "$1"; fi
-}
-
-# reusable <FILE> <NAME>: prints an earlier attachment's name for the same file (NAME, or NAME with a run
-# stamp, at the same byte size), so a resumed run doesn't attach it twice.
-reusable() {
-    local size
-    size="$(wc -c <"$1" | tr -d ' ')"
-    jq -r --arg base "${2%.*}" --arg ext "${2##*.}" --argjson size "$size" '
-        .[] | select(.size == $size)
-        | select(.filename == "\($base).\($ext)" or (.filename | test("^\($base | gsub("[.]"; "\\.") )-[0-9]{8}-[0-9]{6}[.]\($ext)$")))
-        | .filename' <<<"$attachments" | tail -1
-}
-
-# Sets jira to the comment URL, or to why it stopped. Every step checks itself: errexit is off in here.
-jira_publish() {
-    local zips="$spec_dir/jira-zips.json" hash name f id
-    jira_auth || { jira="skipped: $JIRA_AUTH_ERROR" && return 1; }
-    attachments="$(api GET "issue/$ticket?fields=attachment" | jq '[.fields.attachment[] | {filename, size}]')" ||
-        { jira="skipped: couldn't read $ticket" && return 1; }
-    taken="$(jq -r '.[].filename' <<<"$attachments")"
-    stamp="$(date +%Y%m%d-%H%M%S)"
-
-    # Fail before attaching anything: the stamped names below add a few characters, hence the margin.
-    # shellcheck disable=SC2015 # the || branch is meant to run when either step fails
-    node "$here/writeup.ts" "$spec_dir" --attachment-id 0 ${changed[@]+"${changed[@]}"} >"$out/jira.md" &&
-        to_wiki_comment "$out/jira.md" "$out/jira.wiki" || { jira="failed: writeup.ts or pandoc" && return 1; }
-    local length
-    length="$(wc -m <"$out/jira.wiki" | tr -d ' ')"
-    ((length < JIRA_COMMENT_LIMIT - 1000)) || {
-        jira="failed: write-up is $length characters, over Jira's $JIRA_COMMENT_LIMIT; trim the scenes' saved responses (shots/*/*.json)"
-        return 1
-    }
-
-    # The zip changes only with the spec or the harness: an unchanged one reuses its earlier attachment.
-    [[ -f $zips ]] || echo '{}' >"$zips"
-    hash="$(unzip -p "$out/$ticket-playwright.zip" | shasum -a 256 | cut -d' ' -f1)"
-    zip_id="$(jq -r --arg h "$hash" '.[$h] // empty' "$zips")"
-    if [[ -z $zip_id ]]; then
-        name="$(fresh_name "$ticket-playwright.zip")"
-        zip_id="$(attach_file "$ticket" "$out/$ticket-playwright.zip" "$name")" || { jira="failed: zip upload" && return 1; }
-        attached+=("$name")
-        jq --arg h "$hash" --arg id "$zip_id" '.[$h] = $id' "$zips" >"$out/zips.json" && mv "$out/zips.json" "$zips"
-    fi
-
-    node "$here/writeup.ts" "$spec_dir" --attachment-id "$zip_id" ${changed[@]+"${changed[@]}"} >"$out/jira.md" ||
-        { jira="failed: writeup.ts" && return 1; }
-    links="$({ grep -oE '\]\(\./[^)]+\)' "$out/jira.md" || true; } | sed -E 's/^\]\(\.\/(.*)\)$/\1/' | sort -u)"
-    while IFS= read -r f; do
-        [[ -n "$f" ]] || continue
-        [[ -f "$out/$f" ]] || { echo "not in $out: $f" >&2 && continue; }
-        name="$(reusable "$out/$f" "$f")"
-        if [[ -z $name ]]; then
-            name="$(fresh_name "$f")"
-            attach_file "$ticket" "$out/$f" "$name" >/dev/null || { jira="failed: upload of $f" && return 1; }
-            attached+=("$name")
-        fi
-        FROM="](./$f)" TO="]($name)" perl -0pi -e 's/\Q$ENV{FROM}\E/$ENV{TO}/g' "$out/jira.md"
-    done <<<"$links"
-
-    to_wiki_comment "$out/jira.md" "$out/jira.wiki" || { jira="failed: pandoc" && return 1; }
-    id="$(jq -n --rawfile body "$out/jira.wiki" '{body: $body}' |
-        api POST "issue/$ticket/comment" -H 'Content-Type: application/json' --data @- | jq -r .id)" ||
-        { jira="failed: comment not posted" && return 1; }
-    jira="$SITE/browse/$ticket?focusedCommentId=$id"
-}
-
-attached=() jira="" zip_id=""
-jira_publish || echo "Jira $jira" >&2
-jira_url="$([[ $jira == https://* ]] && echo "$jira" || true)"
+# A Jira failure still publishes the PR side; publish-jira.sh prints why it stopped.
+jira_lines="$("$here/publish-jira.sh" "$ticket" "$out" ${changed[@]+"${changed[@]}"})" || true
+jira="$(sed -n 's/^JIRA=//p' <<<"$jira_lines")"
+attached="$(sed -n 's/^ATTACHED=//p' <<<"$jira_lines")"
+zip_id="$(sed -n 's/^ZIP_ID=//p' <<<"$jira_lines")"
+jira_url=""
+if [[ $jira == https://* ]]; then jira_url="$jira"; else echo "Jira $jira" >&2; fi
 
 if [[ -n $jira_only ]]; then
     echo "JIRA=${jira:-skipped}"
-    echo "ATTACHED=${attached[*]:-none}"
+    echo "ATTACHED=${attached:-none}"
     [[ -n $jira_url ]]
     exit
 fi
@@ -130,7 +60,7 @@ node "$skill/rerun/record.ts" "$spec_dir" --base "$base" ${before_after[@]+"${be
     ${changed[@]+"${changed[@]}"} ${jira_url:+--jira "$jira_url"} --section "$out/pr-section.md" >&2
 
 echo "JIRA=${jira:-skipped}"
-echo "ATTACHED=${attached[*]:-none}"
+echo "ATTACHED=${attached:-none}"
 echo "PR=${pr:-failed}$( ((status == 3)) && echo " (some files not uploaded; see stderr)" || true)"
 echo "LINE_COMMENTS=$comments"
 exit "$status"
