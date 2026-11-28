@@ -9,7 +9,8 @@ set -euo pipefail
 
 ticket="${1:?usage: run.sh <TICKET> [playwright args]}"
 shift
-cd "$(git rev-parse --show-toplevel)/app/frontend/app"
+repo="$(git rev-parse --show-toplevel)"
+cd "$repo/app/frontend/app"
 spec_dir="tests/pr/$ticket"
 suffix="${PR_PHASE:+-$PR_PHASE}"
 results="$spec_dir/results$suffix.json"

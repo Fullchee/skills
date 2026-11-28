@@ -30,7 +30,8 @@ done
 JIRA_COMMENT_LIMIT=32767
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 skill="$(dirname "$here")"
-cd "$(git rev-parse --show-toplevel)"
+repo="$(git rev-parse --show-toplevel)"
+cd "$repo"
 # shellcheck source=../../../plan/jira/scripts/jira-api.sh
 source "$skill/../jira/scripts/jira-api.sh"
 spec_dir="app/frontend/app/tests/pr/$ticket"
@@ -87,7 +88,9 @@ jira_publish() {
 
     node "$here/writeup.ts" "$spec_dir" --attachment-id "$zip_id" ${changed[@]+"${changed[@]}"} >"$out/jira.md" ||
         { jira="failed: writeup.ts" && return 1; }
+    links="$({ grep -oE '\]\(\./[^)]+\)' "$out/jira.md" || true; } | sed -E 's/^\]\(\.\/(.*)\)$/\1/' | sort -u)"
     while IFS= read -r f; do
+        [[ -n "$f" ]] || continue
         [[ -f "$out/$f" ]] || { echo "not in $out: $f" >&2 && continue; }
         name="$(reusable "$out/$f" "$f")"
         if [[ -z $name ]]; then
@@ -96,7 +99,7 @@ jira_publish() {
             attached+=("$name")
         fi
         FROM="](./$f)" TO="]($name)" perl -0pi -e 's/\Q$ENV{FROM}\E/$ENV{TO}/g' "$out/jira.md"
-    done < <(grep -oE '\]\(\./[^)]+\)' "$out/jira.md" | sed -E 's/^\]\(\.\/(.*)\)$/\1/' | sort -u)
+    done <<<"$links"
 
     to_wiki_comment "$out/jira.md" "$out/jira.wiki" || { jira="failed: pandoc" && return 1; }
     id="$(jq -n --rawfile body "$out/jira.wiki" '{body: $body}' |

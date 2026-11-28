@@ -13,22 +13,23 @@ JIRA_RETRIES=${JIRA_RETRIES:-3}
 jira_auth() {
     JIRA_AUTH_ERROR=''
     [[ -n ${ATLASSIAN_API_TOKEN:-} ]] || { JIRA_AUTH_ERROR='ATLASSIAN_API_TOKEN is not set' && return 1; }
-    email=${ATLASSIAN_EMAIL:-$(acli jira auth status 2>/dev/null | awk '/Email:/ { print $2 }')}
+    email=${ATLASSIAN_EMAIL:-}
+    [[ -n $email ]] || email=$(acli jira auth status 2>/dev/null | awk '/Email:/ { print $2 }') || true
     [[ -n $email ]] || { JIRA_AUTH_ERROR='set ATLASSIAN_EMAIL (no acli login to fall back on)' && return 1; }
 }
 
 # api <METHOD> <PATH> [curl args...]: prints the response body; fails on HTTP >= 400.
 # JIRA_API_VERSION=3 targets the ADF API; descriptions use 2 (wiki markup) everywhere else.
 api() {
-    local method=$1 path=$2 response code retry=()
+    local method=$1 endpoint=$2 response code retry=()
     shift 2
     ((JIRA_RETRIES == 0)) || retry=(--retry "$JIRA_RETRIES" --retry-all-errors)
     # HTTP/1.1 and retries: Jira's HTTP/2 uploads fail intermittently ("Error in the HTTP2 framing layer").
     response=$(curl -sS --http1.1 ${retry[@]+"${retry[@]}"} -w '\n%{http_code}' -u "$email:$ATLASSIAN_API_TOKEN" -X "$method" \
-        -H 'Accept: application/json' "$@" "$SITE/rest/api/${JIRA_API_VERSION:-2}/$path") || return 1
+        -H 'Accept: application/json' "$@" "$SITE/rest/api/${JIRA_API_VERSION:-2}/$endpoint") || return 1
     code=${response##*$'\n'}
     response=${response%$'\n'*}
-    ((code < 400)) || { echo "$method $path → HTTP $code: ${response:0:500}" >&2 && return 1; }
+    ((code < 400)) || { echo "$method $endpoint → HTTP $code: ${response:0:500}" >&2 && return 1; }
     printf '%s' "$response"
 }
 

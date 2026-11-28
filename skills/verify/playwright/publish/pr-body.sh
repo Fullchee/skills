@@ -13,11 +13,11 @@
 # Exits 3 when some references stayed local (an upload GitHub rejected) and prints them.
 set -euo pipefail
 
-section="$(cd "$(dirname "${1:?usage: pr-body.sh SECTION.md MEDIA_DIR [CACHE.json]}")" && pwd)/$(basename "$1")"
+section="$(realpath "${1:?usage: pr-body.sh SECTION.md MEDIA_DIR [CACHE.json]}")"
 cache=""
 if [[ -n "${3:-}" ]]; then
-    cache="$(cd "$(dirname "$3")" && pwd)/$(basename "$3")"
-    [[ -f "$cache" ]] || echo '{}' >"$cache"
+    [[ -f "$3" ]] || echo '{}' >"$3"
+    cache="$(realpath "$3")"
 fi
 # Before the cd: MEDIA_DIR is usually a temp dir, outside the repo gh reads the PR and repo from.
 number="$(gh pr view --json number -q .number)"
@@ -39,7 +39,7 @@ save_body() {
 local_refs() { grep -oE '\]\(\./[^)]+\)' "$1" | sed -E 's/^\]\(\.\/(.*)\)$/\1/' | sort -u || true; }
 # Every link target that is a local file or an uploaded asset, in order, one per line.
 targets() { grep -oE '\]\((\./[^)]+|https://github\.com/user-attachments/assets/[^)[:space:]]+)\)' "$1" | sed -E 's/^\]\((.*)\)$/\1/' || true; }
-hash() { shasum -a 256 "$1" | cut -d' ' -f1; }
+sha256() { shasum -a 256 "$1" | cut -d' ' -f1; }
 
 {
     echo "<!-- pr-playwright:start -->"
@@ -55,22 +55,26 @@ SECTION="$work/section.md" perl -0pe '
 ' "$work/old.md" >"$work/body.md"
 
 if [[ -n "$cache" ]]; then
+    refs="$(local_refs "$work/body.md")"
     while IFS= read -r f; do
         [[ -f "$f" ]] || continue
-        url="$(jq -r --arg h "$(hash "$f")" '.[$h] // empty' "$cache")"
+        sum="$(sha256 "$f")"
+        url="$(jq -r --arg h "$sum" '.[$h] // empty' "$cache")"
         if [[ -n "$url" ]]; then
             FROM="](./$f)" TO="]($url)" perl -0pi -e 's/\Q$ENV{FROM}\E/$ENV{TO}/g' "$work/body.md"
         fi
-    done < <(local_refs "$work/body.md")
+    done <<<"$refs"
 fi
 cp "$work/body.md" "$work/before-upload.md"
 
 # Upload in batches of 50 files (gh's limit; 100 args as --attach pairs); each later batch edits
 # the body the previous one rewrote.
 attach=()
+refs="$(local_refs "$work/body.md")"
 while IFS= read -r f; do
-    if [[ -f "$f" ]]; then attach+=(--attach "./$f"); else echo "not in $(pwd): $f" >&2; fi
-done < <(local_refs "$work/body.md")
+    [[ -n "$f" ]] || continue
+    if [[ -f "$f" ]]; then attach+=(--attach "./$f"); else echo "not in $PWD: $f" >&2; fi
+done <<<"$refs"
 if ((${#attach[@]})); then
     save_body "$work/body.md" "${attach[@]:0:100}" || echo "some uploads failed" >&2
 else
@@ -84,11 +88,15 @@ done
 gh pr view "$number" --json body -q .body >"$work/uploaded.md"
 # gh rewrites each ./ reference in place, so the Nth link target before and after the upload pair up.
 if [[ -n "$cache" ]]; then
-    paste <(targets "$work/before-upload.md") <(targets "$work/uploaded.md") >"$work/pairs.tsv"
-    if [[ "$(targets "$work/before-upload.md" | wc -l)" == "$(targets "$work/uploaded.md" | wc -l)" ]]; then
+    targets "$work/before-upload.md" >"$work/before.txt"
+    targets "$work/uploaded.md" >"$work/after.txt"
+    if [[ "$(wc -l <"$work/before.txt")" == "$(wc -l <"$work/after.txt")" ]]; then
+        paste "$work/before.txt" "$work/after.txt" >"$work/pairs.tsv"
         while IFS=$'\t' read -r from to; do
             [[ "$from" == ./* && "$to" == https://* && -f "$from" ]] || continue
-            jq --arg h "$(hash "$from")" --arg u "$to" '.[$h] = $u' "$cache" >"$work/cache.json" && mv "$work/cache.json" "$cache"
+            sum="$(sha256 "$from")"
+            jq --arg h "$sum" --arg u "$to" '.[$h] = $u' "$cache" >"$work/cache.json"
+            mv "$work/cache.json" "$cache"
         done <"$work/pairs.tsv"
     else
         echo "warning: link count changed during upload; upload cache not updated" >&2

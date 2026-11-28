@@ -23,7 +23,8 @@ merge_base="$(git merge-base "$base" HEAD)"
 # Everything the PR changed under app/, so the before phase is the base branch as a whole.
 # Caveat: the local DB keeps the PR's migrations applied; additive ones are harmless to base code.
 files=()
-while IFS= read -r f; do files+=("$repo/$f"); done < <(git diff --name-only "$merge_base" HEAD -- "$repo/app")
+changed="$(git diff --name-only "$merge_base" HEAD -- "$repo/app")"
+while IFS= read -r f; do [[ -z "$f" ]] || files+=("$repo/$f"); done <<<"$changed"
 ((${#files[@]})) || { echo "no app changes between $merge_base and HEAD" >&2; exit 1; }
 if ! git diff --quiet HEAD -- "${files[@]}"; then
     echo "uncommitted changes in the PR's files; commit or stash them first" >&2

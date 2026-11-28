@@ -14,11 +14,13 @@ problems=()
 # Find the stack that serves THIS checkout: the Django container mounting $repo/app, and the
 # node dev server whose cwd is $frontend. Several worktrees can run side by side on different ports.
 container=""
+containers="$(docker ps --format '{{.Names}}' 2>/dev/null | grep 'django-1$' || true)"
 while read -r name; do
+    [[ -n "$name" ]] || continue
     mount="$(docker inspect "$name" \
         --format '{{range .Mounts}}{{if eq .Destination "/usr/src/app"}}{{.Source}}{{end}}{{end}}' 2>/dev/null || true)"
     [[ "$mount" == "$repo/app" ]] && { container="$name"; break; }
-done < <(docker ps --format '{{.Names}}' | grep 'django-1$' || true)
+done <<<"$containers"
 api_port=""
 if [[ -n "$container" ]]; then
     api_port="$(docker port "$container" 7000/tcp 2>/dev/null | head -1 | sed 's/.*://')"
@@ -27,11 +29,14 @@ else
 fi
 
 web_port=""
+# lsof exits 1 when nothing listens.
+listeners="$(lsof -a -iTCP -sTCP:LISTEN -P -n -c node -Fpn 2>/dev/null || true)"
+node_ports="$(awk '/^p/{pid=substr($0,2)} /^n/{n=split($0,a,":"); print pid ":" a[n]}' <<<"$listeners" | sort -u)"
 while IFS=: read -r pid port; do
+    [[ -n "$pid" ]] || continue
     cwd="$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | tail -1)"
     [[ "$cwd" == "$frontend" ]] && { web_port="$port"; break; }
-done < <(lsof -a -iTCP -sTCP:LISTEN -P -n -c node -Fpn 2>/dev/null |
-    awk '/^p/{pid=substr($0,2)} /^n/{n=split($0,a,":"); print pid ":" a[n]}' | sort -u)
+done <<<"$node_ports"
 [[ -n "$web_port" ]] || problems+=("no node dev server runs from $frontend (start it: cd app/frontend/app && pnpm start)")
 
 if [[ -n "$api_port" ]]; then
@@ -60,9 +65,11 @@ ticket="$(grep -oE "$ticket_pattern" <<<"$*" | head -1 || true)"
 [[ -n "$ticket" ]] || ticket="$(grep -oE "$ticket_pattern" <<<"$branch" | head -1 || true)"
 [[ -n "$ticket" ]] || { echo "no ticket in branch name; pass one: setup.sh DEV-1234" >&2; exit 1; }
 # One gh call answers the Publish step's questions too: is there a PR, and is local HEAD what it shows.
-read -r base pr head_oid < <(gh pr view --json baseRefName,number,headRefOid \
-    -q '"\(.baseRefName) \(.number) \(.headRefOid)"' 2>/dev/null || echo "main none none")
-pushed="$([[ "$head_oid" == "$(git rev-parse HEAD)" ]] && echo yes || echo no)"
+pr_info="$(gh pr view --json baseRefName,number,headRefOid \
+    -q '"\(.baseRefName) \(.number) \(.headRefOid)"' 2>/dev/null || echo "main none none")"
+read -r base pr head_oid <<<"$pr_info"
+local_head="$(git rev-parse HEAD)"
+pushed="$([[ "$head_oid" == "$local_head" ]] && echo yes || echo no)"
 pr_arg="$(tr ' ' '\n' <<<"$*" | grep -oE '^#?[0-9]+$' | tr -d '#' | head -1 || true)"
 if [[ -n "$pr_arg" && "$pr_arg" != "$pr" ]]; then
     echo "PR #$pr_arg isn't this branch's PR ($branch is on PR $([[ $pr == none ]] && echo none || echo "#$pr"))." >&2

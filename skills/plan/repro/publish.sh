@@ -11,9 +11,10 @@ set -euo pipefail
 
 usage="usage: publish.sh <TICKET> <WRITEUP.md>"
 ticket="${1:?$usage}"
-writeup="$(cd "$(dirname "${2:?$usage}")" && pwd)/$(basename "$2")"
+writeup="$(realpath "${2:?$usage}")"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-cd "$(git rev-parse --show-toplevel)"
+repo="$(git rev-parse --show-toplevel)"
+cd "$repo"
 # shellcheck source=../jira/scripts/jira-api.sh
 source "$(dirname "$here")/jira/scripts/jira-api.sh"
 
@@ -32,10 +33,12 @@ stop() {
 jira_auth || stop "skipped: $JIRA_AUTH_ERROR"
 
 images=()
+links="$({ grep -oE '\]\(\./[^)]+\)' "$writeup" || true; } | sed -E 's/^\]\(\.\/(.*)\)$/\1/' | sort -u)"
 while IFS= read -r f; do
+    [[ -n "$f" ]] || continue
     [[ -f "$shots/$f" ]] || stop "failed: the write-up links ./$f, which isn't in $shots"
     images+=("$f")
-done < <(grep -oE '\]\(\./[^)]+\)' "$writeup" | sed -E 's/^\]\(\.\/(.*)\)$/\1/' | sort -u)
+done <<<"$links"
 
 # The stamped names and the bundle line add under 1000 characters, hence the margin.
 to_wiki_comment "$writeup" "$out/check.wiki" || stop "failed: pandoc"
