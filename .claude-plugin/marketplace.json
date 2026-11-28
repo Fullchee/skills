@@ -46,6 +46,7 @@
       "skills": [
         "./skills/review/address-review",
         "./skills/review/explain-change",
+        "./skills/review/eli5-diff",
         "./skills/review/explain-diff",
         "./skills/review/fix-ci",
         "./skills/review/push-fixes",
