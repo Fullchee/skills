@@ -10,7 +10,7 @@ argument-hint: "<question>"
 
 Check whether Jira or Confluence already answers `$ARGUMENTS`. If not, draft the question in #devteam with the context a reader needs to answer it in one reply. The human sends the draft, whether a human or an agent ran this skill.
 
-State lives in a file per question: format in [state.md](state.md). Every Slack call goes through the `slackcli` skill's checks (installed, authenticated, browser profile: drafts need it).
+`$SKILL_DIR` is this skill's base directory; prefix every script path with it, since commands run from the user's repo. State lives in a file per question: format in [state.md](state.md). Every Slack call goes through the `slackcli` skill's checks (installed, authenticated, browser profile: drafts need it).
 
 ## Steps
 
@@ -18,8 +18,8 @@ State lives in a file per question: format in [state.md](state.md). Every Slack 
 
 Run all three, in parallel, with 2–3 keyword sets from the question (subject, area, ticket keys it names):
 
-- **Tickets:** `searchJiraIssuesUsingJql` on `project = DEV AND text ~ "<kw>"`, open and closed. Read the hits with `bash ../jira/scripts/jira.sh view <TICKET>`.
-- **Epics:** same search with `issuetype = Epic`. Read each hit with `bash ../jira/scripts/jira.sh epic <EPIC>`.
+- **Tickets:** `searchJiraIssuesUsingJql` on `project = DEV AND text ~ "<kw>"`, open and closed. Read the hits with `bash $SKILL_DIR/../jira/scripts/jira.sh view <TICKET>`.
+- **Epics:** same search with `issuetype = Epic`. Read each hit with `bash $SKILL_DIR/../jira/scripts/jira.sh epic <EPIC>`.
 - **PRDs:** `searchConfluence` for the keywords, then `getConfluenceContent` on the best 3 pages.
 
 Done when every hit's title was scanned and each plausible hit was read.
@@ -47,7 +47,7 @@ Show the draft to the user and apply their edits.
 slackcli messages draft --recipient-id="#devteam" --message-file - --json <<'MSG' |
 …
 MSG
-  python3 ../read-devteam-answers/scripts/thread_state.py create --draft-json - --question "<question line>" \
+  python3 $SKILL_DIR/../read-devteam-answers/scripts/thread_state.py create --draft-json - --question "<question line>" \
     [--ticket <KEY>]... [--epic <KEY>]... [--prd <URL>]...
 ```
 

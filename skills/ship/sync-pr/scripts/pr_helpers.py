@@ -5,7 +5,7 @@ Usage:
   pr_helpers.py plan-path [--branch B]      # TICKET=… and PLAN=.plans/<TICKET>-<slug>.md
                                             # (branch defaults to the current one; no ticket: exit 1)
   pr_helpers.py check-title "<title>" [--ticket T]
-                                            # "[TICKET] type(scope): description", under 65 chars,
+                                            # "[TICKET] type(scope): description", under 67 chars,
                                             # no trailing period; prints each problem, exit 1 if any
   pr_helpers.py extract-demo [--body-file F]
                                             # prints the Playwright demo section of a PR body
@@ -30,7 +30,7 @@ import sys
 TICKET_RE = re.compile(r"[A-Z]+-[0-9]+")
 TYPES = ("feat", "fix", "refactor", "perf", "test", "docs", "ci", "build", "chore", "style")
 TITLE_RE = re.compile(r"^\[(?P<ticket>[A-Z]+-[0-9]+)\] (?P<type>[a-z]+)(\((?P<scope>[^()]+)\))?: (?P<desc>\S.*)$")
-MAX_TITLE = 65
+MAX_TITLE = 67
 HEADING_RE = re.compile(r"^(#{1,6})\s")
 FENCE_RE = re.compile(r"^\s*(```|~~~)")
 

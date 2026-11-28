@@ -1,6 +1,6 @@
 ---
 name: jira
-description: Use when creating a new Jira ticket. Triggers on "create a ticket", "create ticket for", "file a ticket", or "update ticket" when user wants to create or update a ticket
+description: "Create or update a DEV Jira ticket (story, bug or improvement) under an epic: interview, draft scenarios with points and a collapsed implementation plan, then write it with jira.sh. Use when the user says \"create a ticket\", \"file a bug\", \"make a ticket for this\", \"update DEV-N\", or wants work written up as a Jira story, even without naming Jira. Not for just reading a ticket."
 user-invocable: true
 argument-hint: "<EPIC-ID> [tag e.g. B1] [title]"
 ---

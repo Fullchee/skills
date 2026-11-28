@@ -1,6 +1,6 @@
 ---
 name: review-pr
-description: Review a PR, branch, local diff or files/dirs in independent passes, bugs (a provider review skill, default the built-in /code-review), code style (path-scoped rules in [rules/](rules/) and [repos/](repos/), one sub-agent per backend/frontend bucket), cross-file rules ([cross-file.md](cross-file.md)) and, when a Jira ticket exists, spec. Verifies findings, fixes the real ones, commits and pushes them, posts one summary comment on the PR (plus a short quote reply when given a PR comment URL), then prints the fixed findings as two tables, unfixed ones in a third and dismissed ones in a fourth; posts no other reviews or comments to GitHub. Use when asked to review a PR, a branch, local changes or specific files.
+description: "Review a PR, branch, local diff or files in parallel passes (bugs, path-scoped style rules, cross-file rules, and the Jira spec), verify each finding, fix and push the real ones, post one summary comment, and print fixed, unfixed and dismissed findings as tables. Use when asked to review a PR, a branch, local changes or specific files."
 user-invocable: true
 argument-hint: "[PR number | PR comment URL | branch | local | <files/dirs>...] [--provider <skill> (default: code-review)] [--base <branch>]"
 metadata:

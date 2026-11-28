@@ -46,6 +46,6 @@ Start one `general-purpose` agent per failed check, all in one message so they r
 - **Error:** the entry's `error_excerpt` (or the better one you found), verbatim, plus `detail` when set.
 - **Log file:** the entry's `log_file`, for further Grep and Read.
 - **Vitest failure:** compare the failing test with recent source commits (`git log -5 -- <component>`). A source change that was intended makes the test stale: update the test and add a case for the new behavior. Change the source only when the test still states the intended behavior.
-- **Task:** find the root cause, fix it in this checkout, run the failing step locally when possible, then report the cause, the fix and the verification result.
+- **Task:** find the root cause, fix it in this checkout, run the failing step locally when possible, then report the cause, the fix and the verification result. Do not commit or push: the parent commits only fixes reported as verified.
 
 Done when every failed check has an entry and a fixer agent. Relay each agent's result. Commit and push only the fixes it reports as verified.

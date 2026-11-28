@@ -14,4 +14,6 @@ Redact any sensitive information, such as API keys, passwords, or personally ide
 
 If the caller passed arguments, treat them as a description of what the next session will focus on and tailor the doc accordingly.
 
-When called by an agent or skill, do not ask the user questions. Pick sensible defaults, write the document, and reply with its absolute path on the first line.
+When called by an agent or skill, do not ask the user questions; pick sensible defaults.
+
+Done when the file is saved. Reply with its absolute path on the first line, whoever called this skill: callers such as handoff-orca read it from there.

@@ -76,7 +76,7 @@ Two branches load extra reference:
 
 7. **Look.** `Read` two or three PNGs from `$SPEC_DIR/shots/plain/`, including the "after" shot for the scenario the PR changes most. Done when each one shows the change itself: not a covering modal, a login wall, an error page, or a clipped badge, and each carries a `highlight` badge on the change. A shot without one: add the `highlight` and re-run. For evidence scenes, read their `.json` instead: done when the before and after data differ the way the scene's captions say.
 
-8. **Publish.** Run `$SKILL_DIR/publish/publish.sh $TICKET [--before-after]` straight after Look. Skip it when every scenario is ⏭️ or `PR=none`, and run `node $SKILL_DIR/rerun/record.ts $SPEC_DIR --base $BASE` instead.
+8. **Publish.** Run `$SKILL_DIR/publish/publish.sh $TICKET [--before-after]` straight after Look. Skip it when every scenario is ⏭️ or `PR=none`, and run `node $SKILL_DIR/rerun/record.ts $SPEC_DIR --base $BASE` instead. With `PR=none`, say in the report that nothing was posted because the branch has no PR, and that rerunning after `gh pr create` publishes.
    - It attaches the images and the spec zip to Jira, posts one comment, writes the PR's `## Playwright demo` section, posts the PR line comments, and records the run. It prints `JIRA=`, `ATTACHED=`, `PR=`, and `LINE_COMMENTS=`.
    - It never deletes or edits anything on the ticket. Each run adds new attachments and one comment.
    - After it has run once, never run it again in the same run: that would post a second Jira comment. Rerun only the step that failed:

@@ -16,7 +16,7 @@ Usage: `/url <what to see>`. The argument is prose, often with an `@file#Lnn` re
 
 ## Browser tool
 
-Use `playwright-cli`. It has a persistent profile and saved login state, and it runs without the Orca app. Do not use `agent-browser` (not installed) or Orca's embedded browser (needs Orca running, and it is for Orca-managed worktrees).
+Use `playwright-cli`. It has a persistent profile and saved login state, and it runs without the Orca app. Do not use `agent-browser` (no saved login for the local app) or Orca's embedded browser (needs Orca running, and it is for Orca-managed worktrees).
 
 ## Steps
 

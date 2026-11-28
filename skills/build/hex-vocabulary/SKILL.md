@@ -17,10 +17,10 @@ Teach Hex a term, then record it in dotfiles.
 
 `$ARGUMENTS` reads `replace <misheard> with <term>`. `replace work tree with worktree` gives the rule `work tree -> worktree`: Hex types `worktree` when it hears "work tree". Join several rules with `and`: `replace claw.md with CLAUDE.md and agents.md with AGENTS.md`.
 
-Pass `$ARGUMENTS` through unchanged, as one quoted argument:
+Pass `$ARGUMENTS` through unchanged, as one quoted argument. `$SKILL_DIR` is this skill's base directory:
 
 ```bash
-python3 ~/.agents/skills/hex-vocabulary/scripts/add_vocabulary.py \
+python3 "$SKILL_DIR/scripts/add_vocabulary.py" \
   "$HOME/Library/Application Support/hex/settings.json" "$ARGUMENTS"
 ```
 

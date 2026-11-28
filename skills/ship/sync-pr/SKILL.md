@@ -1,6 +1,6 @@
 ---
 name: sync-pr
-description: Ensure a .plans/ file exists for the current branch, then update the existing PR's description via create-pr. Use when the plan or PR description is missing/stale; exits if no PR exists.
+description: "Refresh an existing PR: write or update the branch's .plans/ file, regenerate the PR body with create-pr, keep the Playwright demo section, and set a conventional PR title. Use when the user asks to sync, refresh or update the PR description or title, or says the PR body or plan is stale. Stops if the branch has no PR."
 user-invocable: true
 ---
 
@@ -70,7 +70,7 @@ Format: `[<TICKET>] <type>(<scope>): <description>` — a conventional commit af
 - `<type>`: `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `ci`, `build`, `chore`, or `style`, picked from what the diff actually changes.
 - `<scope>`: the area touched (module, workflow, or script name), e.g. `update-changelog`. Omit the parens if no single scope fits.
 - `<description>`: what the change does, imperative mood, no trailing period.
-- Whole title **under 65 characters**. Shorten the description, not the ticket ID.
+- Whole title **under 67 characters**. Shorten the description, not the ticket ID.
 
 Check it with `$SKILL_DIR/scripts/pr_helpers.py check-title "<title>" --ticket <TICKET>`. It prints each problem and exits non-zero; fix them and check again until it passes.
 

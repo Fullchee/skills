@@ -37,7 +37,7 @@ def test_plan_path(branch, expected):
         ("[DEV-1] fix: Handle empty input", "DEV-2", ["ticket is DEV-1, expected DEV-2"]),
         ("[DEV-1] feature(x): Add it", None, ["type 'feature' must be one of"]),
         ("DEV-1 fix: Add it.", None, ["must look like", "must not end with a period"]),
-        ("[DEV-1] fix: " + "a" * 52, None, ["is 65 chars, must be under 65"]),
+        ("[DEV-1] fix: " + "a" * 54, None, ["is 67 chars, must be under 67"]),
     ],
 )
 def test_title_problems(title, ticket, problems):
