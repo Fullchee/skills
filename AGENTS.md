@@ -16,10 +16,6 @@ Default five canonical labels (`needs-triage`, `needs-info`, `ready-for-agent`, 
 
 Single-context layout (`CONTEXT.md` + `docs/adr/` at root). See `docs/agents/domain.md`.
 
-## Git
-
-- **Pull requests only**: never commit to `main` or push it. Commit on a branch, push the branch and open a PR with `gh pr create`; `main` changes only through merged PRs.
-
 ## Failure log
 
 - Source `jira-api.sh` from bash (`bash -c 'source …'`), never zsh: its `local path` overwrites zsh's `$path` and so `PATH`.
