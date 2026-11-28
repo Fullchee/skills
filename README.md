@@ -26,8 +26,7 @@ Agent skills, grouped by software development lifecycle phase: plan, build, veri
 | [`review-pr`](./skills/review/review-pr/SKILL.md) | review | [Reviews the PR, branch, or files in two passes: bugs via a provider skill (default built-in `code-review`) and style via path-scoped rules in `rules/` and `repos/` (one sub-agent per backend/frontend bucket, so each reads only its own files and rules), fixes bugs and style issues, commits, pushes, and prints both as tables without posting to GitHub.] |
 | [`review-pr-no-changes`](./skills/review/review-pr-no-changes/SKILL.md) | review | Run `/review-pr` read-only: report findings without editing, committing, pushing or commenting. Human-invoked only. |
 | [`sync-pr`](./skills/ship/sync-pr/SKILL.md) | ship | Ensure a `.plans/` file exists for the branch, then create/update the PR description. |
-| [`update-skill`](./skills/meta/update-skill/SKILL.md) | meta | Apply a described change to a skill: `/update-skill <skill_name> <change>`. Turns review lessons into `review-pr` rules. |
-| [`update-review-pr`](./skills/meta/update-review-pr/SKILL.md) | meta | Apply a described change to `review-pr`: `/update-review-pr <change>`. Human-invoked only. |
+| [`update-skill`](./skills/meta/update-skill/SKILL.md) | meta | Apply a described change to a skill: `/update-skill <skill_name> <change>`. Turns review lessons into `review-pr` rules and mirrors them into write-time rules. |
 
 ## Install
 

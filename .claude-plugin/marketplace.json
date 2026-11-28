@@ -67,7 +67,6 @@
       "source": "./",
       "description": "Meta: maintain the skills themselves",
       "skills": [
-        "./skills/meta/update-review-pr",
         "./skills/meta/update-skill"
       ]
     }
