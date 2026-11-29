@@ -15,18 +15,8 @@ OPEN_PR = json.dumps({"number": 7, "state": "OPEN", "url": PR_URL})
 
 
 @pytest.fixture
-def fake_run(monkeypatch):
-    """Replace run(): `responses` maps a command prefix (joined by spaces) to (code, stdout)."""
-    responses: dict[str, tuple[int, str]] = {}
-    calls: list[list[str]] = []
-
-    def run(cmd, cwd=None):
-        calls.append(cmd)
-        joined = " ".join(cmd)
-        return next((v for k, v in responses.items() if joined.startswith(k)), (1, ""))
-
-    monkeypatch.setattr(rh, "run", run)
-    return responses, calls
+def fake_run(make_fake_run):
+    return make_fake_run(rh)
 
 
 def comment(url: str) -> str:
@@ -187,38 +177,32 @@ def test_script_entrypoint(monkeypatch, capsys):
     assert exit_info.value.code == 0 and capsys.readouterr().out == "DEV-1\n"
 
 
+
 GATE_PR = json.dumps({"author": {"login": "Fullchee"}, "isDraft": True, "headRefOid": "abc123", "headRefName": "feat/x", "url": "https://github.com/Fullchee/app/pull/7"})
+GATE_FIXED = {"repo": "Fullchee/app", "draft": True, "head": "abc123", "branch": "feat/x"}
+
+
+def stub_gh(responses, *, login="me", comments="[]"):
+    responses["gh api user"] = (0, json.dumps({"login": login}))
+    responses["gh api --paginate"] = (0, comments)
+    responses["gh api -X"] = (0, json.dumps({"html_url": "https://x/c"}))
 
 
 @pytest.mark.parametrize(
-    ("user", "statuses", "expected"),
+    ("repo", "login", "statuses", "expected"),
     [
-        ("Fullchee", [{"context": "ci", "state": "success"}], {"mine": True, "personal": True, "status": None}),
-        (
-            "fullchee-work",
-            [{"context": "agent-review", "state": "pending"}, {"context": "agent-review", "state": "success"}],
-            {"mine": False, "personal": False, "status": "pending"},
-        ),
+        (None, "Fullchee", [{"context": "ci", "state": "success"}], {"mine": True, "personal": True, "status": None}),
+        ("Fullchee/app", "fullchee-work", [{"context": "agent-review", "state": "pending"}], {"mine": False, "personal": False, "status": "pending"}),
     ],
-    ids=["own-personal-unreviewed", "teammate-org-newest-status-wins"],
+    ids=["own-personal-unreviewed", "teammate-org-pending"],
 )
-def test_pr_gate(fake_run, user, statuses, expected):
-    responses, _ = fake_run
-    responses["gh pr view 7 --json"] = (0, GATE_PR)
-    responses["gh api user"] = (0, json.dumps({"login": user}))
-    responses["gh api repos/Fullchee/app/commits/abc123/statuses"] = (0, json.dumps(statuses))
-    result = rh.pr_gate(7, None)
-    assert expected.items() <= result.items()
-    assert result | {"author": "Fullchee", "repo": "Fullchee/app", "draft": True, "head": "abc123", "branch": "feat/x"} == result
-
-
-def test_pr_gate_passes_repo_to_gh(fake_run):
+def test_pr_gate(fake_run, repo, login, statuses, expected):
     responses, calls = fake_run
-    responses["gh pr view 7 -R Fullchee/app"] = (0, GATE_PR)
-    responses["gh api user"] = (0, json.dumps({"login": "Fullchee"}))
-    responses["gh api repos/Fullchee/app/commits"] = (0, "[]")
-    assert rh.pr_gate(7, "Fullchee/app")["repo"] == "Fullchee/app"
-    assert calls[0][:5] == ["gh", "pr", "view", "7", "-R"]
+    responses["gh pr view 7"] = (0, GATE_PR)
+    stub_gh(responses, login=login)
+    responses["gh api repos/Fullchee/app/commits/abc123/status"] = (0, json.dumps({"statuses": statuses}))
+    assert rh.pr_gate(number=7, repo=repo) == GATE_FIXED | expected
+    assert ("-R" in calls[0]) is (repo is not None)
 
 
 def test_gh_json_fails_loudly(fake_run):
@@ -227,80 +211,112 @@ def test_gh_json_fails_loudly(fake_run):
 
 
 @pytest.mark.parametrize(
-    ("comments", "method", "endpoint"),
+    ("target_url", "fields"),
+    [(None, ["state=success", "context=agent-review", "description=Clean"]), ("https://x/c", ["state=success", "context=agent-review", "description=Clean", "target_url=https://x/c"])],
+    ids=["no-link", "links-comment"],
+)
+def test_set_status(fake_run, target_url, fields):
+    responses, calls = fake_run
+    responses["gh api repos/o/r/statuses/abc"] = (0, "{}")
+    rh.set_status(repo="o/r", sha="abc", state="success", description="Clean", target_url=target_url)
+    assert calls[-1][4::2] == fields
+
+
+@pytest.mark.parametrize(
+    ("comments", "body", "method", "endpoint", "sent"),
     [
-        ([], "POST", "repos/o/r/issues/7/comments"),
+        ([], "Summary", "POST", "repos/o/r/issues/7/comments", f"Summary\n\n{rh.COMMENT_MARKER}\n"),
         (
             [
                 {"id": 1, "user": {"login": "me"}, "body": "plain"},
                 {"id": 2, "user": {"login": "other"}, "body": rh.COMMENT_MARKER},
                 {"id": 3, "user": {"login": "me"}, "body": f"old\n{rh.COMMENT_MARKER}"},
             ],
+            "Summary",
             "PATCH",
             "repos/o/r/issues/comments/3",
+            f"Summary\n\n{rh.COMMENT_MARKER}\n",
         ),
+        ([], f"Hi {rh.COMMENT_MARKER}", "POST", "repos/o/r/issues/7/comments", f"Hi {rh.COMMENT_MARKER}"),
     ],
-    ids=["first-run-adds", "later-run-edits-own-marked-comment"],
+    ids=["first-run-adds", "later-run-edits-own-marked-comment", "marker-already-present"],
 )
-def test_upsert_comment(fake_run, comments, method, endpoint):
+def test_upsert_comment(fake_run, comments, body, method, endpoint, sent):
     responses, calls = fake_run
-    responses["gh api user"] = (0, json.dumps({"login": "me"}))
-    responses["gh api --paginate"] = (0, json.dumps(comments))
-    responses["gh api -X"] = (0, json.dumps({"html_url": "https://x/c"}))
-    assert rh.upsert_comment("o/r", 7, "Summary") == "https://x/c"
-    write = calls[-1]
-    assert write[3:5] == [method, endpoint]
-    assert write[-1] == f"body=Summary\n\n{rh.COMMENT_MARKER}\n"
+    stub_gh(responses, comments=json.dumps(comments))
+    assert rh.upsert_comment(repo="o/r", number=7, body=body) == "https://x/c"
+    assert calls[-1][3:5] == [method, endpoint]
+    assert calls[-1][-1] == f"body={sent}"
 
 
-def test_upsert_comment_keeps_existing_marker(fake_run):
-    responses, calls = fake_run
-    responses["gh api user"] = (0, json.dumps({"login": "me"}))
-    responses["gh api --paginate"] = (0, "[]")
-    responses["gh api -X"] = (0, json.dumps({"html_url": "u"}))
-    rh.upsert_comment("o/r", 7, f"Hi {rh.COMMENT_MARKER}")
-    assert calls[-1][-1] == f"body=Hi {rh.COMMENT_MARKER}"
-
-
-def test_ledger_records_and_merges_findings(tmp_path, monkeypatch):
+@pytest.fixture
+def data_home(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
-    assert rh.load_ledger("o/r", 7) == {}
-    first = {"file": "a.py", "type": "Naming", "summary": "Vague name", "status": "dismissed"}
-    rh.record_ledger("o/r", 7, "sha1", [first])
-    ledger = rh.record_ledger("o/r", 7, "sha2", [{**first, "summary": " vague NAME ", "status": "fixed"}])
-    assert ledger["reviews"] == ["sha1", "sha2"]
-    [entry] = ledger["findings"].values()
-    assert entry["status"] == "fixed" and entry["first_seen"] == "sha1" and entry["last_seen"] == "sha2"
-    assert rh.load_ledger("o/r", 7) == ledger
-    assert (tmp_path / "review-pr" / "o" / "r" / "pr-7.json").exists()
+    return tmp_path
+
+
+def test_ledger_merges_findings_by_key(data_home):
+    first = {"file": "a.py", "line": 3, "type": "Naming", "summary": "Vague name", "status": "dismissed"}
+    rh.record_ledger(repo="o/r", number=7, head="sha1", findings=[first])
+    rh.record_ledger(repo="o/r", number=7, head="sha2", findings=[{**first, "summary": " vague NAME ", "status": "fixed"}])
+    [entry] = rh.load_ledger(repo="o/r", number=7)["findings"].values()
+    assert (entry["status"], entry["first_seen"], entry["last_seen"]) == ("fixed", "sha1", "sha2")
+
+
+def test_ledger_records_each_head_once(data_home):
+    for _ in range(2):
+        path = rh.record_ledger(repo="o/r", number=7, head="sha1", findings=[])
+    assert rh.load_ledger(repo="o/r", number=7)["reviews"] == ["sha1"]
+    assert path == str(data_home / "review-pr" / "o" / "r" / "pr-7.json")
+    assert not os.path.exists(f"{path}.tmp")
+
+
+@pytest.mark.parametrize(("head", "expected"), [("sha1", True), ("sha2", False)])
+def test_is_reviewed(data_home, head, expected):
+    assert rh.is_reviewed(repo="o/r", number=7, head="sha1") is False
+    rh.record_ledger(repo="o/r", number=7, head="sha1", findings=[])
+    assert rh.is_reviewed(repo="o/r", number=7, head=head) is expected
 
 
 def test_ledger_defaults_to_local_share(monkeypatch):
     monkeypatch.delenv("XDG_DATA_HOME", raising=False)
-    assert rh.ledger_path("o/r", 7) == os.path.expanduser("~/.local/share/review-pr/o/r/pr-7.json")
+    assert rh.ledger_path(repo="o/r", number=7) == os.path.expanduser("~/.local/share/review-pr/o/r/pr-7.json")
 
 
-def test_main_ledger(tmp_path, monkeypatch, capsys):
-    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
-    findings = tmp_path / "f.json"
+def test_main_ledger_record_then_show(data_home, capsys):
+    findings = data_home / "f.json"
     findings.write_text(json.dumps([{"file": "a.py", "type": "Bug", "summary": "x", "status": "fixed"}]))
+    assert rh.main(["ledger", "show", "o/r", "7"]) == 0
     assert rh.main(["ledger", "record", "o/r", "7", "--head", "sha1", "--findings", str(findings)]) == 0
     assert rh.main(["ledger", "show", "o/r", "7"]) == 0
-    assert json.loads(capsys.readouterr().out)["reviews"] == ["sha1"]
-    with pytest.raises(SystemExit):
+    empty, path, ledger = capsys.readouterr().out.splitlines()
+    assert (empty, path, json.loads(ledger)["reviews"]) == ("{}", str(data_home / "review-pr/o/r/pr-7.json"), ["sha1"])
+
+
+def test_main_ledger_record_needs_head(capsys):
+    with pytest.raises(SystemExit) as exit_info:
         rh.main(["ledger", "record", "o/r", "7"])
+    assert exit_info.value.code == 2 and "--head" in capsys.readouterr().err
 
 
-def test_main_pr_gate_and_upsert(fake_run, tmp_path, capsys):
+def test_main_pr_gate(fake_run, capsys):
     responses, _ = fake_run
     responses["gh pr view 7"] = (0, GATE_PR)
-    responses["gh api user"] = (0, json.dumps({"login": "Fullchee"}))
-    responses["gh api repos/Fullchee/app/commits"] = (0, "[]")
-    responses["gh api --paginate"] = (0, "[]")
-    responses["gh api -X"] = (0, json.dumps({"html_url": "https://x/c"}))
-    body = tmp_path / "b.md"
-    body.write_text("Summary")
+    stub_gh(responses, login="Fullchee")
+    responses["gh api repos/Fullchee/app/commits/abc123/status"] = (0, json.dumps({"statuses": []}))
     assert rh.main(["pr-gate", "7"]) == 0
     assert json.loads(capsys.readouterr().out)["mine"] is True
-    assert rh.main(["upsert-comment", "Fullchee/app", "7", "--body-file", str(body)]) == 0
+
+
+def test_main_set_status(fake_run, capsys):
+    fake_run[0]["gh api repos/o/r/statuses/abc"] = (0, "{}")
+    assert rh.main(["set-status", "o/r", "abc", "pending", "Review running"]) == 0
+    assert capsys.readouterr().out == "agent-review: pending\n"
+
+
+def test_main_upsert_comment(fake_run, tmp_path, capsys):
+    stub_gh(fake_run[0])
+    body = tmp_path / "b.md"
+    body.write_text("Summary")
+    assert rh.main(["upsert-comment", "o/r", "7", "--body-file", str(body)]) == 0
     assert capsys.readouterr().out == "https://x/c\n"
