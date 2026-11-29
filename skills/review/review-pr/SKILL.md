@@ -69,6 +69,7 @@ In a repo owned by a personal account that is not the active `gh` account (e.g. 
 
    No `CONTEXT.md` and nothing to add, or the diff changes no domain language: skip. Commit with `docs(<scope>): update CONTEXT.md` and push the same way as step 9 (same worktree rules, no force push).
 11. **Comment on the PR.** Only when the target is a PR. Write the comment to a file and post it after the push with `$SKILL_DIR/scripts/review_helpers.py upsert-comment <repo> <number> --body-file <file>`. It edits this skill's earlier comment on the PR, or adds one, and prints its URL. In plain words:
+   - Start with `**In short:**` and what the whole PR does, explained like to a five-year-old: at most 3 short sentences, no jargon, no file names, for a reader with no context. Describe the PR as it stands after your fixes, not this review.
    - Say that you ran `/review-pr` on this PR, with the verdict.
    - Your PR: say that you fixed the bugs and style issues it found, with the counts and the short SHAs of the fix commits. Say how many findings you did not fix and why, if any. Never claim "all fixed" when the Not fixed table has rows. Commits not pushed: say so and skip the "fixed" claim.
    - Someone else's PR: one sentence with the counts by severity, then the Not fixed and Dismissed tables inside `<details><summary>Findings</summary>` … `</details>`.
