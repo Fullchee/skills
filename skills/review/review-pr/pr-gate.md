@@ -1,6 +1,6 @@
 # PR gate
 
-Only for your own PRs (`pr-gate` prints `mine: true`). The gate makes "reviewed" belong to one commit: the `agent-review` commit status sits on a SHA, so a new push leaves the new head with no status. Draft means "waiting for the AI review"; ready means "the owner's turn".
+Only for your own PRs (`pr-gate` prints `mine: true`). [Scheduled runs](#scheduled-runs) start it on its own. The gate makes "reviewed" belong to one commit: the `agent-review` commit status sits on a SHA, so a new push leaves the new head with no status. Draft means "waiting for the AI review"; ready means "the owner's turn".
 
 ## 1. Start (before the passes)
 
@@ -19,3 +19,16 @@ Use the head after your fix pushes. Fix commits count as reviewed: this run chec
 - Post it with `gh api repos/<repo>/statuses/<sha> -f state=<state> -f context=agent-review -f description="<description>" -f target_url=<comment URL from step 11>`.
 - Push failed: post `failure` on the reviewed head with "Fixes not pushed", and leave it a draft.
 - The status is advisory: no ruleset requires it yet.
+
+## Scheduled runs
+
+An Orca automation reviews your PRs without being asked. Each run, `scripts/next_pr.py` picks one PR across every `gh` account: open, written by you, in a repo Orca has a checkout of, its head quiet for 15 minutes and with no `agent-review` status (or a `pending` one over an hour old, left by a crashed run). It exits 1 when there is none, so it doubles as the precheck.
+
+```bash
+orca automations create --name "Agent review of my PRs" --provider claude \
+  --repo name:automation --setup skip --trigger "*/20 * * * *" \
+  --precheck "python3 $HOME/.agents/skills/review-pr/scripts/next_pr.py >/dev/null" --precheck-timeout 180 \
+  --prompt "Run python3 ~/.agents/skills/review-pr/scripts/next_pr.py. It prints one PR as JSON (url, repo, number, path, account); if it prints nothing, stop. Work in the checkout at path. Run every gh call and review-pr helper with GH_TOKEN=\$(gh auth token --user <account>). Run /review-pr <url> on that one PR only."
+```
+
+roborev covers the commits in between: its agent hook makes the session that wrote a commit fix what roborev found.
