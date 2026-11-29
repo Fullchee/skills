@@ -1,9 +1,8 @@
 pre-commit:
+  scripts:
+    no-commit-to-main.sh:
+      runner: bash
   commands:
-    no-commit-to-main:
-      run: >-
-        [ "$(git branch --show-current)" != main ] ||
-        { echo "main changes only through merged PRs: commit on a branch, push it, then gh pr create"; exit 1; }
     plugin-skills-sync:
       # needs a tty: the script prompts before editing marketplace.json/README.md
       interactive: true
@@ -28,10 +27,7 @@ pre-commit:
       run: shellcheck {staged_files}
 
 pre-push:
-  commands:
-    no-push-to-main:
-      # git passes "<local ref> <local sha> <remote ref> <remote sha>" per pushed ref on stdin
+  scripts:
+    no-push-to-main.sh:
+      runner: bash
       use_stdin: true
-      run: >-
-        ! grep -q ' refs/heads/main ' ||
-        { echo "main changes only through merged PRs: push a branch, then gh pr create"; exit 1; }
