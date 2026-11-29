@@ -14,6 +14,17 @@ Usage:
                                             # "Changes needed" if any is High, else "Ready to merge"
   review_helpers.py link <path> <line> [--root R]
                                             # [path:line](zed://file/<abs repo root>/<path>:<line>)
+  review_helpers.py pr-gate <number> [--repo R]
+                                            # JSON: repo, author, viewer, mine, personal, draft, head,
+                                            # branch, status (latest agent-review state on head or null)
+  review_helpers.py upsert-comment <repo> <number> --body-file F
+                                            # edits the viewer's review-pr comment, else adds one;
+                                            # prints its URL
+  review_helpers.py ledger show <repo> <number>
+                                            # JSON: the PR's past findings, {} when none
+  review_helpers.py ledger record <repo> <number> --head SHA --findings F
+                                            # merges findings ({"file", "type", "summary", "status"})
+                                            # into the ledger outside the repo
 """
 
 from __future__ import annotations
@@ -24,6 +35,7 @@ import os
 import re
 import subprocess
 import sys
+from typing import Any
 
 TICKET_RE = re.compile(r"[A-Z]+-[0-9]+")
 PR_URL_RE = re.compile(
@@ -144,6 +156,81 @@ def link(path: str, line: int | str, root: str) -> str:
     return f"[{path}:{line}](zed://file/{root.strip('/')}/{path}:{line})"
 
 
+STATUS_CONTEXT = "agent-review"
+COMMENT_MARKER = "<!-- review-pr -->"
+
+
+def gh_json(args: list[str]) -> Any:
+    code, out = run(["gh", *args])
+    if code != 0:
+        raise SystemExit(f"Error: gh {' '.join(args)} failed.")
+    return json.loads(out)
+
+
+def pr_gate(number: int, repo: str | None) -> dict:
+    """What the PR gate needs: whose PR it is, whose repo, its draft state and its head's agent-review status."""
+    pr = gh_json(["pr", "view", str(number), *(["-R", repo] if repo else []), "--json", "author,isDraft,headRefOid,headRefName,url"])
+    repo = repo or "/".join(pr["url"].split("/")[3:5])
+    viewer = gh_json(["api", "user"])["login"]
+    # GitHub lists a commit's statuses newest first.
+    statuses = gh_json(["api", f"repos/{repo}/commits/{pr['headRefOid']}/statuses"])
+    status = next((s["state"] for s in statuses if s["context"] == STATUS_CONTEXT), None)
+    author = pr["author"]["login"]
+    return {
+        "repo": repo,
+        "author": author,
+        "viewer": viewer,
+        "mine": author.lower() == viewer.lower(),
+        "personal": repo.split("/")[0].lower() == viewer.lower(),
+        "draft": pr["isDraft"],
+        "head": pr["headRefOid"],
+        "branch": pr["headRefName"],
+        "status": status,
+    }
+
+
+def upsert_comment(repo: str, number: int, body: str) -> str:
+    """One review-pr comment per PR: later runs edit it instead of piling up new ones."""
+    body = body if COMMENT_MARKER in body else f"{body.rstrip()}\n\n{COMMENT_MARKER}\n"
+    viewer = gh_json(["api", "user"])["login"]
+    comments = gh_json(["api", "--paginate", f"repos/{repo}/issues/{number}/comments"])
+    mine = [c for c in comments if c["user"]["login"] == viewer and COMMENT_MARKER in (c.get("body") or "")]
+    endpoint = f"repos/{repo}/issues/comments/{mine[-1]['id']}" if mine else f"repos/{repo}/issues/{number}/comments"
+    method = "PATCH" if mine else "POST"
+    return gh_json(["api", "-X", method, endpoint, "-f", f"body={body}"])["html_url"]
+
+
+def ledger_path(repo: str, number: int) -> str:
+    base = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+    return os.path.join(base, "review-pr", repo, f"pr-{number}.json")
+
+
+def finding_key(finding: dict) -> str:
+    return "|".join(str(finding.get(k, "")).strip().lower() for k in ("file", "type", "summary"))
+
+
+def load_ledger(repo: str, number: int) -> dict:
+    path = ledger_path(repo, number)
+    if not os.path.exists(path):
+        return {}
+    with open(path) as f:
+        return json.load(f)
+
+
+def record_ledger(repo: str, number: int, head: str, findings: list[dict]) -> dict:
+    ledger = load_ledger(repo, number) or {"repo": repo, "number": number, "reviews": [], "findings": {}}
+    ledger["reviews"].append(head)
+    for finding in findings:
+        key = finding_key(finding)
+        first_seen = ledger["findings"].get(key, {}).get("first_seen", head)
+        ledger["findings"][key] = {**finding, "first_seen": first_seen, "last_seen": head}
+    path = ledger_path(repo, number)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        json.dump(ledger, f, indent=2)
+    return ledger
+
+
 def read(path: str | None) -> str:
     if path is None:
         return sys.stdin.read()
@@ -170,6 +257,19 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("path")
     p.add_argument("line")
     p.add_argument("--root")
+    p = sub.add_parser("pr-gate")
+    p.add_argument("number", type=int)
+    p.add_argument("--repo")
+    p = sub.add_parser("upsert-comment")
+    p.add_argument("repo")
+    p.add_argument("number", type=int)
+    p.add_argument("--body-file", required=True)
+    p = sub.add_parser("ledger")
+    p.add_argument("action", choices=["show", "record"])
+    p.add_argument("repo")
+    p.add_argument("number", type=int)
+    p.add_argument("--head")
+    p.add_argument("--findings")
     args = parser.parse_args(argv)
 
     if args.cmd == "target":
@@ -189,6 +289,16 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(on_changed_lines(json.loads(read(args.findings)), diff)))
     elif args.cmd == "verdict":
         print(verdict(json.loads(read(args.rows))))
+    elif args.cmd == "pr-gate":
+        print(json.dumps(pr_gate(args.number, args.repo)))
+    elif args.cmd == "upsert-comment":
+        print(upsert_comment(args.repo, args.number, read(args.body_file)))
+    elif args.cmd == "ledger" and args.action == "show":
+        print(json.dumps(load_ledger(args.repo, args.number)))
+    elif args.cmd == "ledger":
+        if not (args.head and args.findings):
+            parser.error("ledger record needs --head and --findings")
+        record_ledger(args.repo, args.number, args.head, json.loads(read(args.findings)))
     else:
         root = args.root or run(["git", "rev-parse", "--show-toplevel"])[1]
         print(link(args.path, args.line, root))
