@@ -32,3 +32,7 @@ orca automations create --name "Agent review of my PRs" --provider claude \
 ```
 
 roborev covers the commits in between: its agent hook makes the session that wrote a commit fix what roborev found.
+
+## Changes to this skill
+
+The installed `/review-pr` (from `main`) reviews every PR, including PRs that change it; never load the reviewer from the PR's branch, or a broken change can approve itself. When a PR adds a gate step the installed version lacks, mark it ready by hand once it is clean.
