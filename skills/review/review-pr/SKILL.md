@@ -1,6 +1,6 @@
 ---
 name: review-pr
-description: "Review a PR, branch, local diff or files in parallel passes (bugs, path-scoped style rules, cross-file rules, and the Jira spec), verify each finding, fix and push the real ones (only on your own PRs), post one summary comment, and print fixed, unfixed and dismissed findings as tables. On your own PRs it also sets the `agent-review` commit status and marks a clean draft ready. Use when asked to review a PR, a branch, local changes or specific files."
+description: "Review a PR, branch, local diff or files in parallel passes (bugs, path-scoped style rules, cross-file rules, and the Jira spec), verify each finding, fix and push the real ones, post one summary comment, and print fixed, unfixed and dismissed findings as tables. Use when asked to review a PR, a branch, local changes or specific files."
 user-invocable: true
 argument-hint: "[PR number | PR comment URL | branch | local | <files/dirs>...] [--provider <skill> (default: code-review)] [--base <branch>]"
 metadata:
@@ -9,9 +9,19 @@ metadata:
 
 # Review PR
 
-Independent reviews of one target, **Bugs**, **Style**, **Cross-file** and (with a ticket) **Spec**. Fixed findings are printed as two tables; unfixed ones go in a separate third table and dismissed ones in a fourth. Style rules live next to this file; never restate them here. [rules/](rules/) holds the generic rules (my personal preferences), one file per language or tool, each scoped by its `paths` frontmatter. [repos/](repos/) holds one folder per repo (`repos/<repo-name>/`, e.g. [repos/watrhub-django/](repos/watrhub-django/)) with rules that apply only to that repo. [cross-file.md](cross-file.md) holds the rules that need every changed file at once. Bug and style findings are both fixed, committed and pushed to the target's branch, except on a PR someone else wrote: there they become suggestions. Post nothing to GitHub beyond the push, the comments in steps 11 and 12 (the summary comment, and the quote reply only when a comment URL was given) and, on your own PRs, the gate in [pr-gate.md](pr-gate.md) (the `agent-review` status and the draft/ready flip). No reviews or inline comments.
+Independent reviews of one target, **Bugs**, **Style**, **Cross-file** and (with a ticket) **Spec**. Fixed findings are printed as two tables; unfixed ones go in a separate third table and dismissed ones in a fourth. Style rules live next to this file; never restate them here. [rules/](rules/) holds the generic rules (my personal preferences), one file per language or tool, each scoped by its `paths` frontmatter. [repos/](repos/) holds one folder per repo (`repos/<repo-name>/`, e.g. [repos/watrhub-django/](repos/watrhub-django/)) with rules that apply only to that repo. [cross-file.md](cross-file.md) holds the rules that need every changed file at once. Bug and style findings are both fixed, committed and pushed to the target's branch. Post nothing to GitHub beyond the push, the comments in steps 11 and 12 (the summary comment, and the quote reply only when a comment URL was given) and the gate in [pr-gate.md](pr-gate.md). No reviews or inline comments.
 
-In a repo owned by a personal account that is not the active `gh` account (e.g. `Fullchee/*`), run every `gh` call and helper with `GH_TOKEN=$(gh auth token --user <owner>)`.
+When `<owner>`, the part of the repo before `/`, is a personal `gh` account other than the active one (e.g. `Fullchee`), run every `gh` call and helper with `GH_TOKEN=$(gh auth token --user <owner>)`.
+
+### PR ownership
+
+For a `pr` target, `pr-gate` (step 1) prints `mine`: the `gh` account running the review wrote the PR. Steps that differ point here.
+
+| | `mine` | not `mine` |
+|---|---|---|
+| **Fixes** (steps 8 to 10) | Fix, commit and push | Never commit or push. Every kept Bug and Style row goes in Not fixed with `⚠️ Not fixed: not your PR` and the fix as Suggested fix |
+| **Comment** (step 11) | Fix counts and fix commit SHAs | One sentence with counts by severity, then the Not fixed and Dismissed tables inside `<details><summary>Findings</summary>` … `</details>` |
+| **Gate** ([pr-gate.md](pr-gate.md)) | Status and draft/ready flip | None |
 
 ## Steps
 
@@ -24,14 +34,14 @@ In a repo owned by a personal account that is not the active `gh` account (e.g. 
    - PR comment URL (`https://github.com/<owner>/<repo>/pull/<n>#issuecomment-<id>`, `#discussion_r<id>` or `#pullrequestreview-<id>`): the PR `<n>`. The script fetches the comment with `gh api` and returns its author, body and URL as `source_comment`, the **source comment**. It is `null` when the fetch fails or the comment belongs to another PR: review the PR without a source comment.
    - Nothing to review: print `Nothing to review.` and stop.
 
-   For a `pr` target, also run `$SKILL_DIR/scripts/review_helpers.py pr-gate <number> [--repo <repo>]`. It prints `mine` (you wrote the PR), `personal` (the repo is your account's), `draft`, `head`, `branch` and the head's `agent-review` `status`. When `mine` is true, do [pr-gate.md](pr-gate.md) step 1 now.
+   For a `pr` target, also run `$SKILL_DIR/scripts/review_helpers.py pr-gate <number> [--repo <repo>]`. It prints `mine` (see [PR ownership](#pr-ownership)), `personal` (`<owner>` is the account running the review), `draft`, `head`, `branch` and the head's `agent-review` `status`. When `mine`, do [pr-gate.md](pr-gate.md) Start now.
 2. **Resolve the provider.** `--provider`, else the built-in `code-review`; any installed review skill works (e.g. `mattpocock-skills:code-review`). An explicit provider that isn't installed: stop and say so. Default unavailable (e.g. Copilot): the Bugs pass reviews the target itself for correctness only (logic errors, edge cases, security, data loss, broken tests), with no style comments; that rule covers this pass only.
-3. **Get history.** For a `pr` target, run `$SKILL_DIR/scripts/review_helpers.py ledger show <repo> <number>`: the PR's past findings with their status (`fixed`, `not-fixed`, `dismissed`), kept outside the repo. When roborev is installed and the branch exists locally, also read `roborev job list --branch <branch> --json` and `roborev job show --job <id>` for its open reviews. roborev reviewed the commits one at a time as they were written. Pass both to every pass in step 5.
+3. **Get history.** For a `pr` target, run `$SKILL_DIR/scripts/review_helpers.py ledger show <repo> <number>`: the PR's past findings with their status (`fixed`, `not-fixed`, `dismissed`), kept outside the repo. When roborev is installed and the branch exists locally, also read `roborev job list --branch <branch> --json` and `roborev job show --job <id>` for its open reviews. Pass both to every pass in step 5.
 4. **Get ticket context.** Find the Jira ticket ID with `$SKILL_DIR/scripts/review_helpers.py ticket <branch> "<PR title>"` (prints the ID or an empty line) and fetch its summary and description. None found: continue without it.
 5. **Run the passes in parallel**, each in its own sub-agent, each given the target, base, head SHA, ticket context and step 3's history. A PR is always reviewed whole (`<base>...<head>`), never just the newest commits: each commit can be fine while the result is a mess. With history, tell each pass:
    - Skip a finding the ledger marks `dismissed` unless the code at that spot changed since.
    - Report a ledger `fixed` finding that is back as a regression.
-   - Leave findings roborev already raised on a commit to roborev's fix loop, unless the code still has them.
+   - Report a roborev finding the code still has, marked `(also in roborev)`.
    - **Bugs:** call the provider skill with step 1 target in a form it accepts and ticket context, and tell it to return findings only, not post them. Also tell it to:
      - Look past the diff, where grep stops: callers, API response shapes, DB columns, feature flags and code a few calls downstream.
      - Ask whether each change fixes the cause or hides a symptom: a guard that masks a broken invariant, a retry that hides a broken contract.
@@ -49,13 +59,12 @@ In a repo owned by a personal account that is not the active `gh` account (e.g. 
    - It is a nit dressed up as a bigger problem.
 
    Keep security and data loss findings unless you show the path is unreachable. Put each dismissed finding in the Dismissed table with the reason. Done when every finding is kept or dismissed.
-8. **Fix bugs and style.** Apply every Bug and Style fix, on the target's branch, following step 1 of [push-fixes](../push-fixes/SKILL.md). For `local` and files/dirs, the uncommitted changes are the target: edit in place without stopping.
+8. **Fix bugs and style.** Not `mine`: follow [PR ownership](#pr-ownership) and skip to step 11. Otherwise apply every Bug and Style fix, on the target's branch, following step 1 of [push-fixes](../push-fixes/SKILL.md). For `local` and files/dirs, the uncommitted changes are the target: edit in place without stopping.
    - Fix bugs first, then style, so each gets its own commit. Add or update a test for each bug fix when the repo has tests for that code. Keep test code minimal: add a case to an existing parametrized test before writing a new test, and never duplicate an existing test.
    - A fix that needs a judgement call (unclear intent, a product decision, a large redesign, or a change to public behaviour beyond the bug): leave it, and put it in the Not fixed table with `⚠️ Not fixed: <reason>` and the suggested code in Fix.
    - No findings: skip to step 10.
-   - Someone else's PR (`mine` is false): fix nothing and push nothing. Put every kept Bug and Style row in Not fixed with `⚠️ Not fixed: not your PR` and the fix as Suggested fix, then skip to step 11.
 9. **Commit and push.** Make one commit for bug fixes (`fix(<scope>): apply review-pr bug fixes`, bug numbers in the body) and one for style fixes (`style(<scope>): apply review-pr style fixes`, the fixed problems in the body), staging only the files you fixed (`git add <files>`) for each. Then commit and push as [push-fixes](../push-fixes/SKILL.md) steps 2–4 say. Report a failed push in the Bugs and Style headings. Done when the fix commits are on the remote branch or the reason it isn't is recorded.
-10. **Update domain docs.** Only for targets with a diff (not files/dirs). Find the `CONTEXT.md` files that cover the changed code: the root one, or the per-context ones listed in `CONTEXT-MAP.md` (see `docs/agents/domain.md`). Check the diff against them, and fix any of these:
+10. **Update domain docs.** Only for targets with a diff (not files/dirs), and never on a PR that is not `mine`. Find the `CONTEXT.md` files that cover the changed code: the root one, or the per-context ones listed in `CONTEXT-MAP.md` (see `docs/agents/domain.md`). Check the diff against them, and fix any of these:
    - A new domain term the code uses that is missing from the glossary.
    - A renamed or redefined term whose entry is now wrong.
    - A glossary entry that contradicts the code, or a synonym the glossary says to avoid.
@@ -71,16 +80,15 @@ In a repo owned by a personal account that is not the active `gh` account (e.g. 
 11. **Comment on the PR.** Only when the target is a PR. Write the comment to a file and post it after the push with `$SKILL_DIR/scripts/review_helpers.py upsert-comment <repo> <number> --body-file <file>`. It edits this skill's earlier comment on the PR, or adds one, and prints its URL. In plain words:
    - Start with `**ELI5:**` and what the whole PR does, explained like I am five (as `/eli5-diff` would): at most 3 short sentences, no jargon, no file names, for a reader with no context. Describe the PR as it stands after your fixes, not this review.
    - Say that you ran `/review-pr` on this PR, with the verdict.
-   - Your PR: say that you fixed the bugs and style issues it found, with the counts and the short SHAs of the fix commits. Say how many findings you did not fix and why, if any. Never claim "all fixed" when the Not fixed table has rows. Commits not pushed: say so and skip the "fixed" claim.
-   - Someone else's PR: one sentence with the counts by severity, then the Not fixed and Dismissed tables inside `<details><summary>Findings</summary>` … `</details>`.
+   - Then the part [PR ownership](#pr-ownership) gives. For `mine`: say how many findings you did not fix and why, if any. Never claim "all fixed" when the Not fixed table has rows. Commits not pushed: say so and skip the "fixed" claim.
    - End with `Reviewed at <short sha>`: the head after your fixes, or the reviewed head when you pushed nothing.
 12. **Quote reply.** Only when there is a valid source comment. Post one short comment with `gh pr comment <number> --body-file <file>`, even when no fixes were made:
     - Start with the source comment quoted: `> @<author> <body>` (every line prefixed with `> `, trimmed to about 5 lines), then the source URL.
     - Below it, reply in 1 to 3 plain sentences: what the review found about that comment's point, and the fix commit SHA if one covers it. Say plainly if the comment is not a problem, with the reason.
     - Do not repeat the summary comment or the tables.
 13. **Record and gate.** Only for a `pr` target.
-    - Record every finding with `$SKILL_DIR/scripts/review_helpers.py ledger record <repo> <number> --head <sha> --findings <file>`, where `<sha>` is step 11's and each finding is `{"file", "type", "summary", "severity", "status"}`. Status is `fixed`, `not-fixed` or `dismissed`.
-    - Your PR: do [pr-gate.md](pr-gate.md) step 2.
+    - Record every finding with `$SKILL_DIR/scripts/review_helpers.py ledger record <repo> <number> --head <sha> --findings <file>`, where `<sha>` is the full SHA behind step 11's `Reviewed at` and each finding is `{"file", "line", "type", "summary", "severity", "status"}`. Status is `fixed`, `not-fixed` or `dismissed`.
+    - `mine`: do [pr-gate.md](pr-gate.md) Finish.
 14. **Report.** Print the tables in the format below, so every bug and style issue found is shown. Fixed rows go in Bugs and Style, unfixed rows only in Not fixed, dismissed rows only in Dismissed. Post nothing else, even for a PR.
 
 ## Output format
