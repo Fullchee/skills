@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Add "replace <misheard> with <term>" rules to Hex's dictation vocabulary.
 
-Usage: add_vocabulary.py <settings.json> replace <misheard> with <term> [and <misheard> with <term>]...
+Usage: add_vocabulary.py <vocabulary.json> replace <misheard> with <term> [and <misheard> with <term>]...
 Prints one line per rule saying what changed: added, updated, or unchanged.
 """
 
@@ -61,7 +61,7 @@ def main(argv: list[str]) -> int:
     settings = json.loads(path.read_text())
     for misheard, term in rules:
         print(add_rule(settings, misheard, term))
-    # Hex writes 2-space JSON with a trailing newline; matching it keeps chezmoi diffs to the new lines.
+    # Matches the 2-space JSON with a trailing newline that the chezmoi repo keeps.
     path.write_text(json.dumps(settings, indent=2, ensure_ascii=False) + "\n")
     return 0
 
