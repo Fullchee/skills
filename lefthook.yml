@@ -1,4 +1,7 @@
 pre-commit:
+  scripts:
+    no-commit-to-main.sh:
+      runner: bash
   commands:
     plugin-skills-sync:
       # needs a tty: the script prompts before editing marketplace.json/README.md
@@ -22,3 +25,9 @@ pre-commit:
     shellcheck:
       glob: "*.{sh,bash}"
       run: shellcheck {staged_files}
+
+pre-push:
+  scripts:
+    no-push-to-main.sh:
+      runner: bash
+      use_stdin: true
