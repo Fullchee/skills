@@ -1,3 +1,4 @@
+import io
 import json
 import os
 import runpy
@@ -71,7 +72,11 @@ def test_target_plain_pr_url_fetches_nothing(fake_run):
         ([], {}, {"kind": "current", "branch": None}),
         (["local"], {}, {"kind": "local"}),
         (["42"], {}, {"kind": "pr", "number": 42, "url": None}),
-        (["feat/x"], {"git rev-parse --verify --quiet refs/heads/feat/x": (0, "")}, {"kind": "branch", "branch": "feat/x"}),
+        (
+            ["feat/x"],
+            {"git rev-parse --verify --quiet refs/heads/feat/x": (0, "")},
+            {"kind": "branch", "branch": "feat/x"},
+        ),
         (
             ["feat/x"],
             {"git rev-parse --verify --quiet refs/remotes/origin/feat/x": (0, ""), "gh pr view feat/x": (0, OPEN_PR)},
@@ -108,7 +113,11 @@ def test_on_changed_lines_keeps_findings_on_added_lines():
 
 @pytest.mark.parametrize(
     ("rows", "expected"),
-    [([{"severity": "Low"}, {"severity": "HIGH"}], "Changes needed"), ([{"severity": "Medium"}, {}], "Ready to merge"), ([], "Ready to merge")],
+    [
+        ([{"severity": "Low"}, {"severity": "HIGH"}], "Changes needed"),
+        ([{"severity": "Medium"}, {}], "Ready to merge"),
+        ([], "Ready to merge"),
+    ],
 )
 def test_verdict(rows, expected):
     assert rh.verdict(rows) == expected
@@ -136,7 +145,7 @@ def test_main_changed_lines(fake_run, monkeypatch, capsys, source):
     if source == "file":
         args += ["--diff", str(diff)]
     elif source == "stdin":
-        monkeypatch.setattr("sys.stdin", open(diff))
+        monkeypatch.setattr("sys.stdin", io.StringIO(diff.read_text()))
     else:
         fake_run[0]["git diff main...HEAD"] = (0, diff.read_text())
         args += ["--base", "main"]
@@ -177,8 +186,15 @@ def test_script_entrypoint(monkeypatch, capsys):
     assert exit_info.value.code == 0 and capsys.readouterr().out == "DEV-1\n"
 
 
-
-GATE_PR = json.dumps({"author": {"login": "Fullchee"}, "isDraft": True, "headRefOid": "abc123", "headRefName": "feat/x", "url": "https://github.com/Fullchee/app/pull/7"})
+GATE_PR = json.dumps(
+    {
+        "author": {"login": "Fullchee"},
+        "isDraft": True,
+        "headRefOid": "abc123",
+        "headRefName": "feat/x",
+        "url": "https://github.com/Fullchee/app/pull/7",
+    }
+)
 GATE_FIXED = {"repo": "Fullchee/app", "draft": True, "head": "abc123", "branch": "feat/x"}
 
 
@@ -192,7 +208,12 @@ def stub_gh(responses, *, login="me", comments="[]"):
     ("repo", "login", "statuses", "expected"),
     [
         (None, "Fullchee", [{"context": "ci", "state": "success"}], {"mine": True, "personal": True, "status": None}),
-        ("Fullchee/app", "fullchee-work", [{"context": "agent-review", "state": "pending"}], {"mine": False, "personal": False, "status": "pending"}),
+        (
+            "Fullchee/app",
+            "fullchee-work",
+            [{"context": "agent-review", "state": "pending"}],
+            {"mine": False, "personal": False, "status": "pending"},
+        ),
     ],
     ids=["own-personal-unreviewed", "teammate-org-pending"],
 )
@@ -212,7 +233,10 @@ def test_gh_json_fails_loudly(fake_run):
 
 @pytest.mark.parametrize(
     ("target_url", "fields"),
-    [(None, ["state=success", "context=agent-review", "description=Clean"]), ("https://x/c", ["state=success", "context=agent-review", "description=Clean", "target_url=https://x/c"])],
+    [
+        (None, ["state=success", "context=agent-review", "description=Clean"]),
+        ("https://x/c", ["state=success", "context=agent-review", "description=Clean", "target_url=https://x/c"]),
+    ],
     ids=["no-link", "links-comment"],
 )
 def test_set_status(fake_run, target_url, fields):
@@ -258,7 +282,9 @@ def data_home(tmp_path, monkeypatch):
 def test_ledger_merges_findings_by_key(data_home):
     first = {"file": "a.py", "line": 3, "type": "Naming", "summary": "Vague name", "status": "dismissed"}
     rh.record_ledger(repo="o/r", number=7, head="sha1", findings=[first])
-    rh.record_ledger(repo="o/r", number=7, head="sha2", findings=[{**first, "summary": " vague NAME ", "status": "fixed"}])
+    rh.record_ledger(
+        repo="o/r", number=7, head="sha2", findings=[{**first, "summary": " vague NAME ", "status": "fixed"}]
+    )
     [entry] = rh.load_ledger(repo="o/r", number=7)["findings"].values()
     assert (entry["status"], entry["first_seen"], entry["last_seen"]) == ("fixed", "sha1", "sha2")
 

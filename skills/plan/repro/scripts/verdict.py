@@ -59,7 +59,7 @@ def overall(verdicts: list[str]) -> str:
 def parse_json(text: str) -> list[str]:
     items = json.loads(text)
     if not isinstance(items, list):
-        raise ValueError("JSON input must be a list")
+        raise TypeError("JSON input must be a list")
     return [item["verdict"] if isinstance(item, dict) else item for item in items]
 
 
@@ -75,7 +75,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         raw = parse_json(sys.stdin.read()) if args.verdicts == ["-"] else args.verdicts
         print(report(overall([normalize(v) for v in raw])))
-    except (ValueError, KeyError, AttributeError) as err:
+    except (ValueError, TypeError, KeyError, AttributeError) as err:
         print(f"verdict.py: {err}", file=sys.stderr)
         return 2
     return 0

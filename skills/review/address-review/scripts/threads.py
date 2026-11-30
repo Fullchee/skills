@@ -142,9 +142,7 @@ def filter_threads(nodes: list[dict], ids: list[int] | None) -> list[dict]:
 
 
 def filter_general(comments: list[dict]) -> list[dict]:
-    last_bot = max(
-        (i for i, c in enumerate(comments) if c["body"].startswith(BOT)), default=-1
-    )
+    last_bot = max((i for i, c in enumerate(comments) if c["body"].startswith(BOT)), default=-1)
     return [
         {
             "author": (c.get("author") or {}).get("login") or DELETED,
@@ -157,11 +155,7 @@ def filter_general(comments: list[dict]) -> list[dict]:
 
 
 def with_prefix(body: str) -> str:
-    return (
-        body
-        if body.startswith(BOT + " ")
-        else f"{BOT} {body.removeprefix(BOT).lstrip()}"
-    )
+    return body if body.startswith(BOT + " ") else f"{BOT} {body.removeprefix(BOT).lstrip()}"
 
 
 def is_forbidden(text: str) -> bool:
@@ -207,9 +201,7 @@ def thread_nodes(t: dict) -> list[dict]:
         ]  # fmt: skip
         if cursor:
             args += ["-f", f"cursor={cursor}"]
-        page = json.loads(run(args))["data"]["repository"]["pullRequest"][
-            "reviewThreads"
-        ]
+        page = json.loads(run(args))["data"]["repository"]["pullRequest"]["reviewThreads"]
         nodes += page["nodes"]
         if not page["pageInfo"]["hasNextPage"]:
             return nodes
@@ -231,9 +223,7 @@ def fetch(t: dict) -> dict:
     }
     repo = f"{t['owner']}/{t['repo']}"
     if t["whole_pr"]:
-        raw = json.loads(
-            run(["pr", "view", str(t["number"]), "-R", repo, "--json", "comments"])
-        )
+        raw = json.loads(run(["pr", "view", str(t["number"]), "-R", repo, "--json", "comments"]))
         result["general_comments"] = filter_general(raw["comments"])
     if t["kind"] == "review":
         body = run(
@@ -280,9 +270,7 @@ def resolve(thread_id: str) -> str:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
-    )
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
     for name in ("target", "fetch"):
         sub.add_parser(name).add_argument("url", nargs="?")
@@ -291,9 +279,7 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("number", type=int)
     r.add_argument("--body", required=True)
     to = r.add_mutually_exclusive_group(required=True)
-    to.add_argument(
-        "--to", type=int, help="databaseId of the review comment to reply to"
-    )
+    to.add_argument("--to", type=int, help="databaseId of the review comment to reply to")
     to.add_argument("--general", action="store_true", help="post a general PR comment")
     sub.add_parser("resolve").add_argument("thread_id")
     return p
@@ -305,11 +291,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd == "target":
             print(json.dumps(resolve_target(args.url)))
         elif args.cmd == "fetch":
-            print(
-                json.dumps(
-                    fetch(resolve_target(args.url)), ensure_ascii=False, indent=1
-                )
-            )
+            print(json.dumps(fetch(resolve_target(args.url)), ensure_ascii=False, indent=1))
         elif args.cmd == "reply":
             print(f"URL={reply(args.repo, args.number, args.body, args.to)}")
         else:

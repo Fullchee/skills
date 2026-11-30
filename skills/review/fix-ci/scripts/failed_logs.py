@@ -52,7 +52,7 @@ ERROR_RE = re.compile(
 
 
 def run(cmd: list[str]) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(cmd, capture_output=True, text=True)
+    return subprocess.run(cmd, check=False, capture_output=True, text=True)
 
 
 def classify(link: str) -> dict:

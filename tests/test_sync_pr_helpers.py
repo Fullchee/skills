@@ -1,3 +1,4 @@
+import io
 import os
 import runpy
 import sys
@@ -102,7 +103,7 @@ def test_main_check_title(capsys, title, code):
 
 
 def test_main_extract_demo_reads_stdin(monkeypatch, capsys):
-    monkeypatch.setattr("sys.stdin", open(FIXTURES / "old_body.md"))
+    monkeypatch.setattr("sys.stdin", io.StringIO(fixture("old_body.md")))
     assert prh.main(["extract-demo"]) == 0
     assert capsys.readouterr().out == prh.extract_demo(fixture("old_body.md"))
 

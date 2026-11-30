@@ -20,7 +20,7 @@ def checkout(tmp_path: Path) -> Path:
 
 def publish(checkout: Path, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [str(SCRIPT), "DEV-1", "repro.md"], cwd=checkout, env=env, capture_output=True, text=True
+        [str(SCRIPT), "DEV-1", "repro.md"], check=False, cwd=checkout, env=env, capture_output=True, text=True
     )
 
 

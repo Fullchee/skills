@@ -19,7 +19,7 @@ import json
 import re
 import sys
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TypedDict, cast
 
@@ -71,7 +71,9 @@ class Window:
 
 
 def accounts() -> list[str]:
-    logins = cast(list[str], rh.gh_json(["auth", "status", "--json", "hosts", "--jq", '[.hosts["github.com"][].login]']))
+    logins = cast(
+        list[str], rh.gh_json(["auth", "status", "--json", "hosts", "--jq", '[.hosts["github.com"][].login]'])
+    )
     # With GH_TOKEN set, gh lists that login twice.
     return list(dict.fromkeys(logins))
 
@@ -89,11 +91,13 @@ def checkout_paths_by_repo() -> dict[str, str]:
 
 
 def parse_time(value: str) -> datetime:
-    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return datetime.fromisoformat(value)
 
 
 def needs_review(status: rh.CommitStatus | None, *, window: Window) -> bool:
-    return status is None or (status["state"] == "pending" and window.now - parse_time(status["updated_at"]) > window.stale)
+    return status is None or (
+        status["state"] == "pending" and window.now - parse_time(status["updated_at"]) > window.stale
+    )
 
 
 def is_quiet(view: PullRequestView, *, window: Window) -> bool:
@@ -106,7 +110,18 @@ def candidates(*, account: str, paths: dict[str, str], window: Window) -> list[C
     code, token = rh.run(["gh", "auth", "token", "--user", account])
     if code != 0:
         raise SystemExit(f"Error: no gh token for {account}.")
-    search = ["search", "prs", "--author", "@me", "--state", "open", "--limit", "100", "--json", "number,repository,url,updatedAt"]
+    search = [
+        "search",
+        "prs",
+        "--author",
+        "@me",
+        "--state",
+        "open",
+        "--limit",
+        "100",
+        "--json",
+        "number,repository,url,updatedAt",
+    ]
     found: list[Candidate] = []
     for pr in cast(list[SearchResult], rh.gh_json(search, token=token)):
         repo = pr["repository"]["nameWithOwner"]
@@ -118,7 +133,16 @@ def candidates(*, account: str, paths: dict[str, str], window: Window) -> list[C
         if not is_quiet(view, window=window) or rh.is_reviewed(repo=repo, number=pr["number"], head=head):
             continue
         if needs_review(rh.latest_status(repo=repo, sha=head, token=token), window=window):
-            found.append(Candidate(url=pr["url"], repo=repo, number=pr["number"], path=paths[repo.lower()], account=account, updatedAt=pr["updatedAt"]))
+            found.append(
+                Candidate(
+                    url=pr["url"],
+                    repo=repo,
+                    number=pr["number"],
+                    path=paths[repo.lower()],
+                    account=account,
+                    updatedAt=pr["updatedAt"],
+                )
+            )
     return found
 
 
@@ -138,7 +162,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--quiet-minutes", type=int, default=15)
     parser.add_argument("--stale-minutes", type=int, default=120)
     args = parser.parse_args(argv)
-    window = Window(now=datetime.now(timezone.utc), quiet=timedelta(minutes=args.quiet_minutes), stale=timedelta(minutes=args.stale_minutes))
+    window = Window(
+        now=datetime.now(UTC), quiet=timedelta(minutes=args.quiet_minutes), stale=timedelta(minutes=args.stale_minutes)
+    )
     pr = next_pr(window)
     if pr is None:
         return 1

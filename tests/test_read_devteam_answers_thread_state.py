@@ -1,7 +1,7 @@
 import io
 import json
-import shutil
 import runpy
+import shutil
 from pathlib import Path
 
 import pytest
@@ -103,8 +103,19 @@ def test_format_ts(ts_value, text):
 
 def test_create_draft_from_slackcli_json(tmp_path, capsys, monkeypatch):
     code, out, _ = cli(
-        capsys, monkeypatch, "create", "--state-dir", tmp_path, "--question", "Q?",
-        "--draft-json", "-", "--ticket", "DEV-1", "--prd", "https://wiki/1",
+        capsys,
+        monkeypatch,
+        "create",
+        "--state-dir",
+        tmp_path,
+        "--question",
+        "Q?",
+        "--draft-json",
+        "-",
+        "--ticket",
+        "DEV-1",
+        "--prd",
+        "https://wiki/1",
         stdin={"channel_id": "C0DEV", "draft_id": "Dr1"},
     )
     path = tmp_path / "C0DEV-draft-Dr1.json"
@@ -152,8 +163,9 @@ def test_find_exact(tmp_path, capsys, monkeypatch, state_file):
 def test_find_adopts_matching_draft(tmp_path, capsys, monkeypatch):
     draft = draft_file(tmp_path, "Dr1", "Should exports use option B?")
     draft_file(tmp_path, "Dr2", "Unrelated")
-    code, out, _ = cli(capsys, monkeypatch, "find", "--state-dir", tmp_path, LINK,
-                       "--first-line", "Should exports use option B?")
+    code, out, _ = cli(
+        capsys, monkeypatch, "find", "--state-dir", tmp_path, LINK, "--first-line", "Should exports use option B?"
+    )
     renamed = tmp_path / "C0DEV-1712345678.123456.json"
     assert (code, out) == (0, f"STATE_FILE={renamed}\n")
     assert not draft.exists()
@@ -168,8 +180,7 @@ def test_find_adopts_matching_draft(tmp_path, capsys, monkeypatch):
 def test_find_draft_no_or_many_matches(tmp_path, capsys, monkeypatch, questions, code):
     for i, question in enumerate(questions):
         draft_file(tmp_path, f"Dr{i}", question)
-    assert cli(capsys, monkeypatch, "find", "--state-dir", tmp_path, LINK,
-               "--first-line", "Should B?")[0] == code
+    assert cli(capsys, monkeypatch, "find", "--state-dir", tmp_path, LINK, "--first-line", "Should B?")[0] == code
 
 
 @pytest.mark.parametrize(
@@ -191,15 +202,25 @@ def test_find_fetches_first_line(tmp_path, capsys, monkeypatch, slack):
 
 def test_read_pages_until_done(capsys, monkeypatch, slack, state_file):
     calls, replies = slack
-    replies.extend([
-        {"has_more": True, "next_oldest": "1712350001.0",
-         "messages": [{"ts": "1712350001.0", "user": "U2", "text": "B"}],
-         "users": [{"id": "U2", "name": "bob", "real_name": "Bob"}]},
-        {"has_more": True, "next_oldest": "1712350001.0",
-         "messages": [{"ts": "1712350000.5", "user": "U1", "text": "ok"},
-                      {"ts": "1712350001.0", "user": "U2", "text": "B"}],
-         "users": [{"id": "U3", "name": "carol"}, {"id": "U4"}]},
-    ])
+    replies.extend(
+        [
+            {
+                "has_more": True,
+                "next_oldest": "1712350001.0",
+                "messages": [{"ts": "1712350001.0", "user": "U2", "text": "B"}],
+                "users": [{"id": "U2", "name": "bob", "real_name": "Bob"}],
+            },
+            {
+                "has_more": True,
+                "next_oldest": "1712350001.0",
+                "messages": [
+                    {"ts": "1712350000.5", "user": "U1", "text": "ok"},
+                    {"ts": "1712350001.0", "user": "U2", "text": "B"},
+                ],
+                "users": [{"id": "U3", "name": "carol"}, {"id": "U4"}],
+            },
+        ]
+    )
     code, out, _ = cli(capsys, monkeypatch, "read", state_file)
     result = json.loads(out)
     assert code == 0
@@ -222,17 +243,20 @@ def test_read_no_new_replies(slack, state, last_ts, since):
 
 
 def test_apply_update_merges(state):
-    new, replaced = ts.apply_update(state, {
-        "newest_ts": "1712350001.0",
-        "digest": "Bob: B ships in v2",
-        "users": {"U2": "Bob"},
-        "decisions": [
-            {"text": "Use option B", "written_to": ["PRD", "DEV-1"]},
-            {"text": "Ship in v2", "by": "Bob", "ts": "1712350001.0"},
-        ],
-        "open": [],
-        "draft_id": "DrNEW",
-    })
+    new, replaced = ts.apply_update(
+        state,
+        {
+            "newest_ts": "1712350001.0",
+            "digest": "Bob: B ships in v2",
+            "users": {"U2": "Bob"},
+            "decisions": [
+                {"text": "Use option B", "written_to": ["PRD", "DEV-1"]},
+                {"text": "Ship in v2", "by": "Bob", "ts": "1712350001.0"},
+            ],
+            "open": [],
+            "draft_id": "DrNEW",
+        },
+    )
     assert new["last_ts"] == "1712350001.0"
     assert new["digest"] == ["Alice: leaning B", "Bob: B ships in v2"]
     assert new["users"] == {"U1": "Alice", "U2": "Bob"}
@@ -267,8 +291,9 @@ def test_apply_update_first_run(state):
 def test_save_reports_unsent_draft(capsys, monkeypatch, slack, state_file, drafts, unsent):
     calls, replies = slack
     replies.append({"drafts": [{"draft_id": d} for d in drafts]})
-    code, out, _ = cli(capsys, monkeypatch, "save", state_file,
-                       stdin={"newest_ts": "1712350001.0", "draft_id": "DrNEW", "digest": "x"})
+    code, out, _ = cli(
+        capsys, monkeypatch, "save", state_file, stdin={"newest_ts": "1712350001.0", "draft_id": "DrNEW", "digest": "x"}
+    )
     assert code == 0 and "DIGEST_LINES=2" in out
     assert ("UNSENT_DRAFT_ID=DrOLD" in out) is unsent
     assert ts.load(state_file)["draft_id"] == "DrNEW"

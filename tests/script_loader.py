@@ -24,6 +24,7 @@ def run_bash(rel_path: str, snippet: str, stdin: str = "") -> subprocess.Complet
     """Source a bash script, then run `snippet` in the same shell."""
     return subprocess.run(
         ["bash", "-c", f'source "$1"\n{snippet}', "bash", str(REPO / rel_path)],
+        check=False,
         input=stdin,
         capture_output=True,
         text=True,

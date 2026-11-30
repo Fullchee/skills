@@ -25,6 +25,9 @@ pre-commit:
     shellcheck:
       glob: "*.{sh,bash}"
       run: shellcheck {staged_files}
+    ruff:
+      glob: "*.py"
+      run: uv run ruff check {staged_files} && uv run ruff format --check {staged_files}
 
 pre-push:
   scripts:

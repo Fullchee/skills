@@ -29,9 +29,7 @@ class Rule:
     domain: str | None
 
     def matches(self, file: str) -> bool:
-        return any(glob_match(p, file) for p in self.paths) and not any(
-            glob_match(p, file) for p in self.exclude
-        )
+        return any(glob_match(p, file) for p in self.paths) and not any(glob_match(p, file) for p in self.exclude)
 
 
 def expand_braces(pattern: str) -> list[str]:

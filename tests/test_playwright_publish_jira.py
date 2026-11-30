@@ -31,6 +31,7 @@ def fake_curl(tmp_path: Path, script: str) -> Path:
 def publish_jira(skills: Path, tmp_path: Path, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [str(skills / "playwright/publish/publish-jira.sh"), "DEV-1", str(tmp_path)],
+        check=False,
         cwd=tmp_path,
         env=env,
         capture_output=True,
@@ -66,7 +67,7 @@ def test_reports_the_step_that_failed(skills, tmp_path):
 
 
 def test_reports_a_later_step_once_reading_works(skills, tmp_path):
-    bin_dir = fake_curl(tmp_path, "printf '{\"fields\":{\"attachment\":[]}}\\n200'")
+    bin_dir = fake_curl(tmp_path, 'printf \'{"fields":{"attachment":[]}}\\n200\'')
 
     result = publish_jira(skills, tmp_path, auth_env(bin_dir))
 

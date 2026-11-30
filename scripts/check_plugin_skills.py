@@ -15,7 +15,6 @@ import json
 import os
 import re
 import subprocess
-import sys
 from pathlib import Path
 
 import typer
@@ -30,7 +29,7 @@ PHASE_ORDER = ["plan", "build", "verify", "review", "ship", "meta"]
 
 SEPARATOR_LINE = "| --- | --- | --- |"
 ROW_LINK_RE = re.compile(r"\]\(\.(/skills/[^)]*)/SKILL\.md\)")
-SENTENCE_RE = re.compile(r"([.!?]) +[A-Z].*", re.S)
+SENTENCE_RE = re.compile(r"([.!?]) +[A-Z].*", re.DOTALL)
 
 
 # --------------------------------------------------------------- tty I/O --
@@ -42,8 +41,8 @@ class Tty:
 
     def __init__(self) -> None:
         try:
-            self._in = open("/dev/tty", "r")
-            self._out = open("/dev/tty", "w")
+            self._in = open("/dev/tty")  # noqa: SIM115 -- Tty owns the handle; close() releases it
+            self._out = open("/dev/tty", "w")  # noqa: SIM115 -- Tty owns the handle; close() releases it
         except OSError:
             self._in = None
             self._out = None
@@ -93,11 +92,9 @@ def skill_field(skill_path: str, key: str) -> str:
         if line == "---":
             break
         if line.startswith(prefix):
-            value = line[len(prefix):].lstrip(" ")
-            if value.startswith('"'):
-                value = value[1:]
-            if value.endswith('"'):
-                value = value[:-1]
+            value = line[len(prefix) :].lstrip(" ")
+            value = value.removeprefix('"')
+            value = value.removesuffix('"')
             return value
     return ""
 
@@ -127,12 +124,13 @@ def generate_blurb(path: str, readme_text: str) -> str:
     try:
         result = subprocess.run(
             ["claude", "-p", "--model", "haiku"],
+            check=False,
             input=prompt,
             capture_output=True,
             text=True,
             timeout=120,
         )
-    except (OSError, subprocess.TimeoutExpired):
+    except OSError, subprocess.TimeoutExpired:
         return fallback
     blurb = " ".join(result.stdout.split()).replace("|", "/")
     if result.returncode != 0 or not blurb:
@@ -155,6 +153,7 @@ def name_of(path: str) -> str:
 def git_check_ignore(path: Path) -> bool:
     result = subprocess.run(
         ["git", "check-ignore", "-q", str(path)],
+        check=False,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
@@ -183,9 +182,7 @@ def plugin_has_group(plugin_data: dict, group: str) -> bool:
 
 
 def plugin_add_group(plugin_data: dict, group: str, desc: str) -> None:
-    plugin_data["plugins"].append(
-        {"name": group, "source": "./", "description": desc, "skills": []}
-    )
+    plugin_data["plugins"].append({"name": group, "source": "./", "description": desc, "skills": []})
 
 
 def plugin_add_skill(plugin_data: dict, path: str) -> None:
@@ -302,9 +299,7 @@ def readme_del_install(readme_text: str, group: str, market: str) -> str:
 # --------------------------------------------------------------- diff state --
 
 
-def detect_renames(
-    adds: list[str], dels: list[str]
-) -> tuple[list[str], list[str], list[tuple[str, str]]]:
+def detect_renames(adds: list[str], dels: list[str]) -> tuple[list[str], list[str], list[tuple[str, str]]]:
     adds, dels = list(adds), list(dels)
     renames: list[tuple[str, str]] = []
     if adds and dels:
@@ -319,9 +314,7 @@ def detect_renames(
     return adds, dels, renames
 
 
-def report_lines(
-    renames: list[tuple[str, str]], adds: list[str], dels: list[str]
-) -> list[str]:
+def report_lines(renames: list[tuple[str, str]], adds: list[str], dels: list[str]) -> list[str]:
     lines: list[str] = []
     if renames:
         lines.append("↔️  Moved:")
@@ -440,7 +433,7 @@ def main(
         if path in missing_plugin:
             plugin_add_skill(plugin_data, path)
         if path in missing_readme:
-            tty.say("   Generating README \"What it does\" cell with claude…")
+            tty.say('   Generating README "What it does" cell with claude…')
             blurb = generate_blurb(path, readme_text)
             tty.say(f"   {blurb}")
             readme_text = readme_add_row(readme_text, path, blurb)

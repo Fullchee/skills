@@ -157,7 +157,7 @@ def test_tty_unavailable_when_dev_tty_cannot_open(monkeypatch):
 @pytest.fixture
 def dev_tty(monkeypatch):
     streams: dict[str, FakeDevTty] = {"r": FakeDevTty(), "w": FakeDevTty()}
-    monkeypatch.setattr(mod, "open", lambda _path, m: streams[m], raising=False)
+    monkeypatch.setattr(mod, "open", lambda _path, m="r": streams[m], raising=False)
     return streams
 
 
@@ -211,8 +211,17 @@ def test_tty_say_and_close(dev_tty):
         ("---\nnamespace: x\n---\n", "name", ""),
     ],
     ids=[
-        "no-file", "empty", "no-frontmatter", "simple", "other-key", "quoted",
-        "trailing-quote", "extra-spaces", "after-frontmatter", "unterminated", "prefix-only",
+        "no-file",
+        "empty",
+        "no-frontmatter",
+        "simple",
+        "other-key",
+        "quoted",
+        "trailing-quote",
+        "extra-spaces",
+        "after-frontmatter",
+        "unterminated",
+        "prefix-only",
     ],
 )
 def test_skill_field(tmp_path, content, key, expected):
@@ -471,7 +480,7 @@ def test_row_sort_key(row, expected):
 
 def test_readme_put_rows_sorts_and_keeps_surrounding_text():
     out = mod.readme_put_rows(TABLE, mod.readme_rows(TABLE))
-    head, _, tail = TABLE.partition("| [`todo`")
+    head, _, _ = TABLE.partition("| [`todo`")
     assert out.startswith(head)
     assert "\n".join(SORTED_ROWS) + "\n\n## Install" in out
     assert out.endswith("/plugin install review@m\n")
@@ -563,9 +572,13 @@ def test_detect_renames(adds, dels, expected):
             ["a1", "a2"],
             ["d"],
             [
-                "↔️  Moved:", "   o → n",
-                "➕ On disk but not listed:", "   a1", "   a2",
-                "➖ Listed but no SKILL.md on disk:", "   d",
+                "↔️  Moved:",
+                "   o → n",
+                "➕ On disk but not listed:",
+                "   a1",
+                "   a2",
+                "➖ Listed but no SKILL.md on disk:",
+                "   d",
             ],
         ),
         ([], [], ["d"], ["➖ Listed but no SKILL.md on disk:", "   d"]),
@@ -608,7 +621,9 @@ def _ignored_skill(r: Repo) -> None:
             "↔️  Moved:\n   ./skills/plan/todo → ./skills/build/todo\n\n" + HINT,
         ),
         (
-            lambda r: r.edit_readme("| [`todo`](./skills/plan/todo/SKILL.md) | plan | Jot an idea into a GitHub issue. |\n", ""),
+            lambda r: r.edit_readme(
+                "| [`todo`](./skills/plan/todo/SKILL.md) | plan | Jot an idea into a GitHub issue. |\n", ""
+            ),
             1,
             "➕ On disk but not listed:\n   ./skills/plan/todo\n\n" + HINT,
         ),
