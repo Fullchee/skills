@@ -1,3 +1,5 @@
+from collections.abc import Callable
+from pathlib import Path
 from types import ModuleType
 
 import pytest
@@ -11,15 +13,18 @@ class Calls(list[list[str]]):
         self.tokens: list[str | None] = []
 
 
+MakeFakeRun = Callable[[ModuleType], tuple[dict[str, tuple[int, str]], Calls]]
+
+
 @pytest.fixture
-def make_fake_run(monkeypatch):
+def make_fake_run(monkeypatch: pytest.MonkeyPatch) -> MakeFakeRun:
     """Replace module.run(): `responses` maps a command prefix to (code, stdout); the longest prefix wins."""
 
     def make(module: ModuleType) -> tuple[dict[str, tuple[int, str]], Calls]:
         responses: dict[str, tuple[int, str]] = {}
         calls = Calls()
 
-        def run(cmd, *, cwd=None, token=None):
+        def run(cmd: list[str], *, cwd: Path | str | None = None, token: str | None = None) -> tuple[int, str]:
             calls.append(cmd)
             calls.tokens.append(token)
             joined = " ".join(cmd)

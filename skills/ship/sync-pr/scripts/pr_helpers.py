@@ -26,6 +26,7 @@ import argparse
 import re
 import subprocess
 import sys
+from typing import cast
 
 TICKET_RE = re.compile(r"[A-Z]+-[0-9]+")
 TYPES = ("feat", "fix", "refactor", "perf", "test", "docs", "ci", "build", "chore", "style")
@@ -52,7 +53,7 @@ def slugify(branch: str) -> str:
 
 def plan_path(branch: str) -> tuple[str, str] | None:
     ticket = ticket_from(branch)
-    if not ticket:
+    if ticket is None:
         return None
     return ticket, f".plans/{ticket}-{slugify(branch)}.md"
 
@@ -65,7 +66,7 @@ def title_problems(title: str, ticket: str | None = None) -> list[str]:
     else:
         if match["type"] not in TYPES:
             problems.append(f"type '{match['type']}' must be one of: {', '.join(TYPES)}")
-        if ticket and match["ticket"] != ticket:
+        if ticket is not None and match["ticket"] != ticket:
             problems.append(f"ticket is {match['ticket']}, expected {ticket}")
     if len(title) >= MAX_TITLE:
         problems.append(f"is {len(title)} chars, must be under {MAX_TITLE}")
@@ -76,7 +77,8 @@ def title_problems(title: str, ticket: str | None = None) -> list[str]:
 
 def headings(lines: list[str]) -> list[tuple[int, int]]:
     """(line index, level) of each ATX heading outside code fences."""
-    found, fenced = [], False
+    found: list[tuple[int, int]] = []
+    fenced = False
     for i, line in enumerate(lines):
         if FENCE_RE.match(line):
             fenced = not fenced
@@ -151,7 +153,7 @@ def restore_demo(old: str, new: str, title: str) -> str:
 
 def read(path: str | None) -> str:
     if path is None:
-        return sys.stdin.read()
+        return cast(str, sys.stdin.read())
     with open(path) as f:
         return f.read()
 

@@ -24,7 +24,7 @@ def publish(checkout: Path, env: dict[str, str]) -> subprocess.CompletedProcess[
     )
 
 
-def test_skips_without_a_token(checkout):
+def test_skips_without_a_token(checkout: Path) -> None:
     env = {k: v for k, v in os.environ.items() if k != "ATLASSIAN_API_TOKEN"}
 
     result = publish(checkout, env)
@@ -33,7 +33,7 @@ def test_skips_without_a_token(checkout):
     assert result.stdout.splitlines() == ["JIRA=skipped: ATLASSIAN_API_TOKEN is not set", "ATTACHED=none"]
 
 
-def test_reports_the_step_that_failed(checkout):
+def test_reports_the_step_that_failed(checkout: Path) -> None:
     bin_dir = checkout / "bin"
     bin_dir.mkdir()
     (bin_dir / "pandoc").write_text("#!/bin/sh\nexit 7\n")
@@ -51,7 +51,7 @@ def test_reports_the_step_that_failed(checkout):
     assert result.stdout.splitlines() == ["JIRA=failed: pandoc", "ATTACHED=none"]
 
 
-def test_stops_on_a_linked_image_that_is_missing(checkout):
+def test_stops_on_a_linked_image_that_is_missing(checkout: Path) -> None:
     (checkout / "repro.md").write_text("![shot](./1-a.png)\n")
     env = {**os.environ, "ATLASSIAN_API_TOKEN": "token", "ATLASSIAN_EMAIL": "me@example.com"}
 

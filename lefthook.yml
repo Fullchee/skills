@@ -28,6 +28,10 @@ pre-commit:
     ruff:
       glob: "*.py"
       run: uv run ruff check {staged_files} && uv run ruff format --check {staged_files}
+    ty:
+      # checks the whole project: a change in one file can break types in another
+      glob: "*.py"
+      run: uv run ty check
 
 pre-push:
   scripts:

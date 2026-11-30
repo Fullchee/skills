@@ -32,6 +32,7 @@ import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
+from typing import Any, cast
 
 STATE_DIR = Path.home() / ".local/state/devteam-threads"
 READ_FIELDS = "ts,user,text,reply_count"
@@ -58,11 +59,11 @@ def parse_permalink(link: str) -> tuple[str, str]:
         raise BadLink(f"no /archives/<C…>/ in {link!r}")
     query_ts = re.search(r"[?&]thread_ts=(\d+\.\d+)", link)
     if query_ts:
-        return channel.group(1), query_ts.group(1)
+        return str(channel.group(1)), str(query_ts.group(1))
     p_ts = re.search(r"/p(\d{10})(\d{6})(?:$|[/?#])", link)
     if not p_ts:
         raise BadLink(f"no thread_ts= or p<16 digits> in {link!r}")
-    return channel.group(1), f"{p_ts.group(1)}.{p_ts.group(2)}"
+    return str(channel.group(1)), f"{p_ts.group(1)}.{p_ts.group(2)}"
 
 
 def normalize(text: str) -> str:
@@ -75,8 +76,8 @@ def question_matches(question: str, first_line: str) -> bool:
 
 
 def new_state(
-    channel_id: str, question: str, links: dict, thread_ts: str = "", permalink: str = "", draft_id: str = ""
-) -> dict:
+    channel_id: str, question: str, links: dict[str, Any], thread_ts: str = "", permalink: str = "", draft_id: str = ""
+) -> dict[str, Any]:
     return {
         "channel_id": channel_id,
         "thread_ts": thread_ts,
@@ -92,14 +93,14 @@ def new_state(
     }
 
 
-def state_name(state: dict) -> str:
+def state_name(state: dict[str, Any]) -> str:
     if state["thread_ts"]:
         return f"{state['channel_id']}-{state['thread_ts']}.json"
     return f"{state['channel_id']}-draft-{state['draft_id']}.json"
 
 
-def merge_pages(pages: list[dict]) -> dict:
-    messages: dict[str, dict] = {}
+def merge_pages(pages: list[dict[str, Any]]) -> dict[str, Any]:
+    messages: dict[str, dict[str, Any]] = {}
     users: dict[str, str] = {}
     for page in pages:
         for message in page.get("messages", []):
@@ -120,7 +121,7 @@ def format_ts(ts: str) -> str:
     return datetime.fromtimestamp(float(ts)).strftime("%Y-%m-%d %H:%M")
 
 
-def apply_update(state: dict, update: dict) -> tuple[dict, str]:
+def apply_update(state: dict[str, Any], update: dict[str, Any]) -> tuple[dict[str, Any], str]:
     """Return the new state and the draft_id it replaced ("" if none)."""
     state = json.loads(json.dumps(state))
     newest = update.get("newest_ts", "")
@@ -129,7 +130,7 @@ def apply_update(state: dict, update: dict) -> tuple[dict, str]:
     digest = update.get("digest")
     if isinstance(digest, list):
         state["digest"] = digest
-    elif digest:
+    elif isinstance(digest, str) and digest:
         state["digest"].append(digest)
     state["users"].update(update.get("users", {}))
     by_text = {d["text"]: d for d in state["decisions"]}
@@ -159,23 +160,23 @@ def apply_update(state: dict, update: dict) -> tuple[dict, str]:
 # --- I/O --------------------------------------------------------------------
 
 
-def load(path: Path) -> dict:
+def load(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text())
 
 
-def dump(path: Path, state: dict) -> None:
+def dump(path: Path, state: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(state, indent=2, ensure_ascii=False) + "\n")
 
 
-def read_page(channel: str, thread_ts: str, oldest: str, extra: list[str]) -> dict:
+def read_page(channel: str, thread_ts: str, oldest: str, extra: list[str]) -> dict[str, Any]:
     cmd = ["slackcli", "conversations", "read", channel, f"--thread-ts={thread_ts}"]
     if oldest:
         cmd.append(f"--oldest={oldest}")
     return json.loads(run(cmd + extra + ["--json", f"--fields={READ_FIELDS}"]))
 
 
-def read_new(state: dict) -> dict:
+def read_new(state: dict[str, Any]) -> dict[str, Any]:
     pages, oldest = [], state["last_ts"]
     while True:
         page = read_page(state["channel_id"], state["thread_ts"], oldest, ["--exclude-self"])
@@ -194,7 +195,8 @@ def read_new(state: dict) -> dict:
 def thread_first_line(channel: str, thread_ts: str) -> str:
     page = read_page(channel, thread_ts, "", ["--limit=1"])
     messages = page.get("messages", [])
-    return messages[0].get("text", "").splitlines()[0] if messages and messages[0].get("text") else ""
+    text = str(messages[0].get("text", "")) if messages else ""
+    return text.splitlines()[0] if text else ""
 
 
 def unsent_draft_ids() -> set[str]:
@@ -321,7 +323,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        return args.func(args)
+        return cast(int, args.func(args))
     except BadLink as err:
         print(f"error: {err}", file=sys.stderr)
         return EXIT_BAD_LINK

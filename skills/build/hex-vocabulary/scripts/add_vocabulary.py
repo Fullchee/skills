@@ -9,6 +9,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from typing import Any
 
 REPLACE = re.compile(r"(?:replace\s+)?(?P<misheard>.+?)\s+with\s+(?P<term>.+)", re.IGNORECASE)
 AND = re.compile(r"\s+and\s+", re.IGNORECASE)
@@ -25,13 +26,16 @@ def parse_rules(text: str) -> list[tuple[str, str]]:
             rules[-1] += " and " + piece
         else:
             rules.append(piece)
-    matches = [REPLACE.fullmatch(rule) for rule in rules]
-    if not all(matches):
-        raise ValueError(f'expected "replace <misheard> with <term>", got "{text}"')
-    return [(m["misheard"], m["term"]) for m in matches]
+    pairs: list[tuple[str, str]] = []
+    for rule in rules:
+        match = REPLACE.fullmatch(rule)
+        if match is None:
+            raise ValueError(f'expected "replace <misheard> with <term>", got "{text}"')
+        pairs.append((match["misheard"], match["term"]))
+    return pairs
 
 
-def add_rule(settings: dict, misheard: str, term: str) -> str:
+def add_rule(settings: dict[str, Any], misheard: str, term: str) -> str:
     rule = f"{misheard} -> {term}"
     vocabulary = settings.setdefault("vocabulary", [])
     for i, entry in enumerate(vocabulary):

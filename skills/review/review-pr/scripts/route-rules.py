@@ -17,6 +17,7 @@ import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
 
@@ -94,7 +95,7 @@ def as_tuple(value: str | list[str] | None) -> tuple[str, ...]:
 
 def load_rules(skill_dir: Path, repo: str | None) -> list[Rule]:
     files = sorted((skill_dir / "rules").glob("*.md"))
-    if repo:
+    if repo is not None:
         repo_dirs = [d for d in (skill_dir / "repos").iterdir() if d.name.lower() == repo.lower()]
         files += sorted(f for d in repo_dirs for f in d.glob("*.md"))
     rules = []
@@ -114,11 +115,11 @@ def load_rules(skill_dir: Path, repo: str | None) -> list[Rule]:
     return rules
 
 
-def route(files: list[str], rules: list[Rule]) -> dict[str, dict]:
-    buckets: dict[str, dict] = {}
+def route(files: list[str], rules: list[Rule]) -> dict[str, dict[str, Any]]:
+    buckets: dict[str, dict[str, Any]] = {}
     for file in files:
         matched = [r for r in rules if r.matches(file)]
-        domains = sorted({r.domain for r in matched if r.domain})
+        domains = sorted({r.domain for r in matched if r.domain is not None})
         bucket = buckets.setdefault("+".join(domains) or "general", {"files": [], "rules": {}})
         bucket["files"].append(file)
         for rule in matched:

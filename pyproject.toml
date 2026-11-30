@@ -11,6 +11,7 @@ dependencies = [
 dev = [
     "pytest>=8",
     "ruff>=0.17.6",
+    "ty==0.0.109",
 ]
 
 [tool.uv]
@@ -22,3 +23,9 @@ pythonpath = ["."]
 
 [tool.ruff]
 line-length = 120
+
+[tool.ruff.lint]
+extend-select = ["ANN"]
+
+[tool.ty.rules]
+all = "error"

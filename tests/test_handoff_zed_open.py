@@ -1,4 +1,5 @@
 import subprocess
+from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
@@ -23,7 +24,9 @@ def fake(bin_dir: Path, name: str, exit_code: int = 0, output: str = "") -> None
     tool.chmod(0o755)
 
 
-def run(bin_dir: Path, *args: str, cwd: Path | None = None, **env: str) -> subprocess.CompletedProcess[str]:
+def run(
+    bin_dir: Path, *args: str, cwd: Path | None = None, env: Mapping[str, str] = {}
+) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["/bin/bash", str(REPO / SCRIPT), *args],
         check=False,
@@ -50,11 +53,13 @@ def bin_dir(tmp_path: Path) -> Path:
         ({"HANDOFF_OS": "Linux"}, "xdg-open", "xclip", "-selection clipboard"),
     ],
 )
-def test_opens_url_and_copies_path(bin_dir, env, opener, copier, copier_args):
+def test_opens_url_and_copies_path(
+    bin_dir: Path, env: dict[str, str], opener: str, copier: str, copier_args: str
+) -> None:
     fake(bin_dir, opener)
     fake(bin_dir, copier)
 
-    result = run(bin_dir, DOC, **env)
+    result = run(bin_dir, DOC, env=env)
 
     assert result.returncode == 0
     assert result.stdout.splitlines() == [DOC, "OPENED=yes", "COPIED=yes"]
@@ -62,7 +67,7 @@ def test_opens_url_and_copies_path(bin_dir, env, opener, copier, copier_args):
     assert (bin_dir / f"{copier}.log").read_text() == f"{copier_args}\n{DOC}"
 
 
-def test_detects_os_with_uname(bin_dir):
+def test_detects_os_with_uname(bin_dir: Path) -> None:
     fake(bin_dir, "uname", output="Darwin")
     fake(bin_dir, "open")
     fake(bin_dir, "pbcopy")
@@ -78,30 +83,32 @@ def test_detects_os_with_uname(bin_dir):
         ("Plan9", {}, ["OPENED=no (unsupported OS)", "COPIED=no (unsupported OS)"]),
     ],
 )
-def test_reports_missing_or_failing_tools_and_keeps_going(bin_dir, os_name, tools, expected):
+def test_reports_missing_or_failing_tools_and_keeps_going(
+    bin_dir: Path, os_name: str, tools: dict[str, int], expected: list[str]
+) -> None:
     for name, code in tools.items():
         fake(bin_dir, name, exit_code=code)
 
-    result = run(bin_dir, DOC, HANDOFF_OS=os_name)
+    result = run(bin_dir, DOC, env={"HANDOFF_OS": os_name})
 
     assert result.returncode == 0
     assert result.stdout.splitlines() == [DOC, *expected]
 
 
-def test_resolves_relative_path(bin_dir, tmp_path):
-    result = run(bin_dir, "notes.md", cwd=tmp_path, HANDOFF_OS="Plan9")
+def test_resolves_relative_path(bin_dir: Path, tmp_path: Path) -> None:
+    result = run(bin_dir, "notes.md", cwd=tmp_path, env={"HANDOFF_OS": "Plan9"})
 
     assert result.stdout.splitlines()[0] == f"{tmp_path}/notes.md"
 
 
-def test_requires_doc_path(bin_dir):
+def test_requires_doc_path(bin_dir: Path) -> None:
     result = run(bin_dir)
 
     assert result.returncode != 0
     assert "usage: open-zed.sh <DOC_PATH>" in result.stderr
 
 
-def test_url_encodes_multibyte_as_utf8_bytes():
+def test_url_encodes_multibyte_as_utf8_bytes() -> None:
     result = run_bash(SCRIPT, 'zed_url "/tmp/é~a_b-c.md"')
 
     assert result.stdout == (

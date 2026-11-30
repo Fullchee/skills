@@ -8,9 +8,11 @@ from tests.script_loader import REPO, load_script
 SCRIPT = "skills/plan/todo/scripts/issue.py"
 issue = load_script(SCRIPT)
 
+GhFake = tuple[list[tuple[str, ...]], dict[tuple[str, ...], str]]
+
 
 @pytest.fixture
-def gh(monkeypatch):
+def gh(monkeypatch: pytest.MonkeyPatch) -> GhFake:
     """Replace gh: answers maps an argv prefix to its output; every call is logged."""
     calls: list[tuple[str, ...]] = []
     answers: dict[tuple[str, ...], str] = {}
@@ -34,7 +36,7 @@ def gh(monkeypatch):
         ("[]", "NEEDS_TRIAGE=no\n"),
     ],
 )
-def test_labels(gh, capsys, labels_json, expected):
+def test_labels(gh: GhFake, capsys: pytest.CaptureFixture[str], labels_json: str, expected: str) -> None:
     calls, answers = gh
     answers[("label", "list")] = labels_json
 
@@ -43,7 +45,7 @@ def test_labels(gh, capsys, labels_json, expected):
     assert calls == [("label", "list", "--limit", "1000", "--json", "name")]
 
 
-def test_block_posts_blocker_database_id(gh, capsys):
+def test_block_posts_blocker_database_id(gh: GhFake, capsys: pytest.CaptureFixture[str]) -> None:
     calls, answers = gh
     answers[("repo", "view")] = "Fullchee/skills"
     answers[("api", "repos/Fullchee/skills/issues/7")] = "123456"
@@ -60,7 +62,7 @@ def test_block_posts_blocker_database_id(gh, capsys):
     )
 
 
-def test_gh_failure_exits_1(monkeypatch, capsys):
+def test_gh_failure_exits_1(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     def failing_run(*args: str) -> str:
         raise subprocess.CalledProcessError(1, ["gh", *args], stderr="HTTP 404: Not Found\n")
 
@@ -72,10 +74,10 @@ def test_gh_failure_exits_1(monkeypatch, capsys):
     )
 
 
-def test_run_calls_gh(monkeypatch):
-    seen = {}
+def test_run_calls_gh(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: dict[str, list[str]] = {}
 
-    def fake_subprocess_run(cmd, **kwargs):
+    def fake_subprocess_run(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
         seen["cmd"] = cmd
         return subprocess.CompletedProcess(cmd, 0, stdout="out\n")
 
@@ -85,7 +87,7 @@ def test_run_calls_gh(monkeypatch):
     assert seen["cmd"] == ["gh", "label", "list"]
 
 
-def test_requires_a_command():
+def test_requires_a_command() -> None:
     result = subprocess.run([sys.executable, str(REPO / SCRIPT)], check=False, capture_output=True, text=True)
 
     assert result.returncode == 2
