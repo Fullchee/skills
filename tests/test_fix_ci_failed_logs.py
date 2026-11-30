@@ -169,7 +169,7 @@ def test_actions_step(log: str, index: int | None, step: str | None) -> None:
 
 def test_project_id_is_cached_per_number(fake: Callable[[Table], FakeRun]) -> None:
     f = fake({PROJECT: ok("proj\n")})
-    cache: dict[str, str] = {}
+    cache: dict[str, tuple[str | None, str | None]] = {}
     assert fl.project_id("123456", cache) == ("proj", None)
     assert fl.project_id("123456", cache) == ("proj", None)
     assert f.calls == [PROJECT]

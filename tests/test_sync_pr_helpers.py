@@ -36,6 +36,7 @@ def test_plan_path(branch: str, expected: tuple[str, str] | None) -> None:
     [
         ("[DEV-4903] ci(update-changelog): Don't post changelog to Slack", None, []),
         ("[DEV-1] fix: Handle empty input", "DEV-1", []),
+        ("[DEV-1] fix: Handle empty input", "", []),
         ("[DEV-1] fix: Handle empty input", "DEV-2", ["ticket is DEV-1, expected DEV-2"]),
         ("[DEV-1] feature(x): Add it", None, ["type 'feature' must be one of"]),
         ("DEV-1 fix: Add it.", None, ["must look like", "must not end with a period"]),

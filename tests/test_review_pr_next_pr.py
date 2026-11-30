@@ -7,13 +7,13 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from tests.conftest import Calls
 from tests.script_loader import REPO, load_script
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Sequence
     from pathlib import Path
-    from types import ModuleType
+
+    from tests.conftest import FakeRunState, MakeFakeRun, Responses
 
 SCRIPT = "skills/review/review-pr/scripts/next_pr.py"
 np = load_script(SCRIPT)
@@ -21,18 +21,13 @@ NOW = datetime(2026, 11, 29, 12, 0, tzinfo=UTC)
 WINDOW = np.Window(now=NOW, quiet=timedelta(minutes=15), stale=timedelta(minutes=120))
 ORCA = json.dumps({"result": {"repos": [{"path": "/src/app"}, {"path": "/src/notgit"}, {"path": "/src/gitlab"}]}})
 
-type Responses = dict[str, tuple[int, str]]
-type FakeRun = tuple[Responses, Calls]
-
 
 def iso(minutes_ago: int) -> str:
     return (NOW - timedelta(minutes=minutes_ago)).isoformat().replace("+00:00", "Z")
 
 
 @pytest.fixture
-def fake_run(
-    make_fake_run: Callable[[ModuleType], FakeRun], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> FakeRun:
+def fake_run(make_fake_run: MakeFakeRun, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FakeRunState:
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
     return make_fake_run(np.rh)
 
@@ -69,7 +64,7 @@ def status(state: str, minutes_ago: int, context: str = "agent-review") -> dict[
     return {"context": context, "state": state, "updated_at": iso(minutes_ago)}
 
 
-def test_picks_least_recently_updated_pr_in_a_local_repo(fake_run: FakeRun) -> None:
+def test_picks_least_recently_updated_pr_in_a_local_repo(fake_run: FakeRunState) -> None:
     responses, calls = fake_run
     stub_world(
         responses,
@@ -96,7 +91,7 @@ def test_picks_least_recently_updated_pr_in_a_local_repo(fake_run: FakeRun) -> N
     [(5, []), (30, [status("success", 20)]), (30, [status("failure", 20)]), (180, [status("pending", 20)])],
     ids=["still-pushing", "reviewed-clean", "reviewed-failed", "review-running"],
 )
-def test_skips_pr(fake_run: FakeRun, commit_age: int, statuses: list[dict[str, str]]) -> None:
+def test_skips_pr(fake_run: FakeRunState, commit_age: int, statuses: list[dict[str, str]]) -> None:
     stub_world(fake_run[0], [pr(1, "2026-11-29T09:00:00Z")], commit_age=commit_age, statuses=statuses)
     assert np.next_pr(WINDOW) is None
 
@@ -110,7 +105,7 @@ def test_skips_pr(fake_run: FakeRun, commit_age: int, statuses: list[dict[str, s
     ],
     ids=["crashed-run", "only-other-checks", "head-beyond-100-commits"],
 )
-def test_picks_pr(fake_run: FakeRun, statuses: list[dict[str, str]], commits: list[dict[str, str]] | None) -> None:
+def test_picks_pr(fake_run: FakeRunState, statuses: list[dict[str, str]], commits: list[dict[str, str]] | None) -> None:
     responses, _ = fake_run
     stub_world(responses, [pr(1, "2026-11-29T09:00:00Z")], statuses=statuses)
     if commits is not None:
@@ -118,13 +113,15 @@ def test_picks_pr(fake_run: FakeRun, statuses: list[dict[str, str]], commits: li
     assert np.next_pr(WINDOW)["number"] == 1
 
 
-def test_skips_head_the_ledger_recorded(fake_run: FakeRun) -> None:
+def test_skips_head_the_ledger_recorded(fake_run: FakeRunState) -> None:
     stub_world(fake_run[0], [pr(1, "2026-11-29T09:00:00Z")])
     np.rh.record_ledger(repo="Acme/App", number=1, head="abc", findings=[])
     assert np.next_pr(WINDOW) is None
 
 
-def test_failing_account_is_skipped_and_logins_deduped(fake_run: FakeRun, capsys: pytest.CaptureFixture[str]) -> None:
+def test_failing_account_is_skipped_and_logins_deduped(
+    fake_run: FakeRunState, capsys: pytest.CaptureFixture[str]
+) -> None:
     responses, calls = fake_run
     stub_world(responses, [pr(1, "2026-11-29T09:00:00Z")], logins=("broken", "me", "me"))
     assert np.next_pr(WINDOW)["account"] == "me"
@@ -132,18 +129,18 @@ def test_failing_account_is_skipped_and_logins_deduped(fake_run: FakeRun, capsys
     assert sum(cmd[:2] == ["gh", "search"] for cmd in calls) == 1
 
 
-def test_missing_orca_stops_loudly(fake_run: FakeRun) -> None:
+def test_missing_orca_stops_loudly(fake_run: FakeRunState) -> None:
     with pytest.raises(SystemExit, match="orca repo list --json failed"):
         np.next_pr(WINDOW)
 
 
-def test_main_prints_pr(fake_run: FakeRun, capsys: pytest.CaptureFixture[str]) -> None:
+def test_main_prints_pr(fake_run: FakeRunState, capsys: pytest.CaptureFixture[str]) -> None:
     stub_world(fake_run[0], [pr(1, "2026-11-29T09:00:00Z")], commit_age=60 * 24 * 365)
     assert np.main([]) == 0
     assert json.loads(capsys.readouterr().out)["number"] == 1
 
 
-def test_main_exits_1_when_none(fake_run: FakeRun, capsys: pytest.CaptureFixture[str]) -> None:
+def test_main_exits_1_when_none(fake_run: FakeRunState, capsys: pytest.CaptureFixture[str]) -> None:
     stub_world(fake_run[0], [])
     assert np.main([]) == 1
     assert capsys.readouterr().out == ""

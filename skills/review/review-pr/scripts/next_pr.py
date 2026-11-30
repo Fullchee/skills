@@ -90,20 +90,16 @@ def checkout_paths_by_repo() -> dict[str, str]:
     return paths
 
 
-def parse_time(value: str) -> datetime:
-    return datetime.fromisoformat(value)
-
-
 def needs_review(status: rh.CommitStatus | None, *, window: Window) -> bool:
     return status is None or (
-        status["state"] == "pending" and window.now - parse_time(status["updated_at"]) > window.stale
+        status["state"] == "pending" and window.now - datetime.fromisoformat(status["updated_at"]) > window.stale
     )
 
 
 def is_quiet(view: PullRequestView, *, window: Window) -> bool:
     # gh returns at most 100 commits; a head beyond them is from a long-lived PR, so treat it as quiet.
     committed = next((c["committedDate"] for c in view["commits"] if c["oid"] == view["headRefOid"]), None)
-    return committed is None or window.now - parse_time(committed) >= window.quiet
+    return committed is None or window.now - datetime.fromisoformat(committed) >= window.quiet
 
 
 def candidates(*, account: str, paths: dict[str, str], window: Window) -> list[Candidate]:

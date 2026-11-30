@@ -67,7 +67,7 @@ def title_problems(title: str, ticket: str | None = None) -> list[str]:
     else:
         if match["type"] not in TYPES:
             problems.append(f"type '{match['type']}' must be one of: {', '.join(TYPES)}")
-        if ticket is not None and match["ticket"] != ticket:
+        if ticket and match["ticket"] != ticket:
             problems.append(f"ticket is {match['ticket']}, expected {ticket}")
     if len(title) >= MAX_TITLE:
         problems.append(f"is {len(title)} chars, must be under {MAX_TITLE}")

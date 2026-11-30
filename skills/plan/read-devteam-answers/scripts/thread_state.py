@@ -32,7 +32,7 @@ import subprocess
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Required, TypedDict, Unpack, cast
+from typing import Any, cast
 
 STATE_DIR = Path.home() / ".local/state/devteam-threads"
 READ_FIELDS = "ts,user,text,reply_count"
@@ -44,13 +44,6 @@ EXIT_NONE = 4
 
 class BadLinkError(ValueError):
     pass
-
-
-class StateIds(TypedDict, total=False):
-    channel_id: Required[str]
-    thread_ts: str
-    permalink: str
-    draft_id: str
 
 
 def run(cmd: list[str]) -> str:
@@ -82,10 +75,20 @@ def question_matches(question: str, first_line: str) -> bool:
     return bool(q) and bool(line) and (q in line or line in q)
 
 
-def new_state(question: str, links: dict[str, Any], **ids: Unpack[StateIds]) -> dict[str, Any]:
+def new_state(  # noqa: PLR0913 -- one argument per state-file field
+    *,
+    channel_id: str,
+    question: str,
+    links: dict[str, Any],
+    thread_ts: str = "",
+    permalink: str = "",
+    draft_id: str = "",
+) -> dict[str, Any]:
     return {
-        **dict.fromkeys(("thread_ts", "permalink", "draft_id"), ""),
-        **ids,
+        "channel_id": channel_id,
+        "thread_ts": thread_ts,
+        "permalink": permalink,
+        "draft_id": draft_id,
         "question": question,
         "links": links,
         "last_ts": "",
@@ -198,7 +201,7 @@ def read_new(state: dict[str, Any]) -> dict[str, Any]:
 def thread_first_line(channel: str, thread_ts: str) -> str:
     page = read_page(channel, thread_ts, "", ["--limit=1"])
     messages = page.get("messages", [])
-    text = str(messages[0].get("text", "")) if messages else ""
+    text = str(messages[0].get("text") or "") if messages else ""
     return text.splitlines()[0] if text else ""
 
 
@@ -212,7 +215,7 @@ def several(files: list[Path]) -> tuple[int, str]:
     return EXIT_SEVERAL, json.dumps(listing, indent=2, ensure_ascii=False)
 
 
-def find_only(state_dir: Path) -> tuple[int, str]:
+def find_without_permalink(state_dir: Path) -> tuple[int, str]:
     files = sorted(state_dir.glob("*.json")) if state_dir.is_dir() else []
     if len(files) == 1:
         return 0, f"STATE_FILE={files[0]}"
@@ -223,7 +226,7 @@ def find_only(state_dir: Path) -> tuple[int, str]:
 
 def find(state_dir: Path, permalink: str, first_line: str) -> tuple[int, str]:
     if not permalink:
-        return find_only(state_dir)
+        return find_without_permalink(state_dir)
     channel, thread_ts = parse_permalink(permalink)
     exact = state_dir / f"{channel}-{thread_ts}.json"
     if exact.exists():
@@ -257,7 +260,9 @@ def cmd_create(args: argparse.Namespace) -> int:
     links = {"tickets": args.ticket, "epics": args.epic, "prds": args.prd}
     if args.permalink:
         channel, thread_ts = parse_permalink(args.permalink)
-        state = new_state(args.question, links, channel_id=channel, thread_ts=thread_ts, permalink=args.permalink)
+        state = new_state(
+            channel_id=channel, question=args.question, links=links, thread_ts=thread_ts, permalink=args.permalink
+        )
     else:
         channel, draft_id = args.channel, args.draft_id
         if args.draft_json:
@@ -266,7 +271,7 @@ def cmd_create(args: argparse.Namespace) -> int:
         if not channel or not draft_id:
             print("error: give --permalink, --channel and --draft-id, or --draft-json -", file=sys.stderr)
             return 1
-        state = new_state(args.question, links, channel_id=channel, draft_id=draft_id)
+        state = new_state(channel_id=channel, question=args.question, links=links, draft_id=draft_id)
     path = args.state_dir / state_name(state)
     if path.exists():
         print(f"error: {path} exists", file=sys.stderr)

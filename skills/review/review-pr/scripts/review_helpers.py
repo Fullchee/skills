@@ -49,7 +49,7 @@ HUNK_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 
 
 def run(cmd: list[str], *, cwd: str | None = None, token: str | None = None) -> tuple[int, str]:
-    env = {**os.environ, "GH_TOKEN": token} if token is not None else None
+    env = {**os.environ, "GH_TOKEN": token} if token else None
     proc = subprocess.run(cmd, check=False, capture_output=True, text=True, cwd=cwd, env=env)
     return proc.returncode, proc.stdout.strip()
 
@@ -78,7 +78,7 @@ def source_comment(owner: str, repo: str, number: str, frag: str) -> dict[str, A
 
 
 def pr_for_branch(branch: str | None) -> dict[str, Any] | None:
-    cmd = ["gh", "pr", "view", *([branch] if branch is not None else []), "--json", "number,state,url"]
+    cmd = ["gh", "pr", "view", *([branch] if branch else []), "--json", "number,state,url"]
     code, out = run(cmd)
     if code != 0:
         return None
@@ -107,7 +107,6 @@ def is_branch(name: str) -> bool:
 
 
 def classify_one(arg: str) -> dict[str, Any] | None:
-    """Classify a lone argument; None when it is neither a PR, a branch nor `local`."""
     if arg == "local":
         return {"kind": "local"}
     if arg.isdigit():
@@ -235,7 +234,7 @@ def pr_gate(*, number: int, repo: str | None) -> dict[str, object]:
                 "pr",
                 "view",
                 str(number),
-                *(["-R", repo] if repo is not None else []),
+                *(["-R", repo] if repo else []),
                 "--json",
                 "author,isDraft,headRefOid,headRefName,url",
             ]
@@ -260,7 +259,7 @@ def set_status(*, repo: str, sha: str, state: str, description: str, target_url:
         f"state={state}",
         f"context={STATUS_CONTEXT}",
         f"description={description}",
-        *([f"target_url={target_url}"] if target_url is not None else []),
+        *([f"target_url={target_url}"] if target_url else []),
     ]
     gh_json(["api", f"repos/{repo}/statuses/{sha}", *(arg for field in fields for arg in ("-f", field))])
 

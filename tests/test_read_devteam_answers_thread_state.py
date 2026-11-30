@@ -60,7 +60,7 @@ def cli(
 
 def draft_file(tmp_path: Path, draft_id: str, question: str) -> Path:
     path = tmp_path / f"C0DEV-draft-{draft_id}.json"
-    ts.dump(path, ts.new_state(question, {}, channel_id="C0DEV", draft_id=draft_id))
+    ts.dump(path, ts.new_state(channel_id="C0DEV", question=question, links={}, draft_id=draft_id))
     return path
 
 
@@ -139,6 +139,7 @@ def test_create_draft_from_slackcli_json(
     saved = ts.load(path)
     assert saved["links"] == {"tickets": ["DEV-1"], "epics": [], "prds": ["https://wiki/1"]}
     assert (saved["thread_ts"], saved["draft_id"]) == ("", "Dr1")
+    assert next(iter(saved)) == "channel_id"
 
 
 def test_create_from_permalink_then_exists_errors(
@@ -217,9 +218,14 @@ def test_find_draft_no_or_many_matches(
 
 @pytest.mark.parametrize(
     ("messages", "line"),
-    [([{"ts": "1", "text": "Should B?\nmore"}], "Should B?"), ([{"ts": "1"}], ""), ([], "")],
+    [
+        ([{"ts": "1", "text": "Should B?\nmore"}], "Should B?"),
+        ([{"ts": "1"}], ""),
+        ([{"ts": "1", "text": None}], ""),
+        ([], ""),
+    ],
 )
-def test_thread_first_line_fetches_parent(slack: Slack, messages: list[dict[str, str]], line: str) -> None:
+def test_thread_first_line_fetches_parent(slack: Slack, messages: list[dict[str, str | None]], line: str) -> None:
     calls, replies = slack
     replies.append({"messages": messages})
     assert ts.thread_first_line("C0DEV", "1712345678.123456") == line

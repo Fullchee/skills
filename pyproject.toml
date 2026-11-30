@@ -49,3 +49,5 @@ allowed-confusables = ["➕", "➖"]  # emoji markers in the plugin-sync prompts
 
 [tool.ty.rules]
 all = "error"
+# CLI flags, env vars and gh output use "" and None alike for "not given"
+truthiness-test-of-none-union = "ignore"

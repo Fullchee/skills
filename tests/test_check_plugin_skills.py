@@ -5,7 +5,7 @@ import json
 import shutil
 import subprocess
 from pathlib import Path
-from typing import TYPE_CHECKING, NoReturn, NotRequired, TypedDict, cast, override
+from typing import TYPE_CHECKING, NoReturn, cast, override
 
 import pytest
 from typer.testing import CliRunner, Result
@@ -15,21 +15,12 @@ from tests.script_loader import load_script
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from scripts.check_plugin_skills import Marketplace
+
 mod = load_script("scripts/check_plugin_skills.py")
 
 FIXTURES = Path(__file__).parent / "fixtures" / "check_plugin_skills"
 runner = CliRunner()
-
-
-class Plugin(TypedDict):
-    name: str
-    skills: list[str]
-    source: NotRequired[str]
-    description: NotRequired[str]
-
-
-class Marketplace(TypedDict):
-    plugins: list[Plugin]
 
 
 # ---------------------------------------------------------------- helpers --
@@ -283,8 +274,14 @@ class FakeClaude:
         self.behaviour = behaviour
         self.input = ""
 
-    def __call__(self, cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
-        self.input = str(kwargs["input"])
+    def __call__(
+        self,
+        cmd: list[str],
+        *,
+        input: str,  # noqa: A002 -- mirrors subprocess.run's keyword
+        **_kwargs: object,
+    ) -> subprocess.CompletedProcess[str]:
+        self.input = input
         if isinstance(self.behaviour, BaseException):
             raise self.behaviour
         return subprocess.CompletedProcess(cmd, self.behaviour[0], stdout=self.behaviour[1])
@@ -387,10 +384,12 @@ def test_documented_dedupes_and_ignores_other_links() -> None:
 
 def _plugins() -> Marketplace:
     return {
+        "name": "fullchee",
+        "owner": {"name": "Fullchee Zhang"},
         "plugins": [
             {"name": "plan", "skills": ["./skills/plan/b", "./skills/plan/d"]},
             {"name": "ship", "skills": []},
-        ]
+        ],
     }
 
 
@@ -834,6 +833,18 @@ def test_interactive_delete_last_skill_in_group(
     assert "fix-ci" not in repo.readme
     assert tty.questions[-1] == 'Plugin "review" has no skills left. Drop the plugin entry too?'
     assert tty.answers == []
+
+
+def test_interactive_drop_empty_group_is_saved(repo: Repo, monkeypatch: pytest.MonkeyPatch) -> None:
+    data = repo.plugin
+    data["plugins"].append({"name": "ship", "skills": []})
+    repo.set_plugin(data)
+    _add_repro(repo)
+    use_tty(monkeypatch, FakeTty([False, True]))
+
+    invoke()
+
+    assert repo.skills_of("ship") is None
 
 
 @pytest.mark.parametrize(

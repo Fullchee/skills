@@ -131,11 +131,14 @@ def new_entry(check: dict[str, Any], kind: str) -> dict[str, Any]:
     }
 
 
+type ProjectCache = dict[str, tuple[str | None, str | None]]
+
+
 def gcloud_logged_in() -> bool:
     return run(["gcloud", "auth", "print-access-token"]).returncode == 0
 
 
-def project_id(number: str, cache: dict[str, tuple[str | None, str | None]]) -> tuple[str | None, str | None]:
+def project_id(number: str, cache: ProjectCache) -> tuple[str | None, str | None]:
     """Return (project id, error); `gcloud builds` rejects a numeric project."""
     if number not in cache:
         r = run(["gcloud", "projects", "describe", number, "--format=value(projectId)"])
@@ -149,9 +152,7 @@ def save_log(out_dir: Path, name: str, log: str) -> str:
     return str(path)
 
 
-def fetch_cloud_build(
-    entry: dict[str, Any], ids: dict[str, Any], out_dir: Path, cache: dict[str, tuple[str | None, str | None]]
-) -> None:
+def fetch_cloud_build(entry: dict[str, Any], ids: dict[str, Any], out_dir: Path, cache: ProjectCache) -> None:
     build_id = ids["build_id"]
     project, err = project_id(ids["project_number"], cache)
     if err is not None:
@@ -210,7 +211,7 @@ def collect(pr: str | None, out_dir: Path) -> tuple[dict[str, Any], int]:
         return {"status": "gcloud_auth_required", "message": AUTH_MESSAGE}, EXIT_AUTH
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    cache: dict[str, tuple[str | None, str | None]] = {}
+    cache: ProjectCache = {}
     entries = []
     for check, ids in targets:
         entry = new_entry(check, ids["kind"])
@@ -225,8 +226,7 @@ def collect(pr: str | None, out_dir: Path) -> tuple[dict[str, Any], int]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("pr", nargs="?", help="PR number or URL (default: this branch's PR)")
-    # read $TMPDIR on each call: tempfile.gettempdir() caches its first answer
-    tmp = os.environ.get("TMPDIR") or "/tmp"  # noqa: S108 -- the user's own temp dir, not a shared file name
+    tmp = os.environ.get("TMPDIR") or "/tmp"  # noqa: S108 -- matches the documented ${TMPDIR:-/tmp} default
     parser.add_argument("--out-dir", type=Path, default=Path(tmp))
     args = parser.parse_args(argv)
     result, code = collect(args.pr, args.out_dir)

@@ -102,9 +102,10 @@ def test_parse_url_rejects(url: str) -> None:
         threads.parse_url(url)
 
 
-def test_resolve_target_from_branch(gh: InstallGh) -> None:
+@pytest.mark.parametrize("url", [None, ""])
+def test_resolve_target_from_branch(gh: InstallGh, url: str | None) -> None:
     gh({"pr view": json.dumps({"number": 7, "url": PR_URL})})
-    assert threads.resolve_target(None)["number"] == 7
+    assert threads.resolve_target(url)["number"] == 7
 
 
 def test_resolve_target_no_pr(gh: InstallGh) -> None:

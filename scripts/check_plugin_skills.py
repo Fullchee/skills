@@ -17,7 +17,7 @@ import os
 import re
 import subprocess
 from pathlib import Path
-from typing import Annotated, Any, NamedTuple, TextIO
+from typing import Annotated, NamedTuple, NotRequired, TextIO, TypedDict, cast
 
 import typer
 
@@ -34,6 +34,24 @@ SEPARATOR_LINE = "| --- | --- | --- |"
 BLURB_CELL = 2  # README columns: skill link, group, "What it does"
 ROW_LINK_RE = re.compile(r"\]\(\.(/skills/[^)]*)/SKILL\.md\)")
 SENTENCE_RE = re.compile(r"([.!?]) +[A-Z].*", re.DOTALL)
+
+
+class Plugin(TypedDict):
+    name: str
+    skills: list[str]
+    source: NotRequired[str]
+    description: NotRequired[str]
+
+
+class Owner(TypedDict):
+    name: str
+    url: NotRequired[str]
+
+
+class Marketplace(TypedDict):
+    name: str
+    owner: Owner
+    plugins: list[Plugin]
 
 
 # --------------------------------------------------------------- tty I/O --
@@ -98,9 +116,7 @@ def skill_field(skill_path: str, key: str) -> str:
         if line == "---":
             break
         if line.startswith(prefix):
-            value = line[len(prefix) :].lstrip(" ")
-            value = value.removeprefix('"')
-            return value.removesuffix('"')
+            return line.removeprefix(prefix).lstrip(" ").removeprefix('"').removesuffix('"')
     return ""
 
 
@@ -172,7 +188,7 @@ def on_disk() -> list[str]:
     return sorted(f"./{d.as_posix()}" for d in dirs if not git_check_ignore(d))
 
 
-def declared(plugin_data: dict[str, Any]) -> list[str]:
+def declared(plugin_data: Marketplace) -> list[str]:
     skills = [s for p in plugin_data["plugins"] for s in p["skills"]]
     return sorted(skills)
 
@@ -184,15 +200,15 @@ def documented(readme_text: str) -> list[str]:
 # ------------------------------------------------------- marketplace writes --
 
 
-def plugin_has_group(plugin_data: dict[str, Any], group: str) -> bool:
+def plugin_has_group(plugin_data: Marketplace, group: str) -> bool:
     return any(p["name"] == group for p in plugin_data["plugins"])
 
 
-def plugin_add_group(plugin_data: dict[str, Any], group: str, desc: str) -> None:
+def plugin_add_group(plugin_data: Marketplace, group: str, desc: str) -> None:
     plugin_data["plugins"].append({"name": group, "source": "./", "description": desc, "skills": []})
 
 
-def plugin_add_skill(plugin_data: dict[str, Any], path: str) -> None:
+def plugin_add_skill(plugin_data: Marketplace, path: str) -> None:
     group = group_of(path)
     for p in plugin_data["plugins"]:
         if p["name"] == group:
@@ -202,20 +218,20 @@ def plugin_add_skill(plugin_data: dict[str, Any], path: str) -> None:
             break
 
 
-def plugin_del_skill(plugin_data: dict[str, Any], path: str) -> None:
+def plugin_del_skill(plugin_data: Marketplace, path: str) -> None:
     for p in plugin_data["plugins"]:
         p["skills"] = [s for s in p["skills"] if s != path]
 
 
-def plugin_empty_groups(plugin_data: dict[str, Any]) -> list[str]:
+def plugin_empty_groups(plugin_data: Marketplace) -> list[str]:
     return [p["name"] for p in plugin_data["plugins"] if not p["skills"]]
 
 
-def plugin_del_group(plugin_data: dict[str, Any], group: str) -> None:
+def plugin_del_group(plugin_data: Marketplace, group: str) -> None:
     plugin_data["plugins"] = [p for p in plugin_data["plugins"] if p["name"] != group]
 
 
-def write_plugin(plugin_data: dict[str, Any]) -> None:
+def write_plugin(plugin_data: Marketplace) -> None:
     PLUGIN_PATH.write_text(json.dumps(plugin_data, indent=2, ensure_ascii=False) + "\n")
 
 
@@ -346,7 +362,7 @@ class _Drift(NamedTuple):
     missing_readme: list[str]
 
 
-def _find_drift(plugin_data: dict[str, Any], readme_text: str) -> _Drift:
+def _find_drift(plugin_data: Marketplace, readme_text: str) -> _Drift:
     disk = set(on_disk())
     plugin, readme = set(declared(plugin_data)), set(documented(readme_text))
     adds, dels, renames = detect_renames(sorted((disk - plugin) | (disk - readme)), sorted((plugin | readme) - disk))
@@ -373,7 +389,7 @@ def _prompt_tty(*, check: bool, fix: bool) -> Tty | None:
 class _Sync:
     """Applies the fixes the user confirms; `declined` records any they turn down."""
 
-    def __init__(self, tty: Tty, plugin_data: dict[str, Any], readme_text: str) -> None:
+    def __init__(self, tty: Tty, plugin_data: Marketplace, readme_text: str) -> None:
         self.tty = tty
         self.plugin_data = plugin_data
         self.readme_text = readme_text
@@ -382,9 +398,11 @@ class _Sync:
         self.changed = False
         self.declined = False
 
-    def _ensure_group(self, group: str, label: str) -> None:
+    def _ensure_group(self, group: str, label: str, *, announce: bool = False) -> None:
         if plugin_has_group(self.plugin_data, group):
             return
+        if announce:
+            self.tty.say(f'   "{group}" is a new plugin group.')
         desc = self.tty.ask_with_default(label, default_plugin_desc(group, self.owner_name))
         plugin_add_group(self.plugin_data, group, desc)
         self.readme_text = readme_add_install(self.readme_text, group, self.market)
@@ -414,9 +432,7 @@ class _Sync:
             if not self.tty.confirm("   Add it to marketplace.json and README.md?"):
                 self.declined = True
                 continue
-            if not plugin_has_group(self.plugin_data, group):
-                self.tty.say(f'   "{group}" is a new plugin group.')
-                self._ensure_group(group, f'Description for the "{group}" plugin:')
+            self._ensure_group(group, f'Description for the "{group}" plugin:', announce=True)
             if path in drift.missing_plugin:
                 plugin_add_skill(self.plugin_data, path)
             if path in drift.missing_readme:
@@ -444,6 +460,7 @@ class _Sync:
                 self.declined = True
                 continue
             plugin_del_group(self.plugin_data, group)
+            self.changed = True
             self.readme_text = readme_del_install(self.readme_text, group, self.market)
 
     def write_and_stage(self) -> None:
@@ -469,7 +486,7 @@ def main(
     ).stdout.strip()
     os.chdir(repo_root)
 
-    plugin_data = json.loads(PLUGIN_PATH.read_text())
+    plugin_data = cast("Marketplace", json.loads(PLUGIN_PATH.read_text()))
     readme_text = README_PATH.read_text()
     drift = _find_drift(plugin_data, readme_text)
 
