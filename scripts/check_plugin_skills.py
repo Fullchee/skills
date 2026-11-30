@@ -16,6 +16,7 @@ import os
 import re
 import subprocess
 from pathlib import Path
+from typing import Any
 
 import typer
 
@@ -165,7 +166,7 @@ def on_disk() -> list[str]:
     return sorted(f"./{d.as_posix()}" for d in dirs if not git_check_ignore(d))
 
 
-def declared(plugin_data: dict) -> list[str]:
+def declared(plugin_data: dict[str, Any]) -> list[str]:
     skills = [s for p in plugin_data["plugins"] for s in p["skills"]]
     return sorted(skills)
 
@@ -177,15 +178,15 @@ def documented(readme_text: str) -> list[str]:
 # ------------------------------------------------------- marketplace writes --
 
 
-def plugin_has_group(plugin_data: dict, group: str) -> bool:
+def plugin_has_group(plugin_data: dict[str, Any], group: str) -> bool:
     return any(p["name"] == group for p in plugin_data["plugins"])
 
 
-def plugin_add_group(plugin_data: dict, group: str, desc: str) -> None:
+def plugin_add_group(plugin_data: dict[str, Any], group: str, desc: str) -> None:
     plugin_data["plugins"].append({"name": group, "source": "./", "description": desc, "skills": []})
 
 
-def plugin_add_skill(plugin_data: dict, path: str) -> None:
+def plugin_add_skill(plugin_data: dict[str, Any], path: str) -> None:
     group = group_of(path)
     for p in plugin_data["plugins"]:
         if p["name"] == group:
@@ -195,20 +196,20 @@ def plugin_add_skill(plugin_data: dict, path: str) -> None:
             break
 
 
-def plugin_del_skill(plugin_data: dict, path: str) -> None:
+def plugin_del_skill(plugin_data: dict[str, Any], path: str) -> None:
     for p in plugin_data["plugins"]:
         p["skills"] = [s for s in p["skills"] if s != path]
 
 
-def plugin_empty_groups(plugin_data: dict) -> list[str]:
+def plugin_empty_groups(plugin_data: dict[str, Any]) -> list[str]:
     return [p["name"] for p in plugin_data["plugins"] if not p["skills"]]
 
 
-def plugin_del_group(plugin_data: dict, group: str) -> None:
+def plugin_del_group(plugin_data: dict[str, Any], group: str) -> None:
     plugin_data["plugins"] = [p for p in plugin_data["plugins"] if p["name"] != group]
 
 
-def write_plugin(plugin_data: dict) -> None:
+def write_plugin(plugin_data: dict[str, Any]) -> None:
     PLUGIN_PATH.write_text(json.dumps(plugin_data, indent=2, ensure_ascii=False) + "\n")
 
 
@@ -460,7 +461,7 @@ def main(
     if changed:
         write_plugin(plugin_data)
         README_PATH.write_text(readme_text)
-        if os.environ.get("LEFTHOOK") or os.environ.get("GIT_INDEX_FILE"):
+        if os.environ.get("LEFTHOOK", "") or os.environ.get("GIT_INDEX_FILE", ""):
             subprocess.run(["git", "add", str(PLUGIN_PATH), str(README_PATH)], check=True)
             tty.say(f"\U0001f4dd Staged {PLUGIN_PATH} and {README_PATH}.")
 

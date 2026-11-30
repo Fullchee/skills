@@ -37,7 +37,7 @@ import os
 import re
 import subprocess
 import sys
-from typing import TypedDict, cast
+from typing import Any, TypedDict, cast
 
 TICKET_RE = re.compile(r"[A-Z]+-[0-9]+")
 PR_URL_RE = re.compile(
@@ -48,7 +48,7 @@ HUNK_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 
 
 def run(cmd: list[str], *, cwd: str | None = None, token: str | None = None) -> tuple[int, str]:
-    env = {**os.environ, "GH_TOKEN": token} if token else None
+    env = {**os.environ, "GH_TOKEN": token} if token is not None else None
     proc = subprocess.run(cmd, check=False, capture_output=True, text=True, cwd=cwd, env=env)
     return proc.returncode, proc.stdout.strip()
 
@@ -64,7 +64,7 @@ def comment_endpoint(owner: str, repo: str, number: str, frag: str) -> str:
     }[kind]
 
 
-def source_comment(owner: str, repo: str, number: str, frag: str) -> dict | None:
+def source_comment(owner: str, repo: str, number: str, frag: str) -> dict[str, Any] | None:
     """The comment behind a PR comment URL, or None if the fetch fails or it is on another PR."""
     code, out = run(["gh", "api", comment_endpoint(owner, repo, number, frag)])
     if code != 0:
@@ -76,8 +76,8 @@ def source_comment(owner: str, repo: str, number: str, frag: str) -> dict | None
     return {"author": (data.get("user") or {}).get("login"), "body": data.get("body") or "", "url": data["html_url"]}
 
 
-def pr_for_branch(branch: str | None) -> dict | None:
-    cmd = ["gh", "pr", "view", *([branch] if branch else []), "--json", "number,state,url"]
+def pr_for_branch(branch: str | None) -> dict[str, Any] | None:
+    cmd = ["gh", "pr", "view", *([branch] if branch is not None else []), "--json", "number,state,url"]
     code, out = run(cmd)
     if code != 0:
         return None
@@ -85,13 +85,15 @@ def pr_for_branch(branch: str | None) -> dict | None:
     return data if data.get("state") == "OPEN" else None
 
 
-def pr_target(number: int, repo: str | None = None, url: str | None = None, comment: dict | None = None) -> dict:
+def pr_target(
+    number: int, repo: str | None = None, url: str | None = None, comment: dict[str, Any] | None = None
+) -> dict[str, Any]:
     return {"kind": "pr", "number": number, "repo": repo, "url": url, "source_comment": comment}
 
 
-def branch_or_pr(branch: str | None) -> dict:
+def branch_or_pr(branch: str | None) -> dict[str, Any]:
     pr = pr_for_branch(branch)
-    if pr:
+    if pr is not None:
         return pr_target(pr["number"], url=pr["url"])
     return {"kind": "current" if branch is None else "branch", "branch": branch}
 
@@ -103,7 +105,7 @@ def is_branch(name: str) -> bool:
     )
 
 
-def classify(args: list[str]) -> dict:
+def classify(args: list[str]) -> dict[str, Any]:
     if not args:
         return branch_or_pr(None)
     if len(args) == 1:
@@ -150,13 +152,13 @@ def added_lines(diff: str) -> dict[str, set[int]]:
     return added
 
 
-def on_changed_lines(findings: list[dict], diff: str) -> list[dict]:
+def on_changed_lines(findings: list[dict[str, Any]], diff: str) -> list[dict[str, Any]]:
     """Keep findings on added lines; a finding with no line is about the whole change, so it stays."""
     added = added_lines(diff)
     return [f for f in findings if f.get("line") is None or int(f["line"]) in added.get(f["file"], set())]
 
 
-def verdict(rows: list[dict]) -> str:
+def verdict(rows: list[dict[str, Any]]) -> str:
     return "Changes needed" if any(str(r.get("severity", "")).lower() == "high" for r in rows) else "Ready to merge"
 
 
@@ -229,7 +231,7 @@ def pr_gate(*, number: int, repo: str | None) -> dict[str, object]:
                 "pr",
                 "view",
                 str(number),
-                *(["-R", repo] if repo else []),
+                *(["-R", repo] if repo is not None else []),
                 "--json",
                 "author,isDraft,headRefOid,headRefName,url",
             ]
@@ -254,7 +256,7 @@ def set_status(*, repo: str, sha: str, state: str, description: str, target_url:
         f"state={state}",
         f"context={STATUS_CONTEXT}",
         f"description={description}",
-        *([f"target_url={target_url}"] if target_url else []),
+        *([f"target_url={target_url}"] if target_url is not None else []),
     ]
     gh_json(["api", f"repos/{repo}/statuses/{sha}", *(arg for field in fields for arg in ("-f", field))])
 
@@ -311,7 +313,7 @@ def record_ledger(*, repo: str, number: int, head: str, findings: list[dict[str,
 
 def read(path: str | None) -> str:
     if path is None:
-        return sys.stdin.read()
+        return cast(str, sys.stdin.read())
     with open(path) as f:
         return f.read()
 

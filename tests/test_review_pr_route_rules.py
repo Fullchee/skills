@@ -1,5 +1,7 @@
 import json
 import subprocess
+from pathlib import Path
+from typing import TypedDict, cast
 
 import pytest
 
@@ -7,6 +9,11 @@ from tests.script_loader import REPO, load_script
 
 SCRIPT = "skills/review/review-pr/scripts/route-rules.py"
 route_rules = load_script(SCRIPT)
+
+
+class Bucket(TypedDict):
+    files: list[str]
+    rules: dict[str, list[str]]
 
 
 @pytest.mark.parametrize(
@@ -22,19 +29,19 @@ route_rules = load_script(SCRIPT)
         pytest.param("**/tests/**", "app/tests/a/test_b.py", True, id="dir_anywhere"),
     ],
 )
-def test_glob_match(pattern, file, expected):
+def test_glob_match(pattern: str, file: str, expected: bool) -> None:
     assert route_rules.glob_match(pattern, file) is expected
 
 
-def route(repo: str | None, *files: str) -> dict:
-    args = ["--repo", repo] if repo else []
+def route(repo: str | None, *files: str) -> dict[str, Bucket]:
+    args = ["--repo", repo] if repo is not None else []
     result = subprocess.run(
         ["python3", str(REPO / SCRIPT), *args], input="\n".join(files), capture_output=True, text=True, check=True
     )
-    return json.loads(result.stdout)
+    return cast("dict[str, Bucket]", json.loads(result.stdout))
 
 
-def test_routes_each_domain_to_its_own_rules():
+def test_routes_each_domain_to_its_own_rules() -> None:
     buckets = route(
         "WatrHub-Django",
         "app/x/services.py",
@@ -81,19 +88,19 @@ def test_routes_each_domain_to_its_own_rules():
     }
 
 
-def test_shell_scripts_get_bash_rules():
+def test_shell_scripts_get_bash_rules() -> None:
     buckets = route(None, "scripts/deploy.sh", "lib/helpers.bash")
 
     assert buckets["general"]["rules"]["rules/bash.md"] == ["scripts/deploy.sh", "lib/helpers.bash"]
 
 
-def test_unknown_repo_gets_generic_rules_only():
+def test_unknown_repo_gets_generic_rules_only() -> None:
     buckets = route("other-repo", "src/reactQuery/useX.tsx")
 
     assert not any(rule.startswith("repos/") for rule in buckets["frontend"]["rules"])
 
 
-def test_rule_without_paths_fails(tmp_path):
+def test_rule_without_paths_fails(tmp_path: Path) -> None:
     (tmp_path / "rules").mkdir()
     (tmp_path / "rules" / "bad.md").write_text("---\ndomain: x\n---\n")
 

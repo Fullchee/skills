@@ -33,6 +33,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any, cast
 
 EXIT_GH_ERROR = 2
 EXIT_AUTH = 3
@@ -55,7 +56,7 @@ def run(cmd: list[str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(cmd, check=False, capture_output=True, text=True)
 
 
-def classify(link: str) -> dict:
+def classify(link: str) -> dict[str, Any]:
     """Return the check kind and the ids its link carries."""
     if "/triggers/edit/" in link:
         return {"kind": "trigger"}
@@ -67,7 +68,7 @@ def classify(link: str) -> dict:
     return {"kind": "unknown"}
 
 
-def failed_checks(checks: list[dict]) -> list[dict]:
+def failed_checks(checks: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [c for c in checks if c.get("state") in FAILED_STATES]
 
 
@@ -99,10 +100,10 @@ def excerpt(log: str) -> tuple[str, int | None]:
     return "\n".join(lines[max(0, i - CONTEXT_BEFORE) : i + CONTEXT_AFTER + 1]), i
 
 
-def failed_build_step(describe: dict) -> str | None:
+def failed_build_step(describe: dict[str, Any]) -> str | None:
     for step in describe.get("steps") or []:
         if step.get("status") in {"FAILURE", "TIMEOUT", "CANCELLED", "INTERNAL_ERROR"}:
-            return step.get("id") or step.get("name")
+            return cast(str | None, step.get("id") or step.get("name"))
     return None
 
 
@@ -115,7 +116,7 @@ def actions_step(log: str, index: int | None) -> str | None:
     return " / ".join(parts[:2]) if len(parts) >= 3 else None
 
 
-def new_entry(check: dict, kind: str) -> dict:
+def new_entry(check: dict[str, Any], kind: str) -> dict[str, Any]:
     return {
         "name": check.get("name"),
         "link": check.get("link"),
@@ -133,7 +134,7 @@ def gcloud_logged_in() -> bool:
     return run(["gcloud", "auth", "print-access-token"]).returncode == 0
 
 
-def project_id(number: str, cache: dict) -> tuple[str | None, str | None]:
+def project_id(number: str, cache: dict[str, tuple[str | None, str | None]]) -> tuple[str | None, str | None]:
     """Return (project id, error); `gcloud builds` rejects a numeric project."""
     if number not in cache:
         r = run(["gcloud", "projects", "describe", number, "--format=value(projectId)"])
@@ -147,7 +148,9 @@ def save_log(out_dir: Path, name: str, log: str) -> str:
     return str(path)
 
 
-def fetch_cloud_build(entry: dict, ids: dict, out_dir: Path, cache: dict) -> None:
+def fetch_cloud_build(
+    entry: dict[str, Any], ids: dict[str, Any], out_dir: Path, cache: dict[str, tuple[str | None, str | None]]
+) -> None:
     build_id = ids["build_id"]
     project, err = project_id(ids["project_number"], cache)
     if err is not None:
@@ -171,7 +174,7 @@ def fetch_cloud_build(entry: dict, ids: dict, out_dir: Path, cache: dict) -> Non
     entry["error_excerpt"], _ = excerpt(r.stdout)
 
 
-def fetch_actions(entry: dict, ids: dict, out_dir: Path) -> None:
+def fetch_actions(entry: dict[str, Any], ids: dict[str, Any], out_dir: Path) -> None:
     if ids["job_id"]:
         cmd, name = ["gh", "run", "view", "--job", ids["job_id"], "--log-failed"], f"job-{ids['job_id']}.log"
     else:
@@ -185,8 +188,8 @@ def fetch_actions(entry: dict, ids: dict, out_dir: Path) -> None:
     entry["failed_step"] = actions_step(r.stdout, index)
 
 
-def collect(pr: str | None, out_dir: Path) -> tuple[dict, int]:
-    r = run(["gh", "pr", "checks", *([pr] if pr else []), "--json", "name,state,link,workflow"])
+def collect(pr: str | None, out_dir: Path) -> tuple[dict[str, Any], int]:
+    r = run(["gh", "pr", "checks", *([pr] if pr is not None else []), "--json", "name,state,link,workflow"])
     # gh exits non-zero when checks fail or are pending, so trust parseable JSON over the exit code.
     try:
         checks = json.loads(r.stdout)
@@ -206,7 +209,7 @@ def collect(pr: str | None, out_dir: Path) -> tuple[dict, int]:
         return {"status": "gcloud_auth_required", "message": AUTH_MESSAGE}, EXIT_AUTH
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    cache: dict = {}
+    cache: dict[str, tuple[str | None, str | None]] = {}
     entries = []
     for check, ids in targets:
         entry = new_entry(check, ids["kind"])

@@ -20,7 +20,7 @@ needs_pandoc = pytest.mark.skipif(shutil.which("pandoc") is None, reason="pandoc
 
 
 @pytest.fixture(autouse=True)
-def auth_env(monkeypatch):
+def auth_env(monkeypatch: pytest.MonkeyPatch) -> None:
     # jira.sh runs jira_auth when sourced; these keep it from dying or calling acli.
     monkeypatch.setenv("ATLASSIAN_API_TOKEN", "token")
     monkeypatch.setenv("ATLASSIAN_EMAIL", "me@example.com")
@@ -53,13 +53,13 @@ def fixture(name: str) -> str:
         ("debt.md", "debt", ""),
     ],
 )
-def test_check_draft_accepts_each_template(name, kind, points):
+def test_check_draft_accepts_each_template(name: str, kind: str, points: str) -> None:
     result = jira('check_draft "$1" "$2"', str(FIXTURES / name), kind)
     assert result.returncode == 0, result.stderr
     assert result.stdout == points
 
 
-def test_check_draft_bug_with_scenarios_prints_their_sum(tmp_path):
+def test_check_draft_bug_with_scenarios_prints_their_sum(tmp_path: Path) -> None:
     text = fixture("bug.md").replace("## References", "### [2] Scenario 1: fix\n\n## References")
     result = jira('check_draft "$1" bug', draft(tmp_path, text))
     assert (result.returncode, result.stdout) == (0, "2")
@@ -98,7 +98,7 @@ STORY_BREAKS = {
 
 
 @pytest.mark.parametrize(("change", "errors"), STORY_BREAKS.values(), ids=STORY_BREAKS.keys())
-def test_check_draft_rejects_broken_story(tmp_path, change, errors):
+def test_check_draft_rejects_broken_story(tmp_path: Path, change: tuple[str, str], errors: list[str]) -> None:
     old, new = change
     text = fixture("story.md")
     assert old in text
@@ -110,7 +110,7 @@ def test_check_draft_rejects_broken_story(tmp_path, change, errors):
     assert result.stdout == ""
 
 
-def test_check_draft_story_without_scenarios(tmp_path):
+def test_check_draft_story_without_scenarios(tmp_path: Path) -> None:
     text = "\n".join(line for line in fixture("story.md").split("\n") if "Scenario" not in line or "[9]" in line)
     result = jira('check_draft "$1" story', draft(tmp_path, text))
     assert result.returncode == 1
@@ -124,7 +124,7 @@ def test_check_draft_story_without_scenarios(tmp_path):
         ("debt.md", "debt", ["Where/What is the Debt", "Complexity Rationale", "References"]),
     ],
 )
-def test_check_draft_lists_each_missing_section(tmp_path, name, kind, missing):
+def test_check_draft_lists_each_missing_section(tmp_path: Path, name: str, kind: str, missing: list[str]) -> None:
     text = fixture(name)
     for section in missing:
         text = text.replace(f"## {section}", section)
@@ -135,13 +135,13 @@ def test_check_draft_lists_each_missing_section(tmp_path, name, kind, missing):
     assert "SO THAT" not in result.stderr  # story-only checks stay off
 
 
-def test_check_draft_rejects_story_sections_in_bug_template():
+def test_check_draft_rejects_story_sections_in_bug_template() -> None:
     result = jira('check_draft "$1" bug', str(FIXTURES / "story.md"))
     assert result.returncode == 1
     assert "no '## What project/product' section" in result.stderr
 
 
-def test_check_draft_unknown_kind():
+def test_check_draft_unknown_kind() -> None:
     result = jira('check_draft "$1" epic', str(FIXTURES / "story.md"))
     assert (result.returncode, result.stderr.strip()) == (1, "Error: check_draft: unknown kind epic")
 
@@ -162,7 +162,7 @@ def test_check_draft_unknown_kind():
         (["Task", "P3"], "debt"),
     ],
 )
-def test_ticket_kind(args, kind):
+def test_ticket_kind(args: list[str], kind: str) -> None:
     assert jira('ticket_kind "$@"', *args).stdout == f"{kind}\n"
 
 
@@ -175,7 +175,7 @@ def test_ticket_kind(args, kind):
         ("```\n<details><summary>fenced</summary>\n```\n" + PLAN, "1"),
     ],
 )
-def test_count_details(tmp_path, text, count):
+def test_count_details(tmp_path: Path, text: str, count: str) -> None:
     assert jira('count_details "$1"', draft(tmp_path, text)).stdout == f"{count}\n"
 
 
@@ -190,7 +190,7 @@ def test_count_details(tmp_path, text, count):
         ("Export [B1] CSV", ""),
     ],
 )
-def test_title_prefix(title, prefix):
+def test_title_prefix(title: str, prefix: str) -> None:
     assert jira('title_prefix "$1"', title).stdout == prefix
 
 
@@ -209,11 +209,11 @@ EPIC = (
         ("no tags here", ""),
     ],
 )
-def test_epic_tags(description, tags):
+def test_epic_tags(description: str, tags: str) -> None:
     assert jira('epic_tags "$1"', description).stdout == tags
 
 
-def stub_epic(description: str) -> str:
+def stub_epic(description: str | None) -> str:
     """A snippet defining `api` to return an epic with this description."""
     body = '{"fields": {"description": %s}}' % ("null" if description is None else repr(description).replace("'", '"'))
     return f"api() {{ [[ $1 == GET && $2 == 'issue/DEV-1?fields=description' ]] && printf '%s' '{body}'; }}\n"
@@ -231,7 +231,7 @@ def stub_epic(description: str) -> str:
         ("[X9] Export", 1, "Error: title needs a sequence tag like [B1]: [X9] Export"),
     ],
 )
-def test_check_title_tag(title, code, stderr):
+def test_check_title_tag(title: str, code: int, stderr: str) -> None:
     result = jira(
         stub_epic("h3. [B1] [F4] [[B2]|/browse/DEV-12] [[B3]|/browse/DEV-13] [[B3]|/browse/DEV-14]")
         + 'check_title_tag DEV-1 "$1"',
@@ -240,7 +240,7 @@ def test_check_title_tag(title, code, stderr):
     assert (result.returncode, result.stderr.strip()) == (code, stderr)
 
 
-def test_check_title_tag_epic_without_description():
+def test_check_title_tag_epic_without_description() -> None:
     result = jira(stub_epic(None) + 'check_title_tag DEV-1 "[B1] x"')
     assert result.returncode == 1
     assert "[B1] isn't in DEV-1" in result.stderr
@@ -249,7 +249,7 @@ def test_check_title_tag_epic_without_description():
 # --- unfenced, draft_work_items, draft_confluence_pages ------------------------------------------
 
 
-def test_unfenced_drops_backtick_and_tilde_fences(tmp_path):
+def test_unfenced_drops_backtick_and_tilde_fences(tmp_path: Path) -> None:
     text = "a\n```py\nb\n```\nc\n  ~~~\nd\n  ~~~\ne\n"
     assert jira('unfenced "$1"', draft(tmp_path, text)).stdout == "a\nc\ne\n"
 
@@ -262,18 +262,18 @@ def test_unfenced_drops_backtick_and_tilde_fences(tmp_path):
         (["DEV-12", "OPS-7", "DEV-99"], ""),
     ],
 )
-def test_draft_work_items(tmp_path, skip, items):
+def test_draft_work_items(tmp_path: Path, skip: list[str], items: str) -> None:
     text = f"See DEV-12, DEV-12 again and XDEV-5 and DEV-99.\nAlso {SITE}/browse/OPS-7.\n```\nDEV-1000 fenced\n```\n"
     result = jira('draft_work_items "$@"', draft(tmp_path, text), *skip)
     assert (result.returncode, result.stdout) == (0, items)
 
 
-def test_draft_work_items_none(tmp_path):
+def test_draft_work_items_none(tmp_path: Path) -> None:
     result = jira('draft_work_items "$1"', draft(tmp_path, "nothing\n"))
     assert (result.returncode, result.stdout) == (0, "")
 
 
-def test_draft_confluence_pages():
+def test_draft_confluence_pages() -> None:
     result = jira('draft_confluence_pages "$1"', str(FIXTURES / "story.md"))
     assert result.stdout == f"{SITE}/wiki/spaces/ENG/pages/123/Export\n{SITE}/wiki/spaces/ENG/pages/456\n"
 
@@ -290,7 +290,7 @@ def test_draft_confluence_pages():
         ("https://other.atlassian.net/wiki/x\n", ""),
     ],
 )
-def test_draft_confluence_pages_edges(tmp_path, text, pages):
+def test_draft_confluence_pages_edges(tmp_path: Path, text: str, pages: str) -> None:
     result = jira('draft_confluence_pages "$1"', draft(tmp_path, text))
     assert (result.returncode, result.stdout) == (0, pages)
 
@@ -320,7 +320,7 @@ LINK_STUBS = 'link_work_items() { echo "items $*"; }\nlink_confluence_pages() { 
         ),
     ],
 )
-def test_add_links(args, out):
+def test_add_links(args: list[str], out: str) -> None:
     key, parent, *rest = args
     snippet = LINK_STUBS + f'add_links {key} "$1" "{parent}" ' + " ".join(f"'{a}'" for a in rest)
     result = jira(snippet, str(FIXTURES / "story.md"))
@@ -328,12 +328,12 @@ def test_add_links(args, out):
     assert result.stdout == out
 
 
-def test_add_links_nothing_to_link(tmp_path):
+def test_add_links_nothing_to_link(tmp_path: Path) -> None:
     result = jira(LINK_STUBS + 'add_links DEV-5 "$1" DEV-1 --', draft(tmp_path, "plain\n"))
     assert (result.returncode, result.stdout) == (0, "items DEV-5\npages DEV-5\n")
 
 
-def test_link_work_items_skips_existing_and_reports_failures():
+def test_link_work_items_skips_existing_and_reports_failures() -> None:
     snippet = (
         """api() { printf '%s' '{"fields":{"issuelinks":[{"inwardIssue":{"key":"DEV-2"}},{"outwardIssue":{"key":"DEV-3"}}]}}'; }\n"""
         "json_api() { [[ $3 != *DEV-5* ]]; }\n"
@@ -348,7 +348,7 @@ def test_link_work_items_skips_existing_and_reports_failures():
 # --- details_to_markers, smart_links ------------------------------------------------------------
 
 
-def test_details_to_markers(tmp_path):
+def test_details_to_markers(tmp_path: Path) -> None:
     text = (
         "<details><summary>Logs</summary>\nbody\n</details>\n"
         "  <details><summary>Indented</summary>  \n  </details>  \n"
@@ -383,7 +383,7 @@ def test_details_to_markers(tmp_path):
         ),
     ],
 )
-def test_smart_links(wiki, out):
+def test_smart_links(wiki: str, out: str) -> None:
     assert run_bash(API, "smart_links", stdin=wiki + "\n").stdout == out + "\n"
 
 
@@ -391,7 +391,7 @@ def test_smart_links(wiki, out):
 
 
 @needs_pandoc
-def test_to_wiki_description():
+def test_to_wiki_description() -> None:
     out = run_bash(API, f'to_wiki_description "{FIXTURES / "story.md"}"').stdout
     assert "{anchor" not in out
     assert "h2. Scenarios" in out
@@ -403,7 +403,7 @@ def test_to_wiki_description():
 
 
 @needs_pandoc
-def test_to_wiki_comment(tmp_path):
+def test_to_wiki_comment(tmp_path: Path) -> None:
     md = "## Shots\n\n![alt text](a.png)\n\n| shot |\n|---|\n| ![t](b.png) |\n\n```text\nhi <id>\n```\n\n```diff\n-a\n```\n"
     out_file = tmp_path / "out.wiki"
     result = run_bash(API, f'to_wiki_comment "{draft(tmp_path, md)}" "{out_file}"')
@@ -428,7 +428,7 @@ def test_to_wiki_comment(tmp_path):
         ({"ATLASSIAN_API_TOKEN": None}, "", 1, "email= err=ATLASSIAN_API_TOKEN is not set"),
     ],
 )
-def test_jira_auth(monkeypatch, env, acli, code, out):
+def test_jira_auth(monkeypatch: pytest.MonkeyPatch, env: dict[str, str | None], acli: str, code: int, out: str) -> None:
     for name, value in env.items():
         if value is None:
             monkeypatch.delenv(name)
@@ -476,7 +476,16 @@ def curl_stub(status: int, body: str = '{"ok":true}') -> str:
         ),
     ],
 )
-def test_api(tmp_path, monkeypatch, snippet, status, code, stdout, stderr, args):
+def test_api(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    snippet: str,
+    status: int,
+    code: int,
+    stdout: str,
+    stderr: str,
+    args: list[str],
+) -> None:
     log = tmp_path / "curl.log"
     monkeypatch.setenv("CURL_LOG", str(log))
     result = run_bash(API, curl_stub(status) + snippet)
@@ -487,13 +496,13 @@ def test_api(tmp_path, monkeypatch, snippet, status, code, stdout, stderr, args)
     assert ("--retry" in sent) == ("JIRA_RETRIES=0" not in snippet)
 
 
-def test_api_curl_failure(monkeypatch, tmp_path):
+def test_api_curl_failure(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("CURL_LOG", str(tmp_path / "curl.log"))
     result = run_bash(API, "curl() { return 7; }\napi GET x")
     assert (result.returncode, result.stdout) == (1, "")
 
 
-def test_attach_file(monkeypatch, tmp_path):
+def test_attach_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     log = tmp_path / "curl.log"
     monkeypatch.setenv("CURL_LOG", str(log))
     result = run_bash(API, curl_stub(200, '[{"id":"10042"}]') + "attach_file DEV-1 shot.png renamed.png")
@@ -512,19 +521,19 @@ def cli(*args: str, cwd: Path | None = None) -> subprocess.CompletedProcess[str]
     )
 
 
-def test_sourcing_skips_the_dispatch():
+def test_sourcing_skips_the_dispatch() -> None:
     result = run_bash(JIRA, "echo sourced")
     assert (result.returncode, result.stdout, result.stderr) == (0, "sourced\n", "")
 
 
 @pytest.mark.parametrize("args", [[], ["bogus"]])
-def test_cli_usage(args):
+def test_cli_usage(args: list[str]) -> None:
     result = cli(*args)
     assert result.returncode == 1
     assert result.stderr.startswith("Error: usage: jira.sh {epic|view|create|update}")
 
 
-def test_cli_needs_token(monkeypatch):
+def test_cli_needs_token(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("ATLASSIAN_API_TOKEN")
     result = cli("view", "DEV-1")
     assert (result.returncode, result.stderr) == (1, "Error: ATLASSIAN_API_TOKEN is not set\n")
@@ -582,7 +591,7 @@ def test_cli_needs_token(monkeypatch):
         ),
     ],
 )
-def test_cli_create_validation(args, error):
+def test_cli_create_validation(args: list[str], error: str) -> None:
     result = cli("create", *args, cwd=FIXTURES)
     assert result.returncode == 1
     assert result.stderr.startswith(f"Error: {error}")
@@ -596,6 +605,6 @@ def test_cli_create_validation(args, error):
         (["DEV-1", "--description-file", "missing.md"], "no such file: missing.md"),
     ],
 )
-def test_cli_update_validation(args, error):
+def test_cli_update_validation(args: list[str], error: str) -> None:
     result = cli("update", *args, cwd=FIXTURES)
     assert (result.returncode, result.stderr) == (1, f"Error: {error}\n")

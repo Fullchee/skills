@@ -2,6 +2,7 @@ import json
 import runpy
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -17,49 +18,54 @@ BUILD_GLOBAL = "9f8e7d6c-1111-2222-3333-444455556666"
 PR_CHECKS = ("gh", "pr", "checks", "--json", "name,state,link,workflow")
 AUTH = ("gcloud", "auth", "print-access-token")
 PROJECT = ("gcloud", "projects", "describe", "123456", "--format=value(projectId)")
-DESCRIBE = {
+DESCRIBE: dict[str, object] = {
     "status": "FAILURE",
     "failureInfo": {"detail": "Build step failure"},
     "steps": [{"id": "setup", "status": "SUCCESS"}, {"id": "test", "status": "FAILURE"}],
 }
 
 
+Cmd = tuple[str, ...]
+Answer = tuple[int, str, str]
+Table = dict[Cmd, Answer]
+
+
 def fixture(name: str) -> str:
     return (FIXTURES / name).read_text()
 
 
-def describe_cmd(build: str, *scope: str) -> tuple:
+def describe_cmd(build: str, *scope: str) -> Cmd:
     return ("gcloud", "builds", "describe", build, "--project=proj", *scope, "--format=json")
 
 
-def log_cmd(build: str, *scope: str) -> tuple:
+def log_cmd(build: str, *scope: str) -> Cmd:
     return ("gcloud", "builds", "log", build, "--project=proj", *scope)
 
 
 class FakeRun:
     """Answers commands from a table; (code, stdout, stderr) per command tuple."""
 
-    def __init__(self, table: dict):
+    def __init__(self, table: Table) -> None:
         self.table = table
-        self.calls: list[tuple] = []
+        self.calls: list[Cmd] = []
 
-    def __call__(self, cmd):
+    def __call__(self, cmd: list[str]) -> subprocess.CompletedProcess[str]:
         self.calls.append(tuple(cmd))
         code, out, err = self.table[tuple(cmd)]
         return subprocess.CompletedProcess(cmd, code, out, err)
 
 
-def ok(out="") -> tuple:
+def ok(out: str = "") -> Answer:
     return (0, out, "")
 
 
-def fail(err) -> tuple:
+def fail(err: str) -> Answer:
     return (1, "", err)
 
 
 @pytest.fixture
-def fake(monkeypatch):
-    def install(table):
+def fake(monkeypatch: pytest.MonkeyPatch) -> Callable[[Table], FakeRun]:
+    def install(table: Table) -> FakeRun:
         f = FakeRun(table)
         monkeypatch.setattr(fl, "run", f)
         return f
@@ -85,11 +91,11 @@ def fake(monkeypatch):
         (OTHER, {"kind": "unknown"}),
     ],
 )
-def test_classify(check, expected):
+def test_classify(check: dict[str, str], expected: dict[str, str | None]) -> None:
     assert fl.classify(check["link"]) == expected
 
 
-def test_failed_checks_keeps_failure_and_error():
+def test_failed_checks_keeps_failure_and_error() -> None:
     assert OK not in fl.failed_checks(CHECKS)
     assert len(fl.failed_checks(CHECKS)) == len(CHECKS) - 1
 
@@ -103,14 +109,14 @@ def test_failed_checks_keeps_failure_and_error():
         ("actions.log", "FAILED tests/test_x.py", None),
     ],
 )
-def test_excerpt_anchors_on_first_real_error(log, anchor, absent):
+def test_excerpt_anchors_on_first_real_error(log: str, anchor: str, absent: str | None) -> None:
     text, index = fl.excerpt(fixture(log))
     assert index is not None
     lines = text.splitlines()
     assert "\x1b" not in text
     assert anchor in lines[min(index, fl.CONTEXT_BEFORE)]
     assert len(lines) <= fl.CONTEXT_BEFORE + fl.CONTEXT_AFTER + 1
-    if absent:
+    if absent is not None:
         assert absent not in text
 
 
@@ -121,11 +127,11 @@ def test_excerpt_anchors_on_first_real_error(log, anchor, absent):
         (["Test Files  1 failed (1)"], 0),
     ],
 )
-def test_vitest_anchor_order(lines, anchor):
+def test_vitest_anchor_order(lines: list[str], anchor: int) -> None:
     assert fl.anchor_line(lines) == anchor
 
 
-def test_excerpt_without_error_returns_tail():
+def test_excerpt_without_error_returns_tail() -> None:
     log = "\n".join(f"line {i}" for i in range(50))
     text, index = fl.excerpt(log)
     assert index is None
@@ -141,7 +147,7 @@ def test_excerpt_without_error_returns_tail():
         ({}, None),
     ],
 )
-def test_failed_build_step(describe, step):
+def test_failed_build_step(describe: dict[str, object], step: str | None) -> None:
     assert fl.failed_build_step(describe) == step
 
 
@@ -154,19 +160,19 @@ def test_failed_build_step(describe, step):
         ("", None, None),
     ],
 )
-def test_actions_step(log, index, step):
+def test_actions_step(log: str, index: int | None, step: str | None) -> None:
     assert fl.actions_step(log, index) == step
 
 
-def test_project_id_is_cached_per_number(fake):
+def test_project_id_is_cached_per_number(fake: Callable[[Table], FakeRun]) -> None:
     f = fake({PROJECT: ok("proj\n")})
-    cache: dict = {}
+    cache: dict[str, str] = {}
     assert fl.project_id("123456", cache) == ("proj", None)
     assert fl.project_id("123456", cache) == ("proj", None)
     assert f.calls == [PROJECT]
 
 
-def test_all_kinds_end_to_end(fake, tmp_path):
+def test_all_kinds_end_to_end(fake: Callable[[Table], FakeRun], tmp_path: Path) -> None:
     f = fake(
         {
             PR_CHECKS: (1, json.dumps(CHECKS), ""),
@@ -224,20 +230,20 @@ def test_all_kinds_end_to_end(fake, tmp_path):
     ],
     ids=["project", "describe", "log"],
 )
-def test_gcloud_errors_are_reported_per_check(fake, tmp_path, table):
+def test_gcloud_errors_are_reported_per_check(fake: Callable[[Table], FakeRun], tmp_path: Path, table: Table) -> None:
     fake({PR_CHECKS: ok(json.dumps([CB_GLOBAL])), AUTH: ok(), **table})
     result, code = fl.collect(None, tmp_path)
     assert code == 0
     assert result["checks"][0]["fetch_error"].startswith("PERMISSION_DENIED")
 
 
-def test_no_failures(fake, tmp_path):
+def test_no_failures(fake: Callable[[Table], FakeRun], tmp_path: Path) -> None:
     f = fake({PR_CHECKS: ok(json.dumps([OK, TRIGGER]))})
     assert fl.collect(None, tmp_path) == ({"status": "no_failures", "skipped": ["cb-pending"]}, 0)
     assert AUTH not in f.calls
 
 
-def test_auth_required_runs_nothing_else(fake, tmp_path):
+def test_auth_required_runs_nothing_else(fake: Callable[[Table], FakeRun], tmp_path: Path) -> None:
     f = fake({PR_CHECKS: ok(json.dumps([CB_GLOBAL])), AUTH: fail("not logged in")})
     result, code = fl.collect(None, tmp_path)
     assert code == fl.EXIT_AUTH
@@ -246,7 +252,7 @@ def test_auth_required_runs_nothing_else(fake, tmp_path):
     assert f.calls == [PR_CHECKS, AUTH]
 
 
-def test_actions_only_skips_gcloud_auth(fake, tmp_path):
+def test_actions_only_skips_gcloud_auth(fake: Callable[[Table], FakeRun], tmp_path: Path) -> None:
     f = fake(
         {
             ("gh", "pr", "checks", "12", "--json", "name,state,link,workflow"): ok(json.dumps([GHA_RUN])),
@@ -259,7 +265,7 @@ def test_actions_only_skips_gcloud_auth(fake, tmp_path):
 
 
 @pytest.mark.parametrize(("out", "err"), [("", "no pull requests found"), ("not json", "")])
-def test_gh_error(fake, tmp_path, out, err):
+def test_gh_error(fake: Callable[[Table], FakeRun], tmp_path: Path, out: str, err: str) -> None:
     fake({PR_CHECKS: (1, out, err)})
     result, code = fl.collect(None, tmp_path)
     assert code == fl.EXIT_GH_ERROR
@@ -274,13 +280,20 @@ def test_gh_error(fake, tmp_path, out, err):
         ({}, ["--out-dir", "ARG"], "ARG"),
     ],
 )
-def test_main_prints_json_and_returns_code(monkeypatch, capsys, tmp_path, env, argv, expected):
+def test_main_prints_json_and_returns_code(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    env: dict[str, str],
+    argv: list[str],
+    expected: str,
+) -> None:
     monkeypatch.delenv("TMPDIR", raising=False)
     for k, v in env.items():
         monkeypatch.setenv(k, str(tmp_path / v))
-    seen = {}
+    seen: dict[str, tuple[str | None, Path]] = {}
 
-    def collect(pr, out_dir):
+    def collect(pr: str | None, out_dir: Path) -> tuple[dict[str, object], int]:
         seen["args"] = (pr, out_dir)
         return {"status": "no_failures", "skipped": []}, 0
 
@@ -292,18 +305,18 @@ def test_main_prints_json_and_returns_code(monkeypatch, capsys, tmp_path, env, a
     assert seen["args"] == ("7", want)
 
 
-def test_run_calls_subprocess():
+def test_run_calls_subprocess() -> None:
     assert fl.run(["true"]).returncode == 0
 
 
-def test_script_runs_as_executable():
+def test_script_runs_as_executable() -> None:
     path = REPO / "skills/review/fix-ci/scripts/failed_logs.py"
     r = subprocess.run([str(path), "--help"], check=False, capture_output=True, text=True)
     assert r.returncode == 0
     assert "gcloud auth login" in r.stdout
 
 
-def test_dunder_main_exits_with_code(monkeypatch):
+def test_dunder_main_exits_with_code(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sys, "argv", ["failed_logs.py", "--help"])
     with pytest.raises(SystemExit) as exc:
         runpy.run_path(str(REPO / "skills/review/fix-ci/scripts/failed_logs.py"), run_name="__main__")

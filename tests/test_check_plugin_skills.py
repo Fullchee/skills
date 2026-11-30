@@ -4,10 +4,12 @@ import io
 import json
 import shutil
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
+from typing import NoReturn, NotRequired, TypedDict, cast, override
 
 import pytest
-from typer.testing import CliRunner
+from typer.testing import CliRunner, Result
 
 from tests.script_loader import load_script
 
@@ -15,6 +17,17 @@ mod = load_script("scripts/check_plugin_skills.py")
 
 FIXTURES = Path(__file__).parent / "fixtures" / "check_plugin_skills"
 runner = CliRunner()
+
+
+class Plugin(TypedDict):
+    name: str
+    skills: list[str]
+    source: NotRequired[str]
+    description: NotRequired[str]
+
+
+class Marketplace(TypedDict):
+    plugins: list[Plugin]
 
 
 # ---------------------------------------------------------------- helpers --
@@ -36,7 +49,7 @@ class FakeGit:
         self.ignored: set[str] = set()
         self.claude_stdout = "Generated blurb."
 
-    def __call__(self, cmd, **kwargs):
+    def __call__(self, cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
         self.calls.append(cmd)
         if cmd[:2] == ["git", "rev-parse"]:
             return subprocess.CompletedProcess(cmd, 0, stdout=f"{self.root}\n")
@@ -52,7 +65,7 @@ class FakeGit:
 
 class FakeTty:
     def __init__(self, answers: list[bool] | None = None, available: bool = True) -> None:
-        self.answers = list(answers or [])
+        self.answers: list[bool] = list(answers or [])
         self.available = available
         self.said: list[str] = []
         self.questions: list[str] = []
@@ -82,8 +95,8 @@ class Repo:
         self.readme_path = root / "README.md"
 
     @property
-    def plugin(self) -> dict:
-        return json.loads(self.plugin_path.read_text())
+    def plugin(self) -> Marketplace:
+        return cast("Marketplace", json.loads(self.plugin_path.read_text()))
 
     @property
     def readme(self) -> str:
@@ -100,7 +113,7 @@ class Repo:
         assert old in text
         self.readme_path.write_text(text.replace(old, new))
 
-    def set_plugin(self, data: dict) -> None:
+    def set_plugin(self, data: Marketplace) -> None:
         self.plugin_path.write_text(json.dumps(data, indent=2) + "\n")
 
     def move(self, old: str, new: str) -> None:
@@ -113,7 +126,7 @@ class Repo:
 
 
 @pytest.fixture
-def repo(tmp_path, monkeypatch) -> Repo:
+def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Repo:
     (tmp_path / ".claude-plugin").mkdir()
     shutil.copy(FIXTURES / "marketplace.json", tmp_path / ".claude-plugin" / "marketplace.json")
     shutil.copy(FIXTURES / "README.md", tmp_path / "README.md")
@@ -127,12 +140,12 @@ def repo(tmp_path, monkeypatch) -> Repo:
     return Repo(tmp_path, git)
 
 
-def use_tty(monkeypatch, tty: FakeTty) -> FakeTty:
+def use_tty(monkeypatch: pytest.MonkeyPatch, tty: FakeTty) -> FakeTty:
     monkeypatch.setattr(mod, "Tty", lambda: tty)
     return tty
 
 
-def invoke(*args: str):
+def invoke(*args: str) -> Result:
     return runner.invoke(mod.app, list(args))
 
 
@@ -140,12 +153,15 @@ def invoke(*args: str):
 
 
 class FakeDevTty(io.StringIO):
+    was_closed = False
+
+    @override
     def close(self) -> None:
         self.was_closed = True
 
 
-def test_tty_unavailable_when_dev_tty_cannot_open(monkeypatch):
-    def boom(*_a, **_k):
+def test_tty_unavailable_when_dev_tty_cannot_open(monkeypatch: pytest.MonkeyPatch) -> None:
+    def boom(*_a: object, **_k: object) -> NoReturn:
         raise OSError("no tty")
 
     monkeypatch.setattr(mod, "open", boom, raising=False)
@@ -155,7 +171,7 @@ def test_tty_unavailable_when_dev_tty_cannot_open(monkeypatch):
 
 
 @pytest.fixture
-def dev_tty(monkeypatch):
+def dev_tty(monkeypatch: pytest.MonkeyPatch) -> dict[str, FakeDevTty]:
     streams: dict[str, FakeDevTty] = {"r": FakeDevTty(), "w": FakeDevTty()}
     monkeypatch.setattr(mod, "open", lambda _path, m="r": streams[m], raising=False)
     return streams
@@ -165,7 +181,7 @@ def dev_tty(monkeypatch):
     ("reply", "expected"),
     [("y\n", True), ("Yes\n", True), ("  YES  \n", True), ("n\n", False), ("\n", False), ("", False)],
 )
-def test_tty_confirm(dev_tty, reply, expected):
+def test_tty_confirm(dev_tty: dict[str, FakeDevTty], reply: str, expected: bool) -> None:
     dev_tty["r"].write(reply)
     dev_tty["r"].seek(0)
     tty = mod.Tty()
@@ -175,7 +191,7 @@ def test_tty_confirm(dev_tty, reply, expected):
 
 
 @pytest.mark.parametrize(("reply", "expected"), [("custom\n", "custom"), ("\n", "dflt"), ("", "dflt")])
-def test_tty_ask_with_default(dev_tty, reply, expected):
+def test_tty_ask_with_default(dev_tty: dict[str, FakeDevTty], reply: str, expected: str) -> None:
     dev_tty["r"].write(reply)
     dev_tty["r"].seek(0)
     tty = mod.Tty()
@@ -183,7 +199,7 @@ def test_tty_ask_with_default(dev_tty, reply, expected):
     assert dev_tty["w"].getvalue() == "  Label:\n  [dflt]\n  > "
 
 
-def test_tty_say_and_close(dev_tty):
+def test_tty_say_and_close(dev_tty: dict[str, FakeDevTty]) -> None:
     tty = mod.Tty()
     tty.say("hello")
     tty.say()
@@ -224,7 +240,7 @@ def test_tty_say_and_close(dev_tty):
         "prefix-only",
     ],
 )
-def test_skill_field(tmp_path, content, key, expected):
+def test_skill_field(tmp_path: Path, content: str | None, key: str, expected: str) -> None:
     if content is not None:
         (tmp_path / "SKILL.md").write_text(content)
     assert mod.skill_field(str(tmp_path), key) == expected
@@ -242,21 +258,25 @@ def test_skill_field(tmp_path, content, key, expected):
         ("", ""),
     ],
 )
-def test_first_sentence(text, expected):
+def test_first_sentence(text: str, expected: str) -> None:
     assert mod.first_sentence(text) == expected
 
 
 README_SNIPPET = "| [`jira`](./skills/plan/jira/SKILL.md) | plan | Create tickets. |\n"
 
 
-def _claude(behaviour):
-    def run(cmd, **kwargs):
-        run.kwargs = kwargs
-        if isinstance(behaviour, BaseException):
-            raise behaviour
-        return subprocess.CompletedProcess(cmd, behaviour[0], stdout=behaviour[1])
+class FakeClaude:
+    """Stands in for subprocess.run: returns (code, stdout) or raises, and keeps the stdin it got."""
 
-    return run
+    def __init__(self, behaviour: tuple[int, str] | BaseException) -> None:
+        self.behaviour = behaviour
+        self.input = ""
+
+    def __call__(self, cmd: list[str], *, input: str, **kwargs: object) -> subprocess.CompletedProcess[str]:
+        self.input = input
+        if isinstance(self.behaviour, BaseException):
+            raise self.behaviour
+        return subprocess.CompletedProcess(cmd, self.behaviour[0], stdout=self.behaviour[1])
 
 
 @pytest.mark.parametrize(
@@ -270,16 +290,18 @@ def _claude(behaviour):
     ],
     ids=["ok", "nonzero", "blank", "missing", "timeout"],
 )
-def test_generate_blurb(tmp_path, monkeypatch, behaviour, expected):
+def test_generate_blurb(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, behaviour: tuple[int, str] | BaseException, expected: str
+) -> None:
     write_skill(tmp_path, "skills/plan/x", "First line. Second line.")
-    run = _claude(behaviour)
+    run = FakeClaude(behaviour)
     monkeypatch.setattr(mod.subprocess, "run", run)
     assert mod.generate_blurb(str(tmp_path / "skills/plan/x"), README_SNIPPET) == expected
-    assert README_SNIPPET.strip() in run.kwargs["input"]
+    assert README_SNIPPET.strip() in run.input
 
 
-def test_generate_blurb_without_skill_md_skips_claude(tmp_path, monkeypatch):
-    def fail(*_a, **_k):
+def test_generate_blurb_without_skill_md_skips_claude(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail(*_a: object, **_k: object) -> NoReturn:
         raise AssertionError("claude should not run")
 
     monkeypatch.setattr(mod.subprocess, "run", fail)
@@ -290,7 +312,7 @@ def test_generate_blurb_without_skill_md_skips_claude(tmp_path, monkeypatch):
     ("group", "expected"),
     [("ship", "Ship skills for Owner"), ("Meta", "Meta skills for Owner"), ("", " skills for Owner")],
 )
-def test_default_plugin_desc(group, expected):
+def test_default_plugin_desc(group: str, expected: str) -> None:
     assert mod.default_plugin_desc(group, "Owner") == expected
 
 
@@ -298,7 +320,7 @@ def test_default_plugin_desc(group, expected):
     ("path", "expected"),
     [("./skills/plan/jira", "plan"), ("./skills/plan", "plan"), ("skills/plan/jira", "skills"), ("", "")],
 )
-def test_group_of(path, expected):
+def test_group_of(path: str, expected: str) -> None:
     assert mod.group_of(path) == expected
 
 
@@ -306,15 +328,15 @@ def test_group_of(path, expected):
     ("path", "expected"),
     [("./skills/plan/jira", "jira"), ("./skills/plan/jira/", "jira"), ("jira", "jira"), ("", "")],
 )
-def test_name_of(path, expected):
+def test_name_of(path: str, expected: str) -> None:
     assert mod.name_of(path) == expected
 
 
 @pytest.mark.parametrize(("returncode", "expected"), [(0, True), (1, False), (128, False)])
-def test_git_check_ignore(monkeypatch, returncode, expected):
-    calls = []
+def test_git_check_ignore(monkeypatch: pytest.MonkeyPatch, returncode: int, expected: bool) -> None:
+    calls: list[list[str]] = []
 
-    def run(cmd, **kwargs):
+    def run(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
         calls.append(cmd)
         return subprocess.CompletedProcess(cmd, returncode)
 
@@ -323,7 +345,7 @@ def test_git_check_ignore(monkeypatch, returncode, expected):
     assert calls == [["git", "check-ignore", "-q", "skills/x"]]
 
 
-def test_on_disk_finds_nested_skills_and_skips_ignored(tmp_path, monkeypatch):
+def test_on_disk_finds_nested_skills_and_skips_ignored(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     for path in ("skills/b/y", "skills/a/x", "skills/a/x/sub", "skills/b/ignored"):
         write_skill(tmp_path, path)
     (tmp_path / "skills/a/empty").mkdir()
@@ -334,12 +356,12 @@ def test_on_disk_finds_nested_skills_and_skips_ignored(tmp_path, monkeypatch):
     assert mod.on_disk() == ["./skills/a/x", "./skills/a/x/sub", "./skills/b/y"]
 
 
-def test_declared_flattens_and_sorts():
+def test_declared_flattens_and_sorts() -> None:
     data = {"plugins": [{"skills": ["./skills/b/z", "./skills/b/a"]}, {"skills": []}, {"skills": ["./skills/a/m"]}]}
     assert mod.declared(data) == ["./skills/a/m", "./skills/b/a", "./skills/b/z"]
 
 
-def test_documented_dedupes_and_ignores_other_links():
+def test_documented_dedupes_and_ignores_other_links() -> None:
     text = (
         "| [`b`](./skills/x/b/SKILL.md) | x | B. |\n"
         "| [`a`](./skills/x/a/SKILL.md) | x | A. |\n"
@@ -352,7 +374,7 @@ def test_documented_dedupes_and_ignores_other_links():
 # ------------------------------------------------------- marketplace writes --
 
 
-def _plugins() -> dict:
+def _plugins() -> Marketplace:
     return {
         "plugins": [
             {"name": "plan", "skills": ["./skills/plan/b", "./skills/plan/d"]},
@@ -362,11 +384,11 @@ def _plugins() -> dict:
 
 
 @pytest.mark.parametrize(("group", "expected"), [("plan", True), ("ship", True), ("meta", False)])
-def test_plugin_has_group(group, expected):
+def test_plugin_has_group(group: str, expected: bool) -> None:
     assert mod.plugin_has_group(_plugins(), group) is expected
 
 
-def test_plugin_add_group():
+def test_plugin_add_group() -> None:
     data = _plugins()
     mod.plugin_add_group(data, "meta", "Meta desc")
     assert data["plugins"][-1] == {"name": "meta", "source": "./", "description": "Meta desc", "skills": []}
@@ -382,7 +404,7 @@ def test_plugin_add_group():
     ],
     ids=["insert-sorted", "already-present", "empty-group", "unknown-group"],
 )
-def test_plugin_add_skill(path, plan, ship):
+def test_plugin_add_skill(path: str, plan: list[str], ship: list[str]) -> None:
     data = _plugins()
     mod.plugin_add_skill(data, path)
     assert [p["skills"] for p in data["plugins"]] == [plan, ship]
@@ -392,24 +414,24 @@ def test_plugin_add_skill(path, plan, ship):
     ("path", "plan"),
     [("./skills/plan/b", ["./skills/plan/d"]), ("./skills/plan/zz", ["./skills/plan/b", "./skills/plan/d"])],
 )
-def test_plugin_del_skill(path, plan):
+def test_plugin_del_skill(path: str, plan: list[str]) -> None:
     data = _plugins()
     mod.plugin_del_skill(data, path)
     assert data["plugins"][0]["skills"] == plan
 
 
-def test_plugin_empty_groups():
+def test_plugin_empty_groups() -> None:
     assert mod.plugin_empty_groups(_plugins()) == ["ship"]
 
 
 @pytest.mark.parametrize(("group", "left"), [("ship", ["plan"]), ("meta", ["plan", "ship"])])
-def test_plugin_del_group(group, left):
+def test_plugin_del_group(group: str, left: list[str]) -> None:
     data = _plugins()
     mod.plugin_del_group(data, group)
     assert [p["name"] for p in data["plugins"]] == left
 
 
-def test_write_plugin_keeps_unicode_and_trailing_newline(tmp_path, monkeypatch):
+def test_write_plugin_keeps_unicode_and_trailing_newline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
     (tmp_path / ".claude-plugin").mkdir()
     mod.write_plugin({"name": "café"})
@@ -439,7 +461,7 @@ SORTED_ROWS = [
 ]
 
 
-def test_readme_rows():
+def test_readme_rows() -> None:
     assert mod.readme_rows(TABLE) == [SORTED_ROWS[1], SORTED_ROWS[2], SORTED_ROWS[0]]
 
 
@@ -447,7 +469,7 @@ def test_readme_rows():
     ("path", "expected"),
     [("./skills/plan/jira", SORTED_ROWS[0]), ("./skills/plan/nope", ""), ("./skills/plan/ji", "")],
 )
-def test_readme_row_for(path, expected):
+def test_readme_row_for(path: str, expected: str) -> None:
     assert mod.readme_row_for(TABLE, path) == expected
 
 
@@ -461,7 +483,7 @@ def test_readme_row_for(path, expected):
     ],
     ids=["plain", "escaped-pipe", "missing", "too-few-cells"],
 )
-def test_readme_blurb_of(text, path, expected):
+def test_readme_blurb_of(text: str, path: str, expected: str) -> None:
     assert mod.readme_blurb_of(text, path) == expected
 
 
@@ -474,11 +496,11 @@ def test_readme_blurb_of(text, path, expected):
         ("| no link |", ("06", "")),
     ],
 )
-def test_row_sort_key(row, expected):
+def test_row_sort_key(row: str, expected: tuple[str, str]) -> None:
     assert mod.row_sort_key(row) == expected
 
 
-def test_readme_put_rows_sorts_and_keeps_surrounding_text():
+def test_readme_put_rows_sorts_and_keeps_surrounding_text() -> None:
     out = mod.readme_put_rows(TABLE, mod.readme_rows(TABLE))
     head, _, _ = TABLE.partition("| [`todo`")
     assert out.startswith(head)
@@ -495,11 +517,11 @@ def test_readme_put_rows_sorts_and_keeps_surrounding_text():
     ],
     ids=["no-separator", "separator-at-eof", "separator-no-newline"],
 )
-def test_readme_put_rows_edges(text, expected):
+def test_readme_put_rows_edges(text: str, expected: str) -> None:
     assert mod.readme_put_rows(text, ["| [`a`](./skills/x/a/SKILL.md) | x | A. |"]) == expected
 
 
-def test_readme_add_row_escapes_pipes_and_sorts():
+def test_readme_add_row_escapes_pipes_and_sorts() -> None:
     out = mod.readme_add_row(TABLE, "./skills/plan/repro", "Repro a | b.")
     rows = mod.readme_rows(out)
     assert rows[1] == "| [`repro`](./skills/plan/repro/SKILL.md) | plan | Repro a \\| b. |"
@@ -507,7 +529,7 @@ def test_readme_add_row_escapes_pipes_and_sorts():
 
 
 @pytest.mark.parametrize(("path", "count"), [("./skills/plan/todo", 2), ("./skills/plan/nope", 3)])
-def test_readme_del_row(path, count):
+def test_readme_del_row(path: str, count: int) -> None:
     rows = mod.readme_rows(mod.readme_del_row(TABLE, path))
     assert len(rows) == count
     assert all(f"]({path}/SKILL.md)" not in r for r in rows)
@@ -527,7 +549,7 @@ def test_readme_del_row(path, count):
     ],
     ids=["already-present", "append-after-last", "no-install-lines", "insert-mid-file"],
 )
-def test_readme_add_install(text, group, expected):
+def test_readme_add_install(text: str, group: str, expected: str) -> None:
     assert mod.readme_add_install(text, group, "m") == expected
 
 
@@ -535,7 +557,7 @@ def test_readme_add_install(text, group, expected):
     ("group", "expected"),
     [("plan", TABLE.replace("/plugin install plan@m\n", "")), ("ship", TABLE)],
 )
-def test_readme_del_install(group, expected):
+def test_readme_del_install(group: str, expected: str) -> None:
     assert mod.readme_del_install(TABLE, group, "m") == expected
 
 
@@ -557,7 +579,9 @@ def test_readme_del_install(group, expected):
     ],
     ids=["no-adds", "no-dels", "rename", "different-names", "partial-first-candidate"],
 )
-def test_detect_renames(adds, dels, expected):
+def test_detect_renames(
+    adds: list[str], dels: list[str], expected: tuple[list[str], list[str], list[tuple[str, str]]]
+) -> None:
     adds_in, dels_in = list(adds), list(dels)
     assert mod.detect_renames(adds, dels) == expected
     assert (adds, dels) == (adds_in, dels_in)  # inputs untouched
@@ -585,7 +609,7 @@ def test_detect_renames(adds, dels, expected):
     ],
     ids=["empty", "all", "dels-only"],
 )
-def test_report_lines(renames, adds, dels, expected):
+def test_report_lines(renames: list[tuple[str, str]], adds: list[str], dels: list[str], expected: list[str]) -> None:
     assert mod.report_lines(renames, adds, dels) == expected
 
 
@@ -630,7 +654,7 @@ def _ignored_skill(r: Repo) -> None:
     ],
     ids=["in-sync", "ignored-skill", "missing", "stale", "renamed", "missing-readme-row"],
 )
-def test_check_mode(repo, setup, code, expected):
+def test_check_mode(repo: Repo, setup: Callable[[Repo], None], code: int, expected: str) -> None:
     setup(repo)
     before = (repo.plugin_path.read_text(), repo.readme)
     result = invoke("--check")
@@ -639,13 +663,13 @@ def test_check_mode(repo, setup, code, expected):
     assert (repo.plugin_path.read_text(), repo.readme) == before
 
 
-def test_check_and_fix_together_is_usage_error(repo):
+def test_check_and_fix_together_is_usage_error(repo: Repo) -> None:
     result = invoke("--check", "--fix")
     assert result.exit_code == 2
     assert "usage:" in result.output
 
 
-def test_fix_without_tty_fails(repo, monkeypatch):
+def test_fix_without_tty_fails(repo: Repo, monkeypatch: pytest.MonkeyPatch) -> None:
     tty = use_tty(monkeypatch, FakeTty(available=False))
     result = invoke("--fix")
     assert result.exit_code == 2
@@ -653,7 +677,7 @@ def test_fix_without_tty_fails(repo, monkeypatch):
     assert not tty.closed
 
 
-def test_default_without_tty_falls_back_to_check(repo, monkeypatch):
+def test_default_without_tty_falls_back_to_check(repo: Repo, monkeypatch: pytest.MonkeyPatch) -> None:
     _add_repro(repo)
     tty = use_tty(monkeypatch, FakeTty(available=False))
     result = invoke()
@@ -666,7 +690,9 @@ def test_default_without_tty_falls_back_to_check(repo, monkeypatch):
 
 
 @pytest.mark.parametrize("args", [(), ("--fix",)])
-def test_interactive_in_sync_does_not_prompt(repo, monkeypatch, args):
+def test_interactive_in_sync_does_not_prompt(
+    repo: Repo, monkeypatch: pytest.MonkeyPatch, args: tuple[str, ...]
+) -> None:
     tty = use_tty(monkeypatch, FakeTty())
     result = invoke(*args)
     assert result.exit_code == 0
@@ -679,7 +705,9 @@ def test_interactive_in_sync_does_not_prompt(repo, monkeypatch, args):
     [({}, False), ({"LEFTHOOK": "1"}, True), ({"GIT_INDEX_FILE": ".git/index"}, True)],
     ids=["no-hook", "lefthook", "git-index-file"],
 )
-def test_interactive_add_to_existing_group(repo, monkeypatch, env, staged):
+def test_interactive_add_to_existing_group(
+    repo: Repo, monkeypatch: pytest.MonkeyPatch, env: dict[str, str], staged: bool
+) -> None:
     for k, v in env.items():
         monkeypatch.setenv(k, v)
     _add_repro(repo)
@@ -698,7 +726,7 @@ def test_interactive_add_to_existing_group(repo, monkeypatch, env, staged):
     assert tty.asked == [] and tty.closed and tty.answers == []
 
 
-def test_interactive_add_new_group(repo, monkeypatch):
+def test_interactive_add_new_group(repo: Repo, monkeypatch: pytest.MonkeyPatch) -> None:
     write_skill(repo.root, "./skills/ship/sync-pr")
     tty = use_tty(monkeypatch, FakeTty([True]))
 
@@ -732,7 +760,9 @@ def _drop_from_readme(r: Repo) -> None:
     [(_drop_from_plugin, False), (_drop_from_readme, True)],
     ids=["missing-from-plugin-only", "missing-from-readme-only"],
 )
-def test_interactive_add_fills_only_the_missing_side(repo, monkeypatch, setup, claude_runs):
+def test_interactive_add_fills_only_the_missing_side(
+    repo: Repo, monkeypatch: pytest.MonkeyPatch, setup: Callable[[Repo], None], claude_runs: bool
+) -> None:
     original_readme = FIXTURES.joinpath("README.md").read_text()
     setup(repo)
     use_tty(monkeypatch, FakeTty([True]))
@@ -756,7 +786,9 @@ def test_interactive_add_fills_only_the_missing_side(repo, monkeypatch, setup, c
     ],
     ids=["add", "delete", "rename"],
 )
-def test_interactive_decline_fails_without_writing(repo, monkeypatch, setup):
+def test_interactive_decline_fails_without_writing(
+    repo: Repo, monkeypatch: pytest.MonkeyPatch, setup: Callable[[Repo], None]
+) -> None:
     setup(repo)
     before = (repo.plugin_path.read_text(), repo.readme)
     tty = use_tty(monkeypatch, FakeTty([False]))
@@ -774,7 +806,9 @@ def test_interactive_decline_fails_without_writing(repo, monkeypatch, setup):
     [([True, True], 0, None), ([True, False], 1, [])],
     ids=["drop-group", "keep-empty-group"],
 )
-def test_interactive_delete_last_skill_in_group(repo, monkeypatch, answers, code, review_left):
+def test_interactive_delete_last_skill_in_group(
+    repo: Repo, monkeypatch: pytest.MonkeyPatch, answers: list[bool], code: int, review_left: list[str] | None
+) -> None:
     repo.remove("./skills/review/fix-ci")
     tty = use_tty(monkeypatch, FakeTty(answers))
 
@@ -800,7 +834,9 @@ def test_interactive_delete_last_skill_in_group(repo, monkeypatch, answers, code
     ],
     ids=["existing-group", "new-group"],
 )
-def test_interactive_rename_keeps_blurb(repo, monkeypatch, new, asked, install_added):
+def test_interactive_rename_keeps_blurb(
+    repo: Repo, monkeypatch: pytest.MonkeyPatch, new: str, asked: list[tuple[str, str]], install_added: bool
+) -> None:
     repo.move("./skills/plan/todo", new)
     tty = use_tty(monkeypatch, FakeTty([True]))
 
@@ -809,7 +845,9 @@ def test_interactive_rename_keeps_blurb(repo, monkeypatch, new, asked, install_a
     assert result.exit_code == 0, result.output
     group = mod.group_of(new)
     assert repo.skills_of("plan") == ["./skills/plan/jira"]
-    assert new in repo.skills_of(group)
+    group_skills = repo.skills_of(group)
+    assert group_skills is not None
+    assert new in group_skills
     assert mod.readme_blurb_of(repo.readme, new) == "Jot an idea into a GitHub issue."
     assert mod.readme_row_for(repo.readme, "./skills/plan/todo") == ""
     assert tty.asked == asked
@@ -817,7 +855,7 @@ def test_interactive_rename_keeps_blurb(repo, monkeypatch, new, asked, install_a
     assert not repo.git.ran(["claude"])
 
 
-def test_interactive_rename_without_readme_row_uses_description(repo, monkeypatch):
+def test_interactive_rename_without_readme_row_uses_description(repo: Repo, monkeypatch: pytest.MonkeyPatch) -> None:
     _drop_from_readme(repo)
     repo.move("./skills/plan/todo", "./skills/review/todo")
     write_skill(repo.root, "./skills/review/todo", "Jot it down. Then more.")
@@ -829,7 +867,7 @@ def test_interactive_rename_without_readme_row_uses_description(repo, monkeypatc
     assert mod.readme_blurb_of(repo.readme, "./skills/review/todo") == "Jot it down."
 
 
-def test_interactive_rename_does_not_double_escape_pipes(repo, monkeypatch):
+def test_interactive_rename_does_not_double_escape_pipes(repo: Repo, monkeypatch: pytest.MonkeyPatch) -> None:
     """Bug: the reused blurb came back escaped and readme_add_row escaped it again."""
     repo.edit_readme("Jot an idea into a GitHub issue.", "Jot \\| track.")
     repo.move("./skills/plan/todo", "./skills/review/todo")
@@ -841,7 +879,7 @@ def test_interactive_rename_does_not_double_escape_pipes(repo, monkeypatch):
     assert "| review | Jot \\| track. |" in mod.readme_row_for(repo.readme, "./skills/review/todo")
 
 
-def test_interactive_rename_when_readme_already_moved(repo, monkeypatch):
+def test_interactive_rename_when_readme_already_moved(repo: Repo, monkeypatch: pytest.MonkeyPatch) -> None:
     """Bug: a rename whose new path already had a README row added a second row."""
     repo.edit_readme("./skills/plan/todo/SKILL.md) | plan |", "./skills/review/todo/SKILL.md) | review |")
     repo.move("./skills/plan/todo", "./skills/review/todo")

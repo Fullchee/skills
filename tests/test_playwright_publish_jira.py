@@ -48,7 +48,7 @@ def auth_env(bin_dir: Path) -> dict[str, str]:
     }
 
 
-def test_skips_without_a_token(skills, tmp_path):
+def test_skips_without_a_token(skills: Path, tmp_path: Path) -> None:
     env = {k: v for k, v in os.environ.items() if k != "ATLASSIAN_API_TOKEN"}
 
     result = publish_jira(skills, tmp_path, env)
@@ -57,7 +57,7 @@ def test_skips_without_a_token(skills, tmp_path):
     assert result.stdout.splitlines() == ["JIRA=skipped: ATLASSIAN_API_TOKEN is not set", "ATTACHED=none", "ZIP_ID="]
 
 
-def test_reports_the_step_that_failed(skills, tmp_path):
+def test_reports_the_step_that_failed(skills: Path, tmp_path: Path) -> None:
     bin_dir = fake_curl(tmp_path, "exit 7")
 
     result = publish_jira(skills, tmp_path, auth_env(bin_dir))
@@ -66,7 +66,7 @@ def test_reports_the_step_that_failed(skills, tmp_path):
     assert result.stdout.splitlines()[0] == "JIRA=skipped: couldn't read DEV-1"
 
 
-def test_reports_a_later_step_once_reading_works(skills, tmp_path):
+def test_reports_a_later_step_once_reading_works(skills: Path, tmp_path: Path) -> None:
     bin_dir = fake_curl(tmp_path, 'printf \'{"fields":{"attachment":[]}}\\n200\'')
 
     result = publish_jira(skills, tmp_path, auth_env(bin_dir))

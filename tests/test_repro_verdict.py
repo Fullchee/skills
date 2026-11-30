@@ -22,11 +22,11 @@ verdict = load_script(SCRIPT)
         (["⏭️", "⏭️"], "⏭️"),
     ],
 )
-def test_overall(verdicts, expected):
+def test_overall(verdicts: list[str], expected: str) -> None:
     assert verdict.overall(verdicts) == expected
 
 
-def test_overall_rejects_empty():
+def test_overall_rejects_empty() -> None:
     with pytest.raises(ValueError, match="no verdicts"):
         verdict.overall([])
 
@@ -41,7 +41,7 @@ def test_overall_rejects_empty():
         ("skipped", "⏭️"),
     ],
 )
-def test_normalize(raw, expected):
+def test_normalize(raw: str, expected: str) -> None:
     assert verdict.normalize(raw) == expected
 
 
@@ -54,7 +54,9 @@ def test_normalize(raw, expected):
         (["⏭️"], "", "VERDICT=⏭️\nLABEL=Skipped\nPUBLISH=no\n"),
     ],
 )
-def test_main_prints_verdict(monkeypatch, capsys, argv, stdin, expected):
+def test_main_prints_verdict(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], argv: list[str], stdin: str, expected: str
+) -> None:
     monkeypatch.setattr(sys, "stdin", io.StringIO(stdin))
 
     assert verdict.main(argv) == 0
@@ -72,14 +74,16 @@ def test_main_prints_verdict(monkeypatch, capsys, argv, stdin, expected):
         (["-"], "[3]", "'int' object has no attribute 'strip'"),
     ],
 )
-def test_main_rejects_bad_input(monkeypatch, capsys, argv, stdin, error):
+def test_main_rejects_bad_input(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], argv: list[str], stdin: str, error: str
+) -> None:
     monkeypatch.setattr(sys, "stdin", io.StringIO(stdin))
 
     assert verdict.main(argv) == 2
     assert error in capsys.readouterr().err
 
 
-def test_runs_as_script():
+def test_runs_as_script() -> None:
     result = subprocess.run([sys.executable, str(REPO / SCRIPT), "✅", "⏭️"], capture_output=True, text=True, check=True)
 
     assert result.stdout.splitlines()[0] == "VERDICT=✅"

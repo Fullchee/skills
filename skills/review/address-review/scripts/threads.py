@@ -29,6 +29,7 @@ import json
 import re
 import subprocess
 import sys
+from typing import Any
 
 BOT = "🤖"
 NO_BOT = "[no-bot]"
@@ -82,7 +83,7 @@ def run(args: list[str]) -> str:
 # --- pure functions ---------------------------------------------------------
 
 
-def parse_url(url: str) -> dict:
+def parse_url(url: str) -> dict[str, Any]:
     m = URL_RE.match(url.strip())
     if not m:
         raise TargetError(
@@ -109,7 +110,7 @@ def actionable(body: str) -> bool:
     return not body.startswith((NO_BOT, BOT))
 
 
-def filter_threads(nodes: list[dict], ids: list[int] | None) -> list[dict]:
+def filter_threads(nodes: list[dict[str, Any]], ids: list[int] | None) -> list[dict[str, Any]]:
     """ids None keeps threads from any review; a list keeps threads holding one of them."""
     keep = []
     for node in nodes:
@@ -141,7 +142,7 @@ def filter_threads(nodes: list[dict], ids: list[int] | None) -> list[dict]:
     return keep
 
 
-def filter_general(comments: list[dict]) -> list[dict]:
+def filter_general(comments: list[dict[str, Any]]) -> list[dict[str, Any]]:
     last_bot = max((i for i, c in enumerate(comments) if c["body"].startswith(BOT)), default=-1)
     return [
         {
@@ -165,8 +166,8 @@ def is_forbidden(text: str) -> bool:
 # --- gh I/O -----------------------------------------------------------------
 
 
-def resolve_target(url: str | None) -> dict:
-    if url:
+def resolve_target(url: str | None) -> dict[str, Any]:
+    if url is not None:
         return parse_url(url)
     try:
         pr = json.loads(run(["pr", "view", "--json", "number,url"]))
@@ -176,7 +177,7 @@ def resolve_target(url: str | None) -> dict:
     return parse_url(pr["url"])
 
 
-def review_comment_ids(t: dict) -> list[int]:
+def review_comment_ids(t: dict[str, Any]) -> list[int]:
     out = run(
         [
             "api",
@@ -189,7 +190,7 @@ def review_comment_ids(t: dict) -> list[int]:
     return [int(line) for line in out.split()]
 
 
-def thread_nodes(t: dict) -> list[dict]:
+def thread_nodes(t: dict[str, Any]) -> list[dict[str, Any]]:
     nodes, cursor = [], None
     while True:
         args = [
@@ -208,7 +209,7 @@ def thread_nodes(t: dict) -> list[dict]:
         cursor = page["pageInfo"]["endCursor"]
 
 
-def fetch(t: dict) -> dict:
+def fetch(t: dict[str, Any]) -> dict[str, Any]:
     if t["kind"] == "review":
         ids = review_comment_ids(t)
     elif t["kind"] == "comment":
