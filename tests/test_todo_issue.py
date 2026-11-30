@@ -86,7 +86,7 @@ def test_run_calls_gh(monkeypatch):
 
 
 def test_requires_a_command():
-    result = subprocess.run([sys.executable, str(REPO / SCRIPT)], capture_output=True, text=True)
+    result = subprocess.run([sys.executable, str(REPO / SCRIPT)], check=False, capture_output=True, text=True)
 
     assert result.returncode == 2
     assert "required" in result.stderr

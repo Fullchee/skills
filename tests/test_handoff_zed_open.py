@@ -26,6 +26,7 @@ def fake(bin_dir: Path, name: str, exit_code: int = 0, output: str = "") -> None
 def run(bin_dir: Path, *args: str, cwd: Path | None = None, **env: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["/bin/bash", str(REPO / SCRIPT), *args],
+        check=False,
         env={"PATH": str(bin_dir), **env},
         cwd=cwd,
         stdin=subprocess.DEVNULL,

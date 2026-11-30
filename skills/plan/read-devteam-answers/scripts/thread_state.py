@@ -74,8 +74,9 @@ def question_matches(question: str, first_line: str) -> bool:
     return bool(q) and bool(line) and (q in line or line in q)
 
 
-def new_state(channel_id: str, question: str, links: dict, thread_ts: str = "",
-              permalink: str = "", draft_id: str = "") -> dict:
+def new_state(
+    channel_id: str, question: str, links: dict, thread_ts: str = "", permalink: str = "", draft_id: str = ""
+) -> dict:
     return {
         "channel_id": channel_id,
         "thread_ts": thread_ts,
@@ -244,16 +245,14 @@ def cmd_create(args: argparse.Namespace) -> int:
     links = {"tickets": args.ticket, "epics": args.epic, "prds": args.prd}
     if args.permalink:
         channel, thread_ts = parse_permalink(args.permalink)
-        state = new_state(channel, args.question, links, thread_ts=thread_ts,
-                          permalink=args.permalink)
+        state = new_state(channel, args.question, links, thread_ts=thread_ts, permalink=args.permalink)
     else:
         channel, draft_id = args.channel, args.draft_id
         if args.draft_json:
             draft = json.load(sys.stdin)
             channel, draft_id = draft["channel_id"], draft["draft_id"]
         if not channel or not draft_id:
-            print("error: give --permalink, --channel and --draft-id, or --draft-json -",
-                  file=sys.stderr)
+            print("error: give --permalink, --channel and --draft-id, or --draft-json -", file=sys.stderr)
             return 1
         state = new_state(channel, args.question, links, draft_id=draft_id)
     path = args.state_dir / state_name(state)

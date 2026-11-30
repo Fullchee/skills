@@ -130,11 +130,7 @@ def test_actionable(body, expected):
 
 def all_nodes():
     pages = [json.loads(fixture(f"threads_page{i}.json")) for i in (1, 2)]
-    return [
-        n
-        for p in pages
-        for n in p["data"]["repository"]["pullRequest"]["reviewThreads"]["nodes"]
-    ]
+    return [n for p in pages for n in p["data"]["repository"]["pullRequest"]["reviewThreads"]["nodes"]]
 
 
 @pytest.mark.parametrize(
@@ -178,9 +174,7 @@ def test_filter_general(bodies, kept):
 
 
 def test_filter_general_fixture():
-    got = threads.filter_general(
-        json.loads(fixture("general_comments.json"))["comments"]
-    )
+    got = threads.filter_general(json.loads(fixture("general_comments.json"))["comments"])
     assert got == [
         {"author": "(deleted user)", "body": "Typo in title", "url": "u4"},
         {"author": "alice", "body": "Also add docs", "url": "u5"},
@@ -223,9 +217,7 @@ def test_fetch_whole_pr_paginates(gh):
     ],
 )
 def test_fetch_review(gh, body, expected):
-    fake = gh(
-        graphql_rules(**{"reviews/456/comments": "51\n52\n", "reviews/456": body})
-    )
+    fake = gh(graphql_rules(**{"reviews/456/comments": "51\n52\n", "reviews/456": body}))
     result = threads.fetch(threads.parse_url(PR_URL + "#pullrequestreview-456"))
     assert [t["threadId"] for t in result["threads"]] == ["T_followup"]
     assert result["general_comments"] == []
@@ -270,9 +262,7 @@ def test_reply_general(gh):
         ('{"data":{"resolveReviewThread":{"thread":{"isResolved":true}}}}', "resolved"),
         ('{"errors":[{"type":"FORBIDDEN"}]}', "forbidden"),
         (
-            threads.GhError(
-                '{"errors":[{"type":"FORBIDDEN"}]} gh: Resource not accessible'
-            ),
+            threads.GhError('{"errors":[{"type":"FORBIDDEN"}]} gh: Resource not accessible'),
             "forbidden",
         ),
     ],

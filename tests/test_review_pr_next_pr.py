@@ -2,7 +2,7 @@ import json
 import os
 import runpy
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -10,7 +10,7 @@ import pytest
 from tests.script_loader import load_script
 
 np = load_script("skills/review/review-pr/scripts/next_pr.py")
-NOW = datetime(2026, 11, 29, 12, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 11, 29, 12, 0, tzinfo=UTC)
 WINDOW = np.Window(now=NOW, quiet=timedelta(minutes=15), stale=timedelta(minutes=120))
 ORCA = json.dumps({"result": {"repos": [{"path": "/src/app"}, {"path": "/src/notgit"}, {"path": "/src/gitlab"}]}})
 
@@ -26,7 +26,12 @@ def fake_run(make_fake_run, tmp_path, monkeypatch):
 
 
 def pr(number: int, updated: str, repo: str = "Acme/App") -> dict:
-    return {"number": number, "repository": {"nameWithOwner": repo}, "url": f"https://github.com/{repo}/pull/{number}", "updatedAt": updated}
+    return {
+        "number": number,
+        "repository": {"nameWithOwner": repo},
+        "url": f"https://github.com/{repo}/pull/{number}",
+        "updatedAt": updated,
+    }
 
 
 def stub_world(responses, prs, *, commit_age=30, statuses=(), logins=("me",)):
@@ -47,7 +52,10 @@ def status(state: str, minutes_ago: int, context: str = "agent-review") -> dict:
 
 def test_picks_least_recently_updated_pr_in_a_local_repo(fake_run):
     responses, calls = fake_run
-    stub_world(responses, [pr(2, "2026-11-29T10:00:00Z"), pr(1, "2026-11-29T09:00:00Z"), pr(3, "2026-11-29T08:00:00Z", "acme/elsewhere")])
+    stub_world(
+        responses,
+        [pr(2, "2026-11-29T10:00:00Z"), pr(1, "2026-11-29T09:00:00Z"), pr(3, "2026-11-29T08:00:00Z", "acme/elsewhere")],
+    )
     assert np.next_pr(WINDOW) == {
         "url": "https://github.com/Acme/App/pull/1",
         "repo": "Acme/App",
@@ -56,7 +64,9 @@ def test_picks_least_recently_updated_pr_in_a_local_repo(fake_run):
         "account": "me",
         "updatedAt": "2026-11-29T09:00:00Z",
     }
-    gh_reads = [token for cmd, token in zip(calls, calls.tokens) if cmd[:2] in (["gh", "search"], ["gh", "pr"], ["gh", "api"])]
+    gh_reads = [
+        token for cmd, token in zip(calls, calls.tokens) if cmd[:2] in (["gh", "search"], ["gh", "pr"], ["gh", "api"])
+    ]
     assert gh_reads == ["tok"] * 5
 
 
@@ -72,7 +82,11 @@ def test_skips_pr(fake_run, commit_age, statuses):
 
 @pytest.mark.parametrize(
     ("statuses", "commits"),
-    [([status("pending", 180)], None), ([status("success", 20, context="ci")], None), ([], [{"oid": "other", "committedDate": iso(1)}])],
+    [
+        ([status("pending", 180)], None),
+        ([status("success", 20, context="ci")], None),
+        ([], [{"oid": "other", "committedDate": iso(1)}]),
+    ],
     ids=["crashed-run", "only-other-checks", "head-beyond-100-commits"],
 )
 def test_picks_pr(fake_run, statuses, commits):

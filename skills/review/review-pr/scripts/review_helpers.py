@@ -49,7 +49,7 @@ HUNK_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 
 def run(cmd: list[str], *, cwd: str | None = None, token: str | None = None) -> tuple[int, str]:
     env = {**os.environ, "GH_TOKEN": token} if token else None
-    proc = subprocess.run(cmd, capture_output=True, text=True, cwd=cwd, env=env)
+    proc = subprocess.run(cmd, check=False, capture_output=True, text=True, cwd=cwd, env=env)
     return proc.returncode, proc.stdout.strip()
 
 
@@ -97,7 +97,10 @@ def branch_or_pr(branch: str | None) -> dict:
 
 
 def is_branch(name: str) -> bool:
-    return any(run(["git", "rev-parse", "--verify", "--quiet", ref])[0] == 0 for ref in (f"refs/heads/{name}", f"refs/remotes/origin/{name}"))
+    return any(
+        run(["git", "rev-parse", "--verify", "--quiet", ref])[0] == 0
+        for ref in (f"refs/heads/{name}", f"refs/remotes/origin/{name}")
+    )
 
 
 def classify(args: list[str]) -> dict:
@@ -112,7 +115,9 @@ def classify(args: list[str]) -> dict:
         if match := PR_URL_RE.match(arg):
             owner, repo, number, frag = match["owner"], match["repo"], match["number"], match["frag"]
             comment = source_comment(owner, repo, number, frag) if frag else None
-            return pr_target(int(number), f"{owner}/{repo}", f"https://github.com/{owner}/{repo}/pull/{number}", comment)
+            return pr_target(
+                int(number), f"{owner}/{repo}", f"https://github.com/{owner}/{repo}/pull/{number}", comment
+            )
         if not os.path.exists(arg) and is_branch(arg):
             return branch_or_pr(arg)
     if all(os.path.exists(a) for a in args):
@@ -217,7 +222,19 @@ def latest_status(*, repo: str, sha: str, token: str | None = None) -> CommitSta
 
 
 def pr_gate(*, number: int, repo: str | None) -> dict[str, object]:
-    pr = cast(PullRequest, gh_json(["pr", "view", str(number), *(["-R", repo] if repo else []), "--json", "author,isDraft,headRefOid,headRefName,url"]))
+    pr = cast(
+        PullRequest,
+        gh_json(
+            [
+                "pr",
+                "view",
+                str(number),
+                *(["-R", repo] if repo else []),
+                "--json",
+                "author,isDraft,headRefOid,headRefName,url",
+            ]
+        ),
+    )
     repo = repo or "/".join(pr["url"].split("/")[3:5])
     login = viewer().lower()
     status = latest_status(repo=repo, sha=pr["headRefOid"])
@@ -233,7 +250,12 @@ def pr_gate(*, number: int, repo: str | None) -> dict[str, object]:
 
 
 def set_status(*, repo: str, sha: str, state: str, description: str, target_url: str | None) -> None:
-    fields = [f"state={state}", f"context={STATUS_CONTEXT}", f"description={description}", *([f"target_url={target_url}"] if target_url else [])]
+    fields = [
+        f"state={state}",
+        f"context={STATUS_CONTEXT}",
+        f"description={description}",
+        *([f"target_url={target_url}"] if target_url else []),
+    ]
     gh_json(["api", f"repos/{repo}/statuses/{sha}", *(arg for field in fields for arg in ("-f", field))])
 
 
@@ -355,14 +377,18 @@ def main(argv: list[str] | None = None) -> int:
     elif args.cmd == "pr-gate":
         print(json.dumps(pr_gate(number=args.number, repo=args.repo)))
     elif args.cmd == "set-status":
-        set_status(repo=args.repo, sha=args.sha, state=args.state, description=args.description, target_url=args.target_url)
+        set_status(
+            repo=args.repo, sha=args.sha, state=args.state, description=args.description, target_url=args.target_url
+        )
         print(f"{STATUS_CONTEXT}: {args.state}")
     elif args.cmd == "upsert-comment":
         print(upsert_comment(repo=args.repo, number=args.number, body=read(args.body_file)))
     elif args.cmd == "ledger" and args.action == "show":
         print(json.dumps(load_ledger(repo=args.repo, number=args.number) or {}))
     elif args.cmd == "ledger":
-        print(record_ledger(repo=args.repo, number=args.number, head=args.head, findings=json.loads(read(args.findings))))
+        print(
+            record_ledger(repo=args.repo, number=args.number, head=args.head, findings=json.loads(read(args.findings)))
+        )
     else:
         root = args.root or run(["git", "rev-parse", "--show-toplevel"])[1]
         print(link(args.path, args.line, root))

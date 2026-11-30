@@ -68,14 +68,29 @@ def test_check_draft_bug_with_scenarios_prints_their_sum(tmp_path):
 STORY_BREAKS = {
     "missing section": (("## Background\n", "## Backstory\n"), ["no '## Background' section"]),
     "missing SO THAT": (("**SO THAT**", "SO THAT"), ["no **SO THAT** line"]),
-    "wrong total": (("**Total: 1.75 pts**", "**Total: 3 pts**"), ["**Total: 3 pts** doesn't match the scenarios' sum (1.75)"]),
+    "wrong total": (
+        ("**Total: 1.75 pts**", "**Total: 3 pts**"),
+        ["**Total: 3 pts** doesn't match the scenarios' sum (1.75)"],
+    ),
     "missing total": (("**Total: 1.75 pts**", "Total"), ["no '**Total: N pts**' line"]),
-    "bad estimate": (("### [1] Scenario", "### [1.5] Scenario"), ["scenario estimate 1.5 isn't one of: 0.25 0.5 0.75 1 2 3 4 5"]),
+    "bad estimate": (
+        ("### [1] Scenario", "### [1.5] Scenario"),
+        ["scenario estimate 1.5 isn't one of: 0.25 0.5 0.75 1 2 3 4 5"],
+    ),
     "expand macro": (("## Background\n", "## Background\n\n{expand:Logs}x{expand}\n"), ["replace {expand} macros"]),
-    "plan not last": (("</details>\n", "</details>\n\nTrailing note.\n"), ["end with the <details><summary>🤖 Implementation plan"]),
-    "last details not the plan": (("🤖 Implementation plan (for agents)", "Notes"), ["end with the <details><summary>🤖 Implementation plan"]),
+    "plan not last": (
+        ("</details>\n", "</details>\n\nTrailing note.\n"),
+        ["end with the <details><summary>🤖 Implementation plan"],
+    ),
+    "last details not the plan": (
+        ("🤖 Implementation plan (for agents)", "Notes"),
+        ["end with the <details><summary>🤖 Implementation plan"],
+    ),
     "multi-line details": (
-        ("<details><summary>🤖 Implementation plan (for agents)</summary>", "<details>\n<summary>🤖 Implementation plan (for agents)</summary>"),
+        (
+            "<details><summary>🤖 Implementation plan (for agents)</summary>",
+            "<details>\n<summary>🤖 Implementation plan (for agents)</summary>",
+        ),
         ["write each <details> as one line"],
     ),
     "unclosed details": (("</details>\n", "\n"), ["1 <details> lines but 0 </details> lines", "end with the"]),
@@ -217,8 +232,11 @@ def stub_epic(description: str) -> str:
     ],
 )
 def test_check_title_tag(title, code, stderr):
-    result = jira(stub_epic("h3. [B1] [F4] [[B2]|/browse/DEV-12] [[B3]|/browse/DEV-13] [[B3]|/browse/DEV-14]")
-                  + 'check_title_tag DEV-1 "$1"', title)
+    result = jira(
+        stub_epic("h3. [B1] [F4] [[B2]|/browse/DEV-12] [[B3]|/browse/DEV-13] [[B3]|/browse/DEV-14]")
+        + 'check_title_tag DEV-1 "$1"',
+        title,
+    )
     assert (result.returncode, result.stderr.strip()) == (code, stderr)
 
 
@@ -245,10 +263,7 @@ def test_unfenced_drops_backtick_and_tilde_fences(tmp_path):
     ],
 )
 def test_draft_work_items(tmp_path, skip, items):
-    text = (
-        "See DEV-12, DEV-12 again and XDEV-5 and DEV-99.\n"
-        f"Also {SITE}/browse/OPS-7.\n```\nDEV-1000 fenced\n```\n"
-    )
+    text = f"See DEV-12, DEV-12 again and XDEV-5 and DEV-99.\nAlso {SITE}/browse/OPS-7.\n```\nDEV-1000 fenced\n```\n"
     result = jira('draft_work_items "$@"', draft(tmp_path, text), *skip)
     assert (result.returncode, result.stdout) == (0, items)
 
@@ -268,7 +283,10 @@ def test_draft_confluence_pages():
     [
         ("none\n", ""),
         (f"```\n{SITE}/wiki/x\n```\n", ""),
-        (f"<{SITE}/wiki/a>, \"{SITE}/wiki/b\" |{SITE}/wiki/c| [{SITE}/wiki/d]\n", "".join(f"{SITE}/wiki/{p}\n" for p in "abcd")),
+        (
+            f'<{SITE}/wiki/a>, "{SITE}/wiki/b" |{SITE}/wiki/c| [{SITE}/wiki/d]\n',
+            "".join(f"{SITE}/wiki/{p}\n" for p in "abcd"),
+        ),
         ("https://other.atlassian.net/wiki/x\n", ""),
     ],
 )
@@ -279,22 +297,27 @@ def test_draft_confluence_pages_edges(tmp_path, text, pages):
 
 # --- add_links, link_work_items (api stubbed) ----------------------------------------------------
 
-LINK_STUBS = (
-    'link_work_items() { echo "items $*"; }\n'
-    'link_confluence_pages() { echo "pages $*"; }\n'
-)
+LINK_STUBS = 'link_work_items() { echo "items $*"; }\nlink_confluence_pages() { echo "pages $*"; }\n'
 
 
 @pytest.mark.parametrize(
     ("args", "out"),
     [
         # draft cites DEV-12, DEV-99, OPS-7 and two pages; key DEV-99 and parent DEV-12 drop out
-        (["DEV-99", "DEV-12", "--"], f"items DEV-99 OPS-7\npages DEV-99 {SITE}/wiki/spaces/ENG/pages/123/Export {SITE}/wiki/spaces/ENG/pages/456\n"),
+        (
+            ["DEV-99", "DEV-12", "--"],
+            f"items DEV-99 OPS-7\npages DEV-99 {SITE}/wiki/spaces/ENG/pages/123/Export {SITE}/wiki/spaces/ENG/pages/456\n",
+        ),
         # explicit links merge with the draft's, deduped and sorted; the key itself never links
-        (["DEV-5", "DEV-1", "DEV-5", "DEV-7", "DEV-99", "--", f"{SITE}/wiki/z", f"{SITE}/wiki/z"],
-         f"items DEV-5 DEV-12 DEV-7 DEV-99 OPS-7\npages DEV-5 {SITE}/wiki/spaces/ENG/pages/123/Export {SITE}/wiki/spaces/ENG/pages/456 {SITE}/wiki/z\n"),
+        (
+            ["DEV-5", "DEV-1", "DEV-5", "DEV-7", "DEV-99", "--", f"{SITE}/wiki/z", f"{SITE}/wiki/z"],
+            f"items DEV-5 DEV-12 DEV-7 DEV-99 OPS-7\npages DEV-5 {SITE}/wiki/spaces/ENG/pages/123/Export {SITE}/wiki/spaces/ENG/pages/456 {SITE}/wiki/z\n",
+        ),
         # no parent (an update of a ticket without one)
-        (["DEV-5", "", "--"], f"items DEV-5 DEV-12 OPS-7\npages DEV-5 {SITE}/wiki/spaces/ENG/pages/123/Export {SITE}/wiki/spaces/ENG/pages/456\n"),
+        (
+            ["DEV-5", "", "--"],
+            f"items DEV-5 DEV-12 OPS-7\npages DEV-5 {SITE}/wiki/spaces/ENG/pages/123/Export {SITE}/wiki/spaces/ENG/pages/456\n",
+        ),
     ],
 )
 def test_add_links(args, out):
@@ -313,7 +336,7 @@ def test_add_links_nothing_to_link(tmp_path):
 def test_link_work_items_skips_existing_and_reports_failures():
     snippet = (
         """api() { printf '%s' '{"fields":{"issuelinks":[{"inwardIssue":{"key":"DEV-2"}},{"outwardIssue":{"key":"DEV-3"}}]}}'; }\n"""
-        'json_api() { [[ $3 != *DEV-5* ]]; }\n'
+        "json_api() { [[ $3 != *DEV-5* ]]; }\n"
         "link_work_items DEV-1 DEV-2 DEV-3 DEV-4 DEV-5"
     )
     result = jira(snippet)
@@ -344,12 +367,20 @@ def test_details_to_markers(tmp_path):
 @pytest.mark.parametrize(
     ("wiki", "out"),
     [
-        ("see [https://a.io/x] and [http://b.io]", "see [https://a.io/x|https://a.io/x|smart-link] and [http://b.io|http://b.io|smart-link]"),
+        (
+            "see [https://a.io/x] and [http://b.io]",
+            "see [https://a.io/x|https://a.io/x|smart-link] and [http://b.io|http://b.io|smart-link]",
+        ),
         ("[label|https://b.io] and [ftp://c.io]", "[label|https://b.io] and [ftp://c.io]"),
-        ("{code}[https://c.io]{code} [https://d.io]", "{code}[https://c.io]{code} [https://d.io|https://d.io|smart-link]"),
+        (
+            "{code}[https://c.io]{code} [https://d.io]",
+            "{code}[https://c.io]{code} [https://d.io|https://d.io|smart-link]",
+        ),
         ("{code:java}x{code}[https://f.io]", "{code:java}x{code}[https://f.io|https://f.io|smart-link]"),
-        ("{noformat}\n[https://e.io]\n{noformat}\n[https://g.io]",
-         "{noformat}\n[https://e.io]\n{noformat}\n[https://g.io|https://g.io|smart-link]"),
+        (
+            "{noformat}\n[https://e.io]\n{noformat}\n[https://g.io]",
+            "{noformat}\n[https://e.io]\n{noformat}\n[https://g.io|https://g.io|smart-link]",
+        ),
     ],
 )
 def test_smart_links(wiki, out):
@@ -403,7 +434,9 @@ def test_jira_auth(monkeypatch, env, acli, code, out):
             monkeypatch.delenv(name)
         else:
             monkeypatch.setenv(name, value)
-    snippet = f"acli() {{ echo '{acli}'; }}\njira_auth; rc=$?\necho \"email=${{email:-}} err=$JIRA_AUTH_ERROR\"; exit $rc"
+    snippet = (
+        f"acli() {{ echo '{acli}'; }}\njira_auth; rc=$?\necho \"email=${{email:-}} err=$JIRA_AUTH_ERROR\"; exit $rc"
+    )
     result = run_bash(API, snippet)
     assert (result.returncode, result.stdout.strip()) == (code, out)
 
@@ -417,10 +450,30 @@ def curl_stub(status: int, body: str = '{"ok":true}') -> str:
     ("snippet", "status", "code", "stdout", "stderr", "args"),
     [
         ("api GET 'issue/DEV-1'", 200, 0, '{"ok":true}', "", ["--retry", "3", "GET", f"{SITE}/rest/api/2/issue/DEV-1"]),
-        ("JIRA_RETRIES=0 JIRA_API_VERSION=3 api PUT issue/DEV-1", 204, 0, '{"ok":true}', "", ["PUT", f"{SITE}/rest/api/3/issue/DEV-1"]),
-        ("api GET issue/DEV-404", 404, 1, "", 'GET issue/DEV-404 → HTTP 404: {"ok":true}', [f"{SITE}/rest/api/2/issue/DEV-404"]),
-        ("json_api POST issue '{\"a\":1}'", 201, 0, '{"ok":true}', "",
-         ["Content-Type: application/json", '{"a":1}', f"{SITE}/rest/api/2/issue"]),
+        (
+            "JIRA_RETRIES=0 JIRA_API_VERSION=3 api PUT issue/DEV-1",
+            204,
+            0,
+            '{"ok":true}',
+            "",
+            ["PUT", f"{SITE}/rest/api/3/issue/DEV-1"],
+        ),
+        (
+            "api GET issue/DEV-404",
+            404,
+            1,
+            "",
+            'GET issue/DEV-404 → HTTP 404: {"ok":true}',
+            [f"{SITE}/rest/api/2/issue/DEV-404"],
+        ),
+        (
+            "json_api POST issue '{\"a\":1}'",
+            201,
+            0,
+            '{"ok":true}',
+            "",
+            ["Content-Type: application/json", '{"a":1}', f"{SITE}/rest/api/2/issue"],
+        ),
     ],
 )
 def test_api(tmp_path, monkeypatch, snippet, status, code, stdout, stderr, args):
@@ -454,7 +507,9 @@ def test_attach_file(monkeypatch, tmp_path):
 
 
 def cli(*args: str, cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(["bash", str(REPO / JIRA), *args], capture_output=True, text=True, cwd=cwd, env=os.environ)
+    return subprocess.run(
+        ["bash", str(REPO / JIRA), *args], check=False, capture_output=True, text=True, cwd=cwd, env=os.environ
+    )
 
 
 def test_sourcing_skips_the_dispatch():
@@ -481,21 +536,50 @@ def test_cli_needs_token(monkeypatch):
         (["--nope"], "unknown create argument: --nope"),
         (["--epic", "DEV-1"], "create needs --epic, --title and --description-file"),
         (["--epic", "DEV-1", "--title", "t", "--description-file", "missing.md"], "no such file: missing.md"),
-        (["--epic", "DEV-1", "--title", "t", "--description-file", "bug.md", "--file", "gone.png"], "no such file: gone.png"),
-        (["--epic", "DEV-1", "--title", "t", "--description-file", "bug.md", "--bug", "--label", "P1", "--label", "P3"],
-         "a ticket can't carry both P1 and P3"),
-        (["--epic", "DEV-1", "--title", "Fix it", "--description-file", "debt.md", "--improvement"],
-         "a P3 or Improvement title starts with [I#C#] (impact, complexity 1-5): Fix it"),
-        (["--epic", "DEV-1", "--title", "[I6C1] Fix it", "--description-file", "debt.md", "--bug", "--label", "P3"],
-         "a P3 or Improvement title starts with [I#C#] (impact, complexity 1-5): [I6C1] Fix it"),
-        (["--epic", "DEV-1", "--title", "[I2C3] Fix", "--description-file", "story.md", "--improvement"],
-         "story.md doesn't match the ticket template:"),
-        (["--epic", "DEV-1", "--title", "Crash", "--description-file", "bug.md", "--bug"],
-         "no ### [N] Scenario headings in bug.md; pass --points"),
-        (["--epic", "DEV-1", "--title", "Crash", "--description-file", "bug.md", "--bug", "--points", "two"],
-         "--points must be a number: two"),
-        (["--epic", "DEV-1", "--title", "[B1] x", "--description-file", "story.md", "--points", "2"],
-         "points come from the scenario lines in story.md (1.75); drop --points"),
+        (
+            ["--epic", "DEV-1", "--title", "t", "--description-file", "bug.md", "--file", "gone.png"],
+            "no such file: gone.png",
+        ),
+        (
+            [
+                "--epic",
+                "DEV-1",
+                "--title",
+                "t",
+                "--description-file",
+                "bug.md",
+                "--bug",
+                "--label",
+                "P1",
+                "--label",
+                "P3",
+            ],
+            "a ticket can't carry both P1 and P3",
+        ),
+        (
+            ["--epic", "DEV-1", "--title", "Fix it", "--description-file", "debt.md", "--improvement"],
+            "a P3 or Improvement title starts with [I#C#] (impact, complexity 1-5): Fix it",
+        ),
+        (
+            ["--epic", "DEV-1", "--title", "[I6C1] Fix it", "--description-file", "debt.md", "--bug", "--label", "P3"],
+            "a P3 or Improvement title starts with [I#C#] (impact, complexity 1-5): [I6C1] Fix it",
+        ),
+        (
+            ["--epic", "DEV-1", "--title", "[I2C3] Fix", "--description-file", "story.md", "--improvement"],
+            "story.md doesn't match the ticket template:",
+        ),
+        (
+            ["--epic", "DEV-1", "--title", "Crash", "--description-file", "bug.md", "--bug"],
+            "no ### [N] Scenario headings in bug.md; pass --points",
+        ),
+        (
+            ["--epic", "DEV-1", "--title", "Crash", "--description-file", "bug.md", "--bug", "--points", "two"],
+            "--points must be a number: two",
+        ),
+        (
+            ["--epic", "DEV-1", "--title", "[B1] x", "--description-file", "story.md", "--points", "2"],
+            "points come from the scenario lines in story.md (1.75); drop --points",
+        ),
     ],
 )
 def test_cli_create_validation(args, error):

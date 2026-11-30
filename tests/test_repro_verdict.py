@@ -80,8 +80,6 @@ def test_main_rejects_bad_input(monkeypatch, capsys, argv, stdin, error):
 
 
 def test_runs_as_script():
-    result = subprocess.run(
-        [sys.executable, str(REPO / SCRIPT), "✅", "⏭️"], capture_output=True, text=True, check=True
-    )
+    result = subprocess.run([sys.executable, str(REPO / SCRIPT), "✅", "⏭️"], capture_output=True, text=True, check=True)
 
     assert result.stdout.splitlines()[0] == "VERDICT=✅"

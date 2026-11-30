@@ -70,9 +70,15 @@ def fake(monkeypatch):
 @pytest.mark.parametrize(
     ("check", "expected"),
     [
-        (CB_REGIONAL, {"kind": "cloud_build", "build_id": BUILD_REGIONAL, "project_number": "123456", "region": "us-central1"}),
+        (
+            CB_REGIONAL,
+            {"kind": "cloud_build", "build_id": BUILD_REGIONAL, "project_number": "123456", "region": "us-central1"},
+        ),
         (CB_GLOBAL, {"kind": "cloud_build", "build_id": BUILD_GLOBAL, "project_number": "123456", "region": None}),
-        ({"link": "https://x/cloud-build/builds;region=global/b1?a=1&project=9"}, {"kind": "cloud_build", "build_id": "b1", "project_number": "9", "region": None}),
+        (
+            {"link": "https://x/cloud-build/builds;region=global/b1?a=1&project=9"},
+            {"kind": "cloud_build", "build_id": "b1", "project_number": "9", "region": None},
+        ),
         (GHA_JOB, {"kind": "github_actions", "run_id": "42", "job_id": "777"}),
         (GHA_RUN, {"kind": "github_actions", "run_id": "43", "job_id": None}),
         (TRIGGER, {"kind": "trigger"}),
@@ -183,7 +189,10 @@ def test_all_kinds_end_to_end(fake, tmp_path):
 
     cb = by_name["cb-test"]
     assert (cb["kind"], cb["build_status"], cb["detail"], cb["failed_step"]) == (
-        "cloud_build", "FAILURE", "Build step failure", "test",
+        "cloud_build",
+        "FAILURE",
+        "Build step failure",
+        "test",
     )
     assert Path(cb["log_file"]) == tmp_path / "logs" / f"build-{BUILD_REGIONAL}.log"
     assert Path(cb["log_file"]).read_text() == fixture("vitest.log")
@@ -257,11 +266,14 @@ def test_gh_error(fake, tmp_path, out, err):
     assert result == {"status": "gh_error", "message": err or out}
 
 
-@pytest.mark.parametrize(("env", "argv", "expected"), [
-    ({"TMPDIR": "ENV"}, [], "ENV"),
-    ({}, [], "/tmp"),
-    ({}, ["--out-dir", "ARG"], "ARG"),
-])
+@pytest.mark.parametrize(
+    ("env", "argv", "expected"),
+    [
+        ({"TMPDIR": "ENV"}, [], "ENV"),
+        ({}, [], "/tmp"),
+        ({}, ["--out-dir", "ARG"], "ARG"),
+    ],
+)
 def test_main_prints_json_and_returns_code(monkeypatch, capsys, tmp_path, env, argv, expected):
     monkeypatch.delenv("TMPDIR", raising=False)
     for k, v in env.items():
@@ -286,7 +298,7 @@ def test_run_calls_subprocess():
 
 def test_script_runs_as_executable():
     path = REPO / "skills/review/fix-ci/scripts/failed_logs.py"
-    r = subprocess.run([str(path), "--help"], capture_output=True, text=True)
+    r = subprocess.run([str(path), "--help"], check=False, capture_output=True, text=True)
     assert r.returncode == 0
     assert "gcloud auth login" in r.stdout
 
