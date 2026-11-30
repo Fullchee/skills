@@ -21,9 +21,10 @@ def fixture(name: str) -> str:
 @pytest.mark.parametrize(
     ("branch", "expected"),
     [
-        ("DEV-123-add-thing", ("DEV-123", ".plans/DEV-123-DEV-123-add-thing.md")),
-        ("fullchee/DEV-9 my  branch!", ("DEV-9", ".plans/DEV-9-fullchee-DEV-9-my-branch.md")),
-        ("/feat//DEV-4_x.y/", ("DEV-4", ".plans/DEV-4-feat-DEV-4_x.y.md")),
+        ("DEV-123-add-thing", ("DEV-123", ".plans/DEV-123-add-thing.md")),
+        ("fullchee/DEV-9 my  branch!", ("DEV-9", ".plans/DEV-9-fullchee-my-branch.md")),
+        ("/feat//DEV-4_x.y/", ("DEV-4", ".plans/DEV-4-feat-_x.y.md")),
+        ("DEV-5", ("DEV-5", ".plans/DEV-5.md")),
         ("no-ticket-here", None),
     ],
 )
@@ -93,7 +94,7 @@ def test_main_plan_path_uses_current_branch(
 ) -> None:
     monkeypatch.setattr(prh, "run", lambda cmd: "me/DEV-7-x")
     assert prh.main(["plan-path"]) == 0
-    assert capsys.readouterr().out == "TICKET=DEV-7\nPLAN=.plans/DEV-7-me-DEV-7-x.md\n"
+    assert capsys.readouterr().out == "TICKET=DEV-7\nPLAN=.plans/DEV-7-me-x.md\n"
 
 
 def test_main_plan_path_without_ticket(capsys: pytest.CaptureFixture[str]) -> None:

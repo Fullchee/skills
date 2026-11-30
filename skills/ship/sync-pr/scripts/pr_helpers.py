@@ -56,7 +56,9 @@ def plan_path(branch: str) -> tuple[str, str] | None:
     ticket = ticket_from(branch)
     if ticket is None:
         return None
-    return ticket, f".plans/{ticket}-{slugify(branch)}.md"
+    # Branches already start with the ticket (DEV-1-x), so the slug drops it to avoid DEV-1-DEV-1-x.
+    slug = slugify(branch.replace(ticket, "", 1))
+    return ticket, f".plans/{ticket}-{slug}.md" if slug else f".plans/{ticket}.md"
 
 
 def title_problems(title: str, ticket: str | None = None) -> list[str]:
