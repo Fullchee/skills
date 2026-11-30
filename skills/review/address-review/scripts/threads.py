@@ -111,7 +111,7 @@ def actionable(body: str) -> bool:
 
 
 def filter_threads(nodes: list[dict[str, Any]], ids: list[int] | None) -> list[dict[str, Any]]:
-    """ids None keeps threads from any review; a list keeps threads holding one of them."""
+    """Keep threads from any review when `ids` is None, else threads holding one of those ids."""
     keep = []
     for node in nodes:
         comments = node["comments"]["nodes"]
@@ -167,7 +167,7 @@ def is_forbidden(text: str) -> bool:
 
 
 def resolve_target(url: str | None) -> dict[str, Any]:
-    if url is not None:
+    if url:
         return parse_url(url)
     try:
         pr = json.loads(run(["pr", "view", "--json", "number,url"]))

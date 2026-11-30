@@ -3,14 +3,15 @@ import json
 import os
 import runpy
 import sys
-from collections.abc import Callable
 from pathlib import Path
-from types import ModuleType
+from typing import TYPE_CHECKING
 
 import pytest
 
-from tests.conftest import Calls
 from tests.script_loader import REPO, load_script
+
+if TYPE_CHECKING:
+    from tests.conftest import FakeRunState, MakeFakeRun, Responses
 
 SCRIPT = "skills/review/review-pr/scripts/review_helpers.py"
 rh = load_script(SCRIPT)
@@ -18,12 +19,9 @@ FIXTURES = Path(__file__).parent / "fixtures" / "review-pr"
 PR_URL = "https://github.com/acme/app/pull/7"
 OPEN_PR = json.dumps({"number": 7, "state": "OPEN", "url": PR_URL})
 
-type Responses = dict[str, tuple[int, str]]
-type FakeRun = tuple[Responses, Calls]
-
 
 @pytest.fixture
-def fake_run(make_fake_run: Callable[[ModuleType], FakeRun]) -> FakeRun:
+def fake_run(make_fake_run: MakeFakeRun) -> FakeRunState:
     return make_fake_run(rh)
 
 
@@ -39,7 +37,7 @@ def comment(url: str) -> str:
         ("pullrequestreview-33", "repos/acme/app/pulls/7/reviews/33"),
     ],
 )
-def test_target_comment_url(fake_run: FakeRun, frag: str, endpoint: str) -> None:
+def test_target_comment_url(fake_run: FakeRunState, frag: str, endpoint: str) -> None:
     responses, _ = fake_run
     url = f"{PR_URL}#{frag}"
     responses[f"gh api {endpoint}"] = (0, comment(url.replace("acme", "Acme")))
@@ -58,14 +56,16 @@ def test_target_comment_url(fake_run: FakeRun, frag: str, endpoint: str) -> None
     [(1, ""), (0, comment("https://github.com/other/app/pull/7#issuecomment-11")), (0, json.dumps({"body": None}))],
     ids=["fetch-fails", "other-repo", "no-url"],
 )
-def test_target_invalid_comment_url_reviews_pr_alone(fake_run: FakeRun, response: tuple[int, str]) -> None:
+def test_target_invalid_comment_url_reviews_pr_alone(fake_run: FakeRunState, response: tuple[int, str]) -> None:
     responses, _ = fake_run
     responses["gh api"] = response
     result = rh.classify([f"{PR_URL}#issuecomment-11"])
-    assert result["kind"] == "pr" and result["number"] == 7 and result["source_comment"] is None
+    assert result["kind"] == "pr"
+    assert result["number"] == 7
+    assert result["source_comment"] is None
 
 
-def test_target_plain_pr_url_fetches_nothing(fake_run: FakeRun) -> None:
+def test_target_plain_pr_url_fetches_nothing(fake_run: FakeRunState) -> None:
     _, calls = fake_run
     assert rh.classify([f"{PR_URL}/files"])["source_comment"] is None
     assert calls == []
@@ -93,7 +93,7 @@ def test_target_plain_pr_url_fetches_nothing(fake_run: FakeRun) -> None:
         (["tests", "nope"], {}, {"kind": "unknown"}),
     ],
 )
-def test_classify(fake_run: FakeRun, args: list[str], responses: Responses, expected: dict[str, object]) -> None:
+def test_classify(fake_run: FakeRunState, args: list[str], responses: Responses, expected: dict[str, object]) -> None:
     fake_run[0].update(responses)
     result = rh.classify(args)
     assert expected.items() <= result.items()
@@ -135,7 +135,7 @@ def test_link() -> None:
 
 
 @pytest.mark.parametrize(("args", "code"), [(["local"], 0), (["nope"], 1)])
-def test_main_target(fake_run: FakeRun, capsys: pytest.CaptureFixture[str], args: list[str], code: int) -> None:
+def test_main_target(fake_run: FakeRunState, capsys: pytest.CaptureFixture[str], args: list[str], code: int) -> None:
     assert rh.main(["target", *args]) == code
     assert json.loads(capsys.readouterr().out)["kind"] == ("local" if code == 0 else "unknown")
 
@@ -147,7 +147,7 @@ def test_main_ticket(capsys: pytest.CaptureFixture[str]) -> None:
 
 @pytest.mark.parametrize("source", ["file", "stdin", "git"])
 def test_main_changed_lines(
-    fake_run: FakeRun, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], source: str
+    fake_run: FakeRunState, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], source: str
 ) -> None:
     diff = FIXTURES / "change.diff"
     args = ["changed-lines", "--findings", str(FIXTURES / "findings.json")]
@@ -162,7 +162,7 @@ def test_main_changed_lines(
     assert [f["id"] for f in json.loads(capsys.readouterr().out)] == ["B1", "S1", "S4", "S5"]
 
 
-def test_main_changed_lines_git_fails(fake_run: FakeRun, capsys: pytest.CaptureFixture[str]) -> None:
+def test_main_changed_lines_git_fails(fake_run: FakeRunState, capsys: pytest.CaptureFixture[str]) -> None:
     assert rh.main(["changed-lines", "--findings", "x.json", "--base", "main"]) == 1
     assert "git diff main...HEAD failed" in capsys.readouterr().err
 
@@ -175,7 +175,7 @@ def test_main_verdict(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> Non
 
 
 @pytest.mark.parametrize(("extra", "root"), [(["--root", "/r"], "/r"), ([], "/top")])
-def test_main_link(fake_run: FakeRun, capsys: pytest.CaptureFixture[str], extra: list[str], root: str) -> None:
+def test_main_link(fake_run: FakeRunState, capsys: pytest.CaptureFixture[str], extra: list[str], root: str) -> None:
     fake_run[0]["git rev-parse --show-toplevel"] = (0, "/top")
     assert rh.main(["link", "a.py", "3", *extra]) == 0
     assert capsys.readouterr().out == f"[a.py:3](zed://file{root}/a.py:3)\n"
@@ -192,7 +192,8 @@ def test_script_entrypoint(monkeypatch: pytest.MonkeyPatch, capsys: pytest.Captu
     monkeypatch.setattr(sys, "argv", ["review_helpers.py", "ticket", "DEV-1"])
     with pytest.raises(SystemExit) as exit_info:
         runpy.run_path(str(script), run_name="__main__")
-    assert exit_info.value.code == 0 and capsys.readouterr().out == "DEV-1\n"
+    assert exit_info.value.code == 0
+    assert capsys.readouterr().out == "DEV-1\n"
 
 
 GATE_PR = json.dumps(
@@ -227,7 +228,7 @@ def stub_gh(responses: Responses, *, login: str = "me", comments: str = "[]") ->
     ids=["own-personal-unreviewed", "teammate-org-pending"],
 )
 def test_pr_gate(
-    fake_run: FakeRun, repo: str | None, login: str, statuses: list[dict[str, str]], expected: dict[str, object]
+    fake_run: FakeRunState, repo: str | None, login: str, statuses: list[dict[str, str]], expected: dict[str, object]
 ) -> None:
     responses, calls = fake_run
     responses["gh pr view 7"] = (0, GATE_PR)
@@ -237,7 +238,7 @@ def test_pr_gate(
     assert ("-R" in calls[0]) is (repo is not None)
 
 
-def test_gh_json_fails_loudly(fake_run: FakeRun) -> None:
+def test_gh_json_fails_loudly(fake_run: FakeRunState) -> None:
     with pytest.raises(SystemExit, match="gh api user failed"):
         rh.gh_json(["api", "user"])
 
@@ -246,11 +247,12 @@ def test_gh_json_fails_loudly(fake_run: FakeRun) -> None:
     ("target_url", "fields"),
     [
         (None, ["state=success", "context=agent-review", "description=Clean"]),
+        ("", ["state=success", "context=agent-review", "description=Clean"]),
         ("https://x/c", ["state=success", "context=agent-review", "description=Clean", "target_url=https://x/c"]),
     ],
-    ids=["no-link", "links-comment"],
+    ids=["no-link", "empty-link", "links-comment"],
 )
-def test_set_status(fake_run: FakeRun, target_url: str | None, fields: list[str]) -> None:
+def test_set_status(fake_run: FakeRunState, target_url: str | None, fields: list[str]) -> None:
     responses, calls = fake_run
     responses["gh api repos/o/r/statuses/abc"] = (0, "{}")
     rh.set_status(repo="o/r", sha="abc", state="success", description="Clean", target_url=target_url)
@@ -277,7 +279,7 @@ def test_set_status(fake_run: FakeRun, target_url: str | None, fields: list[str]
     ids=["first-run-adds", "later-run-edits-own-marked-comment", "marker-already-present"],
 )
 def test_upsert_comment(
-    fake_run: FakeRun, comments: list[dict[str, object]], body: str, method: str, endpoint: str, sent: str
+    fake_run: FakeRunState, comments: list[dict[str, object]], body: str, method: str, endpoint: str, sent: str
 ) -> None:
     responses, calls = fake_run
     stub_gh(responses, comments=json.dumps(comments))
@@ -307,7 +309,7 @@ def test_ledger_records_each_head_once(data_home: Path) -> None:
         path = rh.record_ledger(repo="o/r", number=7, head="sha1", findings=[])
     assert rh.load_ledger(repo="o/r", number=7)["reviews"] == ["sha1"]
     assert path == str(data_home / "review-pr" / "o" / "r" / "pr-7.json")
-    assert not os.path.exists(f"{path}.tmp")
+    assert not Path(f"{path}.tmp").exists()
 
 
 @pytest.mark.parametrize(("head", "expected"), [("sha1", True), ("sha2", False)])
@@ -319,7 +321,7 @@ def test_is_reviewed(data_home: Path, head: str, expected: bool) -> None:
 
 def test_ledger_defaults_to_local_share(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("XDG_DATA_HOME", raising=False)
-    assert rh.ledger_path(repo="o/r", number=7) == os.path.expanduser("~/.local/share/review-pr/o/r/pr-7.json")
+    assert rh.ledger_path(repo="o/r", number=7) == Path("~/.local/share/review-pr/o/r/pr-7.json").expanduser()
 
 
 def test_main_ledger_record_then_show(data_home: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -335,10 +337,11 @@ def test_main_ledger_record_then_show(data_home: Path, capsys: pytest.CaptureFix
 def test_main_ledger_record_needs_head(capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit) as exit_info:
         rh.main(["ledger", "record", "o/r", "7"])
-    assert exit_info.value.code == 2 and "--head" in capsys.readouterr().err
+    assert exit_info.value.code == 2
+    assert "--head" in capsys.readouterr().err
 
 
-def test_main_pr_gate(fake_run: FakeRun, capsys: pytest.CaptureFixture[str]) -> None:
+def test_main_pr_gate(fake_run: FakeRunState, capsys: pytest.CaptureFixture[str]) -> None:
     responses, _ = fake_run
     responses["gh pr view 7"] = (0, GATE_PR)
     stub_gh(responses, login="Fullchee")
@@ -347,13 +350,13 @@ def test_main_pr_gate(fake_run: FakeRun, capsys: pytest.CaptureFixture[str]) -> 
     assert json.loads(capsys.readouterr().out)["mine"] is True
 
 
-def test_main_set_status(fake_run: FakeRun, capsys: pytest.CaptureFixture[str]) -> None:
+def test_main_set_status(fake_run: FakeRunState, capsys: pytest.CaptureFixture[str]) -> None:
     fake_run[0]["gh api repos/o/r/statuses/abc"] = (0, "{}")
     assert rh.main(["set-status", "o/r", "abc", "pending", "Review running"]) == 0
     assert capsys.readouterr().out == "agent-review: pending\n"
 
 
-def test_main_upsert_comment(fake_run: FakeRun, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_main_upsert_comment(fake_run: FakeRunState, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     stub_gh(fake_run[0])
     body = tmp_path / "b.md"
     body.write_text("Summary")

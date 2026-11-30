@@ -37,6 +37,7 @@ import os
 import re
 import subprocess
 import sys
+from pathlib import Path
 from typing import Any, TypedDict, cast
 
 TICKET_RE = re.compile(r"[A-Z]+-[0-9]+")
@@ -48,7 +49,7 @@ HUNK_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 
 
 def run(cmd: list[str], *, cwd: str | None = None, token: str | None = None) -> tuple[int, str]:
-    env = {**os.environ, "GH_TOKEN": token} if token is not None else None
+    env = {**os.environ, "GH_TOKEN": token} if token else None
     proc = subprocess.run(cmd, check=False, capture_output=True, text=True, cwd=cwd, env=env)
     return proc.returncode, proc.stdout.strip()
 
@@ -65,7 +66,7 @@ def comment_endpoint(owner: str, repo: str, number: str, frag: str) -> str:
 
 
 def source_comment(owner: str, repo: str, number: str, frag: str) -> dict[str, Any] | None:
-    """The comment behind a PR comment URL, or None if the fetch fails or it is on another PR."""
+    """Fetch the comment behind a PR comment URL, or None if the fetch fails or it is on another PR."""
     code, out = run(["gh", "api", comment_endpoint(owner, repo, number, frag)])
     if code != 0:
         return None
@@ -77,7 +78,7 @@ def source_comment(owner: str, repo: str, number: str, frag: str) -> dict[str, A
 
 
 def pr_for_branch(branch: str | None) -> dict[str, Any] | None:
-    cmd = ["gh", "pr", "view", *([branch] if branch is not None else []), "--json", "number,state,url"]
+    cmd = ["gh", "pr", "view", *([branch] if branch else []), "--json", "number,state,url"]
     code, out = run(cmd)
     if code != 0:
         return None
@@ -105,24 +106,26 @@ def is_branch(name: str) -> bool:
     )
 
 
+def classify_one(arg: str) -> dict[str, Any] | None:
+    if arg == "local":
+        return {"kind": "local"}
+    if arg.isdigit():
+        return pr_target(int(arg))
+    if match := PR_URL_RE.match(arg):
+        owner, repo, number, frag = match["owner"], match["repo"], match["number"], match["frag"]
+        comment = source_comment(owner, repo, number, frag) if frag else None
+        return pr_target(int(number), f"{owner}/{repo}", f"https://github.com/{owner}/{repo}/pull/{number}", comment)
+    if not Path(arg).exists() and is_branch(arg):
+        return branch_or_pr(arg)
+    return None
+
+
 def classify(args: list[str]) -> dict[str, Any]:
     if not args:
         return branch_or_pr(None)
-    if len(args) == 1:
-        arg = args[0]
-        if arg == "local":
-            return {"kind": "local"}
-        if arg.isdigit():
-            return pr_target(int(arg))
-        if match := PR_URL_RE.match(arg):
-            owner, repo, number, frag = match["owner"], match["repo"], match["number"], match["frag"]
-            comment = source_comment(owner, repo, number, frag) if frag else None
-            return pr_target(
-                int(number), f"{owner}/{repo}", f"https://github.com/{owner}/{repo}/pull/{number}", comment
-            )
-        if not os.path.exists(arg) and is_branch(arg):
-            return branch_or_pr(arg)
-    if all(os.path.exists(a) for a in args):
+    if len(args) == 1 and (single := classify_one(args[0])) is not None:
+        return single
+    if all(Path(a).exists() for a in args):
         return {"kind": "paths", "paths": args}
     return {"kind": "unknown", "args": args}
 
@@ -214,24 +217,24 @@ def gh_json(args: list[str], *, token: str | None = None) -> object:
 
 
 def viewer() -> str:
-    return cast(Login, gh_json(["api", "user"]))["login"]
+    return cast("Login", gh_json(["api", "user"]))["login"]
 
 
 def latest_status(*, repo: str, sha: str, token: str | None = None) -> CommitStatus | None:
     # The combined status keeps only the newest status per context, so other CI contexts can't page ours out.
-    combined = cast(CombinedStatus, gh_json(["api", f"repos/{repo}/commits/{sha}/status"], token=token))
+    combined = cast("CombinedStatus", gh_json(["api", f"repos/{repo}/commits/{sha}/status"], token=token))
     return next((s for s in combined["statuses"] if s["context"] == STATUS_CONTEXT), None)
 
 
 def pr_gate(*, number: int, repo: str | None) -> dict[str, object]:
     pr = cast(
-        PullRequest,
+        "PullRequest",
         gh_json(
             [
                 "pr",
                 "view",
                 str(number),
-                *(["-R", repo] if repo is not None else []),
+                *(["-R", repo] if repo else []),
                 "--json",
                 "author,isDraft,headRefOid,headRefName,url",
             ]
@@ -256,7 +259,7 @@ def set_status(*, repo: str, sha: str, state: str, description: str, target_url:
         f"state={state}",
         f"context={STATUS_CONTEXT}",
         f"description={description}",
-        *([f"target_url={target_url}"] if target_url is not None else []),
+        *([f"target_url={target_url}"] if target_url else []),
     ]
     gh_json(["api", f"repos/{repo}/statuses/{sha}", *(arg for field in fields for arg in ("-f", field))])
 
@@ -265,16 +268,16 @@ def upsert_comment(*, repo: str, number: int, body: str) -> str:
     """One review-pr comment per PR: later runs edit it instead of piling up new ones."""
     body = body if COMMENT_MARKER in body else f"{body.rstrip()}\n\n{COMMENT_MARKER}\n"
     login = viewer()
-    comments = cast(list[Comment], gh_json(["api", "--paginate", f"repos/{repo}/issues/{number}/comments"]))
+    comments = cast("list[Comment]", gh_json(["api", "--paginate", f"repos/{repo}/issues/{number}/comments"]))
     ours = [c for c in comments if c["user"]["login"] == login and COMMENT_MARKER in c["body"]]
     endpoint = f"repos/{repo}/issues/comments/{ours[-1]['id']}" if ours else f"repos/{repo}/issues/{number}/comments"
     method = "PATCH" if ours else "POST"
-    return cast(Comment, gh_json(["api", "-X", method, endpoint, "-f", f"body={body}"]))["html_url"]
+    return cast("Comment", gh_json(["api", "-X", method, endpoint, "-f", f"body={body}"]))["html_url"]
 
 
-def ledger_path(*, repo: str, number: int) -> str:
-    base = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
-    return os.path.join(base, "review-pr", repo, f"pr-{number}.json")
+def ledger_path(*, repo: str, number: int) -> Path:
+    base = os.environ.get("XDG_DATA_HOME") or Path("~/.local/share").expanduser()
+    return Path(base, "review-pr", repo, f"pr-{number}.json")
 
 
 def finding_key(finding: dict[str, object]) -> str:
@@ -283,10 +286,9 @@ def finding_key(finding: dict[str, object]) -> str:
 
 def load_ledger(*, repo: str, number: int) -> Ledger | None:
     path = ledger_path(repo=repo, number=number)
-    if not os.path.exists(path):
+    if not path.exists():
         return None
-    with open(path) as f:
-        return cast(Ledger, json.load(f))
+    return cast("Ledger", json.loads(path.read_text()))
 
 
 def is_reviewed(*, repo: str, number: int, head: str) -> bool:
@@ -303,98 +305,134 @@ def record_ledger(*, repo: str, number: int, head: str, findings: list[dict[str,
         first_seen = ledger["findings"].get(key, {}).get("first_seen", head)
         ledger["findings"][key] = {**finding, "first_seen": first_seen, "last_seen": head}
     path = ledger_path(repo=repo, number=number)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
     # A crash mid-write must not leave invalid JSON that breaks every later review of this PR.
-    with open(f"{path}.tmp", "w") as f:
-        json.dump(ledger, f, indent=2)
-    os.replace(f"{path}.tmp", path)
-    return path
+    tmp = path.with_name(f"{path.name}.tmp")
+    tmp.write_text(json.dumps(ledger, indent=2))
+    tmp.replace(path)
+    return str(path)
 
 
 def read(path: str | None) -> str:
     if path is None:
-        return cast(str, sys.stdin.read())
-    with open(path) as f:
-        return f.read()
+        return cast("str", sys.stdin.read())
+    return Path(path).read_text()
 
 
-def main(argv: list[str] | None = None) -> int:
+def cmd_target(args: argparse.Namespace) -> int:
+    result = classify(args.args)
+    print(json.dumps(result))
+    return 1 if result["kind"] == "unknown" else 0
+
+
+def cmd_ticket(args: argparse.Namespace) -> int:
+    print(find_ticket(args.branch, args.title))
+    return 0
+
+
+def cmd_changed_lines(args: argparse.Namespace) -> int:
+    if args.base:
+        code, diff = run(["git", "diff", f"{args.base}...{args.head}"])
+        if code != 0:
+            print(f"Error: git diff {args.base}...{args.head} failed.", file=sys.stderr)
+            return 1
+    else:
+        diff = read(args.diff)
+    print(json.dumps(on_changed_lines(json.loads(read(args.findings)), diff)))
+    return 0
+
+
+def cmd_verdict(args: argparse.Namespace) -> int:
+    print(verdict(json.loads(read(args.rows))))
+    return 0
+
+
+def cmd_link(args: argparse.Namespace) -> int:
+    root = args.root or run(["git", "rev-parse", "--show-toplevel"])[1]
+    print(link(args.path, args.line, root))
+    return 0
+
+
+def cmd_pr_gate(args: argparse.Namespace) -> int:
+    print(json.dumps(pr_gate(number=args.number, repo=args.repo)))
+    return 0
+
+
+def cmd_upsert_comment(args: argparse.Namespace) -> int:
+    print(upsert_comment(repo=args.repo, number=args.number, body=read(args.body_file)))
+    return 0
+
+
+def cmd_set_status(args: argparse.Namespace) -> int:
+    set_status(repo=args.repo, sha=args.sha, state=args.state, description=args.description, target_url=args.target_url)
+    print(f"{STATUS_CONTEXT}: {args.state}")
+    return 0
+
+
+def cmd_ledger_show(args: argparse.Namespace) -> int:
+    print(json.dumps(load_ledger(repo=args.repo, number=args.number) or {}))
+    return 0
+
+
+def cmd_ledger_record(args: argparse.Namespace) -> int:
+    print(record_ledger(repo=args.repo, number=args.number, head=args.head, findings=json.loads(read(args.findings))))
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("target")
     p.add_argument("args", nargs="*")
+    p.set_defaults(func=cmd_target)
     p = sub.add_parser("ticket")
     p.add_argument("branch")
     p.add_argument("title", nargs="?", default="")
+    p.set_defaults(func=cmd_ticket)
     p = sub.add_parser("changed-lines")
     p.add_argument("--findings", required=True)
     p.add_argument("--diff")
     p.add_argument("--base")
     p.add_argument("--head", default="HEAD")
+    p.set_defaults(func=cmd_changed_lines)
     p = sub.add_parser("verdict")
     p.add_argument("--rows")
+    p.set_defaults(func=cmd_verdict)
     p = sub.add_parser("link")
     p.add_argument("path")
     p.add_argument("line")
     p.add_argument("--root")
+    p.set_defaults(func=cmd_link)
     p = sub.add_parser("pr-gate")
     p.add_argument("number", type=int)
     p.add_argument("--repo")
+    p.set_defaults(func=cmd_pr_gate)
     p = sub.add_parser("upsert-comment")
     p.add_argument("repo")
     p.add_argument("number", type=int)
     p.add_argument("--body-file", required=True)
+    p.set_defaults(func=cmd_upsert_comment)
     p = sub.add_parser("set-status")
     p.add_argument("repo")
     p.add_argument("sha")
     p.add_argument("state", choices=["pending", "success", "failure"])
     p.add_argument("description")
     p.add_argument("--target-url")
+    p.set_defaults(func=cmd_set_status)
     ledger = sub.add_parser("ledger").add_subparsers(dest="action", required=True)
-    for action in ("show", "record"):
+    for action, func in (("show", cmd_ledger_show), ("record", cmd_ledger_record)):
         p = ledger.add_parser(action)
         p.add_argument("repo")
         p.add_argument("number", type=int)
+        p.set_defaults(func=func)
     p.add_argument("--head", required=True)
     p.add_argument("--findings", required=True)
-    args = parser.parse_args(argv)
+    return parser
 
-    if args.cmd == "target":
-        result = classify(args.args)
-        print(json.dumps(result))
-        return 1 if result["kind"] == "unknown" else 0
-    if args.cmd == "ticket":
-        print(find_ticket(args.branch, args.title))
-    elif args.cmd == "changed-lines":
-        if args.base:
-            code, diff = run(["git", "diff", f"{args.base}...{args.head}"])
-            if code != 0:
-                print(f"Error: git diff {args.base}...{args.head} failed.", file=sys.stderr)
-                return 1
-        else:
-            diff = read(args.diff)
-        print(json.dumps(on_changed_lines(json.loads(read(args.findings)), diff)))
-    elif args.cmd == "verdict":
-        print(verdict(json.loads(read(args.rows))))
-    elif args.cmd == "pr-gate":
-        print(json.dumps(pr_gate(number=args.number, repo=args.repo)))
-    elif args.cmd == "set-status":
-        set_status(
-            repo=args.repo, sha=args.sha, state=args.state, description=args.description, target_url=args.target_url
-        )
-        print(f"{STATUS_CONTEXT}: {args.state}")
-    elif args.cmd == "upsert-comment":
-        print(upsert_comment(repo=args.repo, number=args.number, body=read(args.body_file)))
-    elif args.cmd == "ledger" and args.action == "show":
-        print(json.dumps(load_ledger(repo=args.repo, number=args.number) or {}))
-    elif args.cmd == "ledger":
-        print(
-            record_ledger(repo=args.repo, number=args.number, head=args.head, findings=json.loads(read(args.findings)))
-        )
-    else:
-        root = args.root or run(["git", "rev-parse", "--show-toplevel"])[1]
-        print(link(args.path, args.line, root))
-    return 0
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    return cast("int", args.func(args))
 
 
 if __name__ == "__main__":

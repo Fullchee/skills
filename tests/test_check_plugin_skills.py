@@ -4,30 +4,23 @@ import io
 import json
 import shutil
 import subprocess
-from collections.abc import Callable
 from pathlib import Path
-from typing import NoReturn, NotRequired, TypedDict, cast, override
+from typing import TYPE_CHECKING, NoReturn, cast, override
 
 import pytest
 from typer.testing import CliRunner, Result
 
 from tests.script_loader import load_script
 
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from scripts.check_plugin_skills import Marketplace
+
 mod = load_script("scripts/check_plugin_skills.py")
 
 FIXTURES = Path(__file__).parent / "fixtures" / "check_plugin_skills"
 runner = CliRunner()
-
-
-class Plugin(TypedDict):
-    name: str
-    skills: list[str]
-    source: NotRequired[str]
-    description: NotRequired[str]
-
-
-class Marketplace(TypedDict):
-    plugins: list[Plugin]
 
 
 # ---------------------------------------------------------------- helpers --
@@ -161,19 +154,27 @@ class FakeDevTty(io.StringIO):
 
 
 def test_tty_unavailable_when_dev_tty_cannot_open(monkeypatch: pytest.MonkeyPatch) -> None:
-    def boom(*_a: object, **_k: object) -> NoReturn:
-        raise OSError("no tty")
+    class MissingDevTty:
+        def open(self, *_a: object) -> NoReturn:
+            raise OSError("no tty")
 
-    monkeypatch.setattr(mod, "open", boom, raising=False)
+    monkeypatch.setattr(mod, "DEV_TTY", MissingDevTty())
     tty = mod.Tty()
     assert tty.available is False
     tty.close()
+    with pytest.raises(RuntimeError, match="not available"):
+        tty.say("hi")
 
 
 @pytest.fixture
 def dev_tty(monkeypatch: pytest.MonkeyPatch) -> dict[str, FakeDevTty]:
     streams: dict[str, FakeDevTty] = {"r": FakeDevTty(), "w": FakeDevTty()}
-    monkeypatch.setattr(mod, "open", lambda _path, m="r": streams[m], raising=False)
+
+    class FakeDevTtyPath:
+        def open(self, mode: str = "r") -> FakeDevTty:
+            return streams[mode]
+
+    monkeypatch.setattr(mod, "DEV_TTY", FakeDevTtyPath())
     return streams
 
 
@@ -205,7 +206,8 @@ def test_tty_say_and_close(dev_tty: dict[str, FakeDevTty]) -> None:
     tty.say()
     assert dev_tty["w"].getvalue() == "hello\n\n"
     tty.close()
-    assert dev_tty["r"].was_closed and dev_tty["w"].was_closed
+    assert dev_tty["r"].was_closed
+    assert dev_tty["w"].was_closed
 
 
 # ---------------------------------------------------------------- reading --
@@ -272,7 +274,13 @@ class FakeClaude:
         self.behaviour = behaviour
         self.input = ""
 
-    def __call__(self, cmd: list[str], *, input: str, **kwargs: object) -> subprocess.CompletedProcess[str]:
+    def __call__(
+        self,
+        cmd: list[str],
+        *,
+        input: str,  # noqa: A002 -- mirrors subprocess.run's keyword
+        **_kwargs: object,
+    ) -> subprocess.CompletedProcess[str]:
         self.input = input
         if isinstance(self.behaviour, BaseException):
             raise self.behaviour
@@ -376,10 +384,12 @@ def test_documented_dedupes_and_ignores_other_links() -> None:
 
 def _plugins() -> Marketplace:
     return {
+        "name": "fullchee",
+        "owner": {"name": "Fullchee Zhang"},
         "plugins": [
             {"name": "plan", "skills": ["./skills/plan/b", "./skills/plan/d"]},
             {"name": "ship", "skills": []},
-        ]
+        ],
     }
 
 
@@ -723,7 +733,9 @@ def test_interactive_add_to_existing_group(
     assert repo.git.ran(["claude"])
     assert repo.git.ran(["git", "add"]) is staged
     assert (any("Staged" in s for s in tty.said)) is staged
-    assert tty.asked == [] and tty.closed and tty.answers == []
+    assert tty.asked == []
+    assert tty.closed
+    assert tty.answers == []
 
 
 def test_interactive_add_new_group(repo: Repo, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -798,7 +810,8 @@ def test_interactive_decline_fails_without_writing(
     assert result.exit_code == 1
     assert "Still out of sync" in result.output
     assert (repo.plugin_path.read_text(), repo.readme) == before
-    assert tty.answers == [] and tty.closed
+    assert tty.answers == []
+    assert tty.closed
 
 
 @pytest.mark.parametrize(
@@ -820,6 +833,18 @@ def test_interactive_delete_last_skill_in_group(
     assert "fix-ci" not in repo.readme
     assert tty.questions[-1] == 'Plugin "review" has no skills left. Drop the plugin entry too?'
     assert tty.answers == []
+
+
+def test_interactive_drop_empty_group_is_saved(repo: Repo, monkeypatch: pytest.MonkeyPatch) -> None:
+    data = repo.plugin
+    data["plugins"].append({"name": "ship", "skills": []})
+    repo.set_plugin(data)
+    _add_repro(repo)
+    use_tty(monkeypatch, FakeTty([False, True]))
+
+    invoke()
+
+    assert repo.skills_of("ship") is None
 
 
 @pytest.mark.parametrize(

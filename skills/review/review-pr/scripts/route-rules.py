@@ -17,9 +17,14 @@ import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TypedDict
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
+
+
+class Bucket(TypedDict):
+    files: list[str]
+    rules: dict[str, list[str]]
 
 
 @dataclass(frozen=True)
@@ -115,11 +120,11 @@ def load_rules(skill_dir: Path, repo: str | None) -> list[Rule]:
     return rules
 
 
-def route(files: list[str], rules: list[Rule]) -> dict[str, dict[str, Any]]:
-    buckets: dict[str, dict[str, Any]] = {}
+def route(files: list[str], rules: list[Rule]) -> dict[str, Bucket]:
+    buckets: dict[str, Bucket] = {}
     for file in files:
         matched = [r for r in rules if r.matches(file)]
-        domains = sorted({r.domain for r in matched if r.domain is not None})
+        domains = sorted({r.domain for r in matched if r.domain})
         bucket = buckets.setdefault("+".join(domains) or "general", {"files": [], "rules": {}})
         bucket["files"].append(file)
         for rule in matched:

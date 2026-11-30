@@ -36,6 +36,7 @@ def test_plan_path(branch: str, expected: tuple[str, str] | None) -> None:
     [
         ("[DEV-4903] ci(update-changelog): Don't post changelog to Slack", None, []),
         ("[DEV-1] fix: Handle empty input", "DEV-1", []),
+        ("[DEV-1] fix: Handle empty input", "", []),
         ("[DEV-1] fix: Handle empty input", "DEV-2", ["ticket is DEV-1, expected DEV-2"]),
         ("[DEV-1] feature(x): Add it", None, ["type 'feature' must be one of"]),
         ("DEV-1 fix: Add it.", None, ["must look like", "must not end with a period"]),
@@ -51,7 +52,8 @@ def test_title_problems(title: str, ticket: str | None, problems: list[str]) -> 
 def test_extract_demo_stops_at_same_level_and_skips_fenced_hashes() -> None:
     demo = prh.extract_demo(fixture("old_body.md"))
     assert demo.startswith("## Playwright demo\n")
-    assert "### Steps" in demo and "# not a heading" in demo
+    assert "### Steps" in demo
+    assert "# not a heading" in demo
     assert "## Checks" not in demo
 
 

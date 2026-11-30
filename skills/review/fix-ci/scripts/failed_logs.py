@@ -103,17 +103,18 @@ def excerpt(log: str) -> tuple[str, int | None]:
 def failed_build_step(describe: dict[str, Any]) -> str | None:
     for step in describe.get("steps") or []:
         if step.get("status") in {"FAILURE", "TIMEOUT", "CANCELLED", "INTERNAL_ERROR"}:
-            return cast(str | None, step.get("id") or step.get("name"))
+            return cast("str | None", step.get("id") or step.get("name"))
     return None
 
 
 def actions_step(log: str, index: int | None) -> str | None:
     """`gh run view --log-failed` prefixes each line with `job<TAB>step<TAB>`."""
+    prefixed_fields = 3
     lines = strip_ansi(log).splitlines()
     if not lines:
         return None
     parts = lines[index if index is not None else 0].split("\t")
-    return " / ".join(parts[:2]) if len(parts) >= 3 else None
+    return " / ".join(parts[:2]) if len(parts) >= prefixed_fields else None
 
 
 def new_entry(check: dict[str, Any], kind: str) -> dict[str, Any]:
@@ -130,11 +131,14 @@ def new_entry(check: dict[str, Any], kind: str) -> dict[str, Any]:
     }
 
 
+type ProjectCache = dict[str, tuple[str | None, str | None]]
+
+
 def gcloud_logged_in() -> bool:
     return run(["gcloud", "auth", "print-access-token"]).returncode == 0
 
 
-def project_id(number: str, cache: dict[str, tuple[str | None, str | None]]) -> tuple[str | None, str | None]:
+def project_id(number: str, cache: ProjectCache) -> tuple[str | None, str | None]:
     """Return (project id, error); `gcloud builds` rejects a numeric project."""
     if number not in cache:
         r = run(["gcloud", "projects", "describe", number, "--format=value(projectId)"])
@@ -148,9 +152,7 @@ def save_log(out_dir: Path, name: str, log: str) -> str:
     return str(path)
 
 
-def fetch_cloud_build(
-    entry: dict[str, Any], ids: dict[str, Any], out_dir: Path, cache: dict[str, tuple[str | None, str | None]]
-) -> None:
+def fetch_cloud_build(entry: dict[str, Any], ids: dict[str, Any], out_dir: Path, cache: ProjectCache) -> None:
     build_id = ids["build_id"]
     project, err = project_id(ids["project_number"], cache)
     if err is not None:
@@ -209,7 +211,7 @@ def collect(pr: str | None, out_dir: Path) -> tuple[dict[str, Any], int]:
         return {"status": "gcloud_auth_required", "message": AUTH_MESSAGE}, EXIT_AUTH
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    cache: dict[str, tuple[str | None, str | None]] = {}
+    cache: ProjectCache = {}
     entries = []
     for check, ids in targets:
         entry = new_entry(check, ids["kind"])
@@ -224,7 +226,8 @@ def collect(pr: str | None, out_dir: Path) -> tuple[dict[str, Any], int]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("pr", nargs="?", help="PR number or URL (default: this branch's PR)")
-    parser.add_argument("--out-dir", type=Path, default=Path(os.environ.get("TMPDIR") or "/tmp"))
+    tmp = os.environ.get("TMPDIR") or "/tmp"  # noqa: S108 -- matches the documented ${TMPDIR:-/tmp} default
+    parser.add_argument("--out-dir", type=Path, default=Path(tmp))
     args = parser.parse_args(argv)
     result, code = collect(args.pr, args.out_dir)
     print(json.dumps(result, indent=2))

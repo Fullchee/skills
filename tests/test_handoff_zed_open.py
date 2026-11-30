@@ -1,10 +1,13 @@
 import subprocess
-from collections.abc import Mapping
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from tests.script_loader import REPO, run_bash
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from pathlib import Path
 
 SCRIPT = "skills/build/handoff-zed/scripts/open-zed.sh"
 DOC = "/tmp/handoff 1.md"

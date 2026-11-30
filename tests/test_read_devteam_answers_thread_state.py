@@ -2,12 +2,14 @@ import io
 import json
 import runpy
 import shutil
-from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 import pytest
 
 from tests.script_loader import REPO, load_script
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 ts = load_script("skills/plan/read-devteam-answers/scripts/thread_state.py")
 FIXTURE = REPO / "tests/fixtures/read-devteam-answers/state.json"
@@ -19,7 +21,7 @@ type Slack = tuple[list[list[str]], list[dict[str, object]]]
 
 @pytest.fixture
 def state() -> dict[str, object]:
-    return cast(dict[str, object], json.loads(FIXTURE.read_text()))
+    return cast("dict[str, object]", json.loads(FIXTURE.read_text()))
 
 
 @pytest.fixture
@@ -51,14 +53,14 @@ def cli(
 ) -> tuple[int, str, str]:
     if stdin is not None:
         monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(stdin)))
-    code = cast(int, ts.main([str(a) for a in argv]))
+    code = cast("int", ts.main([str(a) for a in argv]))
     out = capsys.readouterr()
     return code, out.out, out.err
 
 
 def draft_file(tmp_path: Path, draft_id: str, question: str) -> Path:
     path = tmp_path / f"C0DEV-draft-{draft_id}.json"
-    ts.dump(path, ts.new_state("C0DEV", question, {}, draft_id=draft_id))
+    ts.dump(path, ts.new_state(channel_id="C0DEV", question=question, links={}, draft_id=draft_id))
     return path
 
 
@@ -80,7 +82,8 @@ def test_parse_permalink(link: str, expected: tuple[str, str]) -> None:
 )
 def test_parse_bad_link_exits_2(capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, link: str) -> None:
     code, _, err = cli(capsys, monkeypatch, "parse", link)
-    assert code == ts.EXIT_BAD_LINK and "error:" in err
+    assert code == ts.EXIT_BAD_LINK
+    assert "error:" in err
 
 
 def test_parse_prints_key_values(capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
@@ -131,10 +134,12 @@ def test_create_draft_from_slackcli_json(
         stdin={"channel_id": "C0DEV", "draft_id": "Dr1"},
     )
     path = tmp_path / "C0DEV-draft-Dr1.json"
-    assert code == 0 and out == f"STATE_FILE={path}\n"
+    assert code == 0
+    assert out == f"STATE_FILE={path}\n"
     saved = ts.load(path)
     assert saved["links"] == {"tickets": ["DEV-1"], "epics": [], "prds": ["https://wiki/1"]}
     assert (saved["thread_ts"], saved["draft_id"]) == ("", "Dr1")
+    assert next(iter(saved)) == "channel_id"
 
 
 def test_create_from_permalink_then_exists_errors(
@@ -144,7 +149,8 @@ def test_create_from_permalink_then_exists_errors(
     assert cli(capsys, monkeypatch, *argv)[0] == 0
     assert ts.load(tmp_path / "C0DEV-1712345678.123456.json")["permalink"] == LINK
     code, _, err = cli(capsys, monkeypatch, *argv)
-    assert code == 1 and "exists" in err
+    assert code == 1
+    assert "exists" in err
 
 
 @pytest.mark.parametrize(
@@ -173,7 +179,8 @@ def test_find_none(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, permalink: list[str]
 ) -> None:
     code, out, _ = cli(capsys, monkeypatch, "find", "--state-dir", tmp_path / "missing", *permalink)
-    assert code == ts.EXIT_NONE and out.startswith("NO_STATE_FILE")
+    assert code == ts.EXIT_NONE
+    assert out.startswith("NO_STATE_FILE")
 
 
 def test_find_exact(
@@ -211,9 +218,14 @@ def test_find_draft_no_or_many_matches(
 
 @pytest.mark.parametrize(
     ("messages", "line"),
-    [([{"ts": "1", "text": "Should B?\nmore"}], "Should B?"), ([{"ts": "1"}], ""), ([], "")],
+    [
+        ([{"ts": "1", "text": "Should B?\nmore"}], "Should B?"),
+        ([{"ts": "1"}], ""),
+        ([{"ts": "1", "text": None}], ""),
+        ([], ""),
+    ],
 )
-def test_thread_first_line_fetches_parent(slack: Slack, messages: list[dict[str, str]], line: str) -> None:
+def test_thread_first_line_fetches_parent(slack: Slack, messages: list[dict[str, str | None]], line: str) -> None:
     calls, replies = slack
     replies.append({"messages": messages})
     assert ts.thread_first_line("C0DEV", "1712345678.123456") == line
@@ -257,8 +269,10 @@ def test_read_pages_until_done(
     assert [m["ts"] for m in result["messages"]] == ["1712350000.5", "1712350001.0"]
     assert result["users"] == {"U2": "Bob", "U3": "carol", "U4": "U4"}
     assert result["newest_ts"] == "1712350001.0"
-    assert "--oldest=1712349999.000100" in calls[0] and "--oldest=1712350001.0" in calls[1]
-    assert "--exclude-self" in calls[0] and f"--fields={ts.READ_FIELDS}" in calls[0]
+    assert "--oldest=1712349999.000100" in calls[0]
+    assert "--oldest=1712350001.0" in calls[1]
+    assert "--exclude-self" in calls[0]
+    assert f"--fields={ts.READ_FIELDS}" in calls[0]
 
 
 @pytest.mark.parametrize(("last_ts", "since"), [("1712349999.000100", "2024-"), ("", "the question")])
@@ -333,7 +347,8 @@ def test_save_reports_unsent_draft(
     code, out, _ = cli(
         capsys, monkeypatch, "save", state_file, stdin={"newest_ts": "1712350001.0", "draft_id": "DrNEW", "digest": "x"}
     )
-    assert code == 0 and "DIGEST_LINES=2" in out
+    assert code == 0
+    assert "DIGEST_LINES=2" in out
     assert ("UNSENT_DRAFT_ID=DrOLD" in out) is unsent
     assert ts.load(state_file)["draft_id"] == "DrNEW"
     assert calls[0][:3] == ["slackcli", "messages", "list-drafts"]
@@ -344,7 +359,8 @@ def test_save_warns_long_digest(
 ) -> None:
     lines = [f"line {i}" for i in range(ts.DIGEST_LIMIT + 1)]
     code, out, _ = cli(capsys, monkeypatch, "save", state_file, stdin={"digest": lines})
-    assert code == 0 and "DIGEST_OVER_LIMIT" in out
+    assert code == 0
+    assert "DIGEST_OVER_LIMIT" in out
 
 
 def test_run_returns_stdout() -> None:

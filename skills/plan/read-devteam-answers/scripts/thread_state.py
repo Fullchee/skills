@@ -30,7 +30,7 @@ import json
 import re
 import subprocess
 import sys
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
 
@@ -42,7 +42,7 @@ EXIT_SEVERAL = 3
 EXIT_NONE = 4
 
 
-class BadLink(ValueError):
+class BadLinkError(ValueError):
     pass
 
 
@@ -56,13 +56,13 @@ def run(cmd: list[str]) -> str:
 def parse_permalink(link: str) -> tuple[str, str]:
     channel = re.search(r"/archives/(C[A-Z0-9]+)(?:/|$|\?)", link)
     if not channel:
-        raise BadLink(f"no /archives/<C…>/ in {link!r}")
+        raise BadLinkError(f"no /archives/<C…>/ in {link!r}")
     query_ts = re.search(r"[?&]thread_ts=(\d+\.\d+)", link)
     if query_ts:
         return str(channel.group(1)), str(query_ts.group(1))
     p_ts = re.search(r"/p(\d{10})(\d{6})(?:$|[/?#])", link)
     if not p_ts:
-        raise BadLink(f"no thread_ts= or p<16 digits> in {link!r}")
+        raise BadLinkError(f"no thread_ts= or p<16 digits> in {link!r}")
     return str(channel.group(1)), f"{p_ts.group(1)}.{p_ts.group(2)}"
 
 
@@ -75,8 +75,14 @@ def question_matches(question: str, first_line: str) -> bool:
     return bool(q) and bool(line) and (q in line or line in q)
 
 
-def new_state(
-    channel_id: str, question: str, links: dict[str, Any], thread_ts: str = "", permalink: str = "", draft_id: str = ""
+def new_state(  # noqa: PLR0913 -- one argument per state-file field
+    *,
+    channel_id: str,
+    question: str,
+    links: dict[str, Any],
+    thread_ts: str = "",
+    permalink: str = "",
+    draft_id: str = "",
 ) -> dict[str, Any]:
     return {
         "channel_id": channel_id,
@@ -118,7 +124,7 @@ def merge_pages(pages: list[dict[str, Any]]) -> dict[str, Any]:
 def format_ts(ts: str) -> str:
     if not ts:
         return "the question was sent"
-    return datetime.fromtimestamp(float(ts)).strftime("%Y-%m-%d %H:%M")
+    return datetime.fromtimestamp(float(ts), tz=UTC).astimezone().strftime("%Y-%m-%d %H:%M")
 
 
 def apply_update(state: dict[str, Any], update: dict[str, Any]) -> tuple[dict[str, Any], str]:
@@ -137,9 +143,9 @@ def apply_update(state: dict[str, Any], update: dict[str, Any]) -> tuple[dict[st
     for decision in update.get("decisions", []):
         old = by_text.get(decision["text"])
         if old is None:
-            decision = {"written_to": [], **decision}
-            state["decisions"].append(decision)
-            by_text[decision["text"]] = decision
+            added = {"written_to": [], **decision}
+            state["decisions"].append(added)
+            by_text[added["text"]] = added
             continue
         written = old.get("written_to", []) + [
             w for w in decision.get("written_to", []) if w not in old.get("written_to", [])
@@ -195,7 +201,7 @@ def read_new(state: dict[str, Any]) -> dict[str, Any]:
 def thread_first_line(channel: str, thread_ts: str) -> str:
     page = read_page(channel, thread_ts, "", ["--limit=1"])
     messages = page.get("messages", [])
-    text = str(messages[0].get("text", "")) if messages else ""
+    text = str(messages[0].get("text") or "") if messages else ""
     return text.splitlines()[0] if text else ""
 
 
@@ -204,15 +210,23 @@ def unsent_draft_ids() -> set[str]:
     return {d["draft_id"] for d in out.get("drafts", [])}
 
 
+def several(files: list[Path]) -> tuple[int, str]:
+    listing = [{"file": str(f), "question": load(f).get("question", "")} for f in files]
+    return EXIT_SEVERAL, json.dumps(listing, indent=2, ensure_ascii=False)
+
+
+def find_without_permalink(state_dir: Path) -> tuple[int, str]:
+    files = sorted(state_dir.glob("*.json")) if state_dir.is_dir() else []
+    if len(files) == 1:
+        return 0, f"STATE_FILE={files[0]}"
+    if not files:
+        return EXIT_NONE, "NO_STATE_FILE: create one"
+    return several(files)
+
+
 def find(state_dir: Path, permalink: str, first_line: str) -> tuple[int, str]:
     if not permalink:
-        files = sorted(state_dir.glob("*.json")) if state_dir.is_dir() else []
-        if len(files) == 1:
-            return 0, f"STATE_FILE={files[0]}"
-        if not files:
-            return EXIT_NONE, "NO_STATE_FILE: create one"
-        listing = [{"file": str(f), "question": load(f).get("question", "")} for f in files]
-        return EXIT_SEVERAL, json.dumps(listing, indent=2, ensure_ascii=False)
+        return find_without_permalink(state_dir)
     channel, thread_ts = parse_permalink(permalink)
     exact = state_dir / f"{channel}-{thread_ts}.json"
     if exact.exists():
@@ -225,8 +239,7 @@ def find(state_dir: Path, permalink: str, first_line: str) -> tuple[int, str]:
     if not hits:
         return EXIT_NONE, f"NO_STATE_FILE: no draft question matches {first_line!r}; create one"
     if len(hits) > 1:
-        listing = [{"file": str(f), "question": load(f)["question"]} for f in hits]
-        return EXIT_SEVERAL, json.dumps(listing, indent=2, ensure_ascii=False)
+        return several(hits)
     state = load(hits[0])
     state["thread_ts"], state["permalink"] = thread_ts, permalink
     dump(exact, state)
@@ -247,7 +260,9 @@ def cmd_create(args: argparse.Namespace) -> int:
     links = {"tickets": args.ticket, "epics": args.epic, "prds": args.prd}
     if args.permalink:
         channel, thread_ts = parse_permalink(args.permalink)
-        state = new_state(channel, args.question, links, thread_ts=thread_ts, permalink=args.permalink)
+        state = new_state(
+            channel_id=channel, question=args.question, links=links, thread_ts=thread_ts, permalink=args.permalink
+        )
     else:
         channel, draft_id = args.channel, args.draft_id
         if args.draft_json:
@@ -256,7 +271,7 @@ def cmd_create(args: argparse.Namespace) -> int:
         if not channel or not draft_id:
             print("error: give --permalink, --channel and --draft-id, or --draft-json -", file=sys.stderr)
             return 1
-        state = new_state(channel, args.question, links, draft_id=draft_id)
+        state = new_state(channel_id=channel, question=args.question, links=links, draft_id=draft_id)
     path = args.state_dir / state_name(state)
     if path.exists():
         print(f"error: {path} exists", file=sys.stderr)
@@ -323,8 +338,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        return cast(int, args.func(args))
-    except BadLink as err:
+        return cast("int", args.func(args))
+    except BadLinkError as err:
         print(f"error: {err}", file=sys.stderr)
         return EXIT_BAD_LINK
 

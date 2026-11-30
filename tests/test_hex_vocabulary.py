@@ -1,9 +1,12 @@
 import json
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from tests.script_loader import load_script
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 vocab = load_script("skills/build/hex-vocabulary/scripts/add_vocabulary.py")
 
@@ -17,7 +20,7 @@ def test_parses_replace_phrase_case_insensitively() -> None:
 
 
 def test_rejects_phrase_without_replace_with() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match='expected "replace <misheard> with <term>"'):
         vocab.parse_rules("worktree")
 
 
@@ -44,7 +47,7 @@ def test_keeps_and_inside_a_term() -> None:
 
 
 def test_rejects_phrase_without_leading_replace() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match='expected "replace <misheard> with <term>"'):
         vocab.parse_rules("herder with herdr")
 
 

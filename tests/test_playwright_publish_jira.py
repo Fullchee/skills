@@ -3,16 +3,19 @@
 import os
 import shutil
 import subprocess
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from tests.script_loader import REPO
 
+if TYPE_CHECKING:
+    from pathlib import Path
+
 
 @pytest.fixture
 def skills(tmp_path: Path) -> Path:
-    """The installed layout, where playwright/ and jira/ sit side by side."""
+    """Build the installed layout, where playwright/ and jira/ sit side by side."""
     root = tmp_path / "skills"
     shutil.copytree(REPO / "skills/verify/playwright", root / "playwright")
     shutil.copytree(REPO / "skills/plan/jira", root / "jira")

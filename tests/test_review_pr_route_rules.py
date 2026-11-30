@@ -1,19 +1,16 @@
 import json
 import subprocess
-from pathlib import Path
-from typing import TypedDict, cast
+from typing import TYPE_CHECKING, cast
 
 import pytest
 
 from tests.script_loader import REPO, load_script
 
+if TYPE_CHECKING:
+    from pathlib import Path
+
 SCRIPT = "skills/review/review-pr/scripts/route-rules.py"
 route_rules = load_script(SCRIPT)
-
-
-class Bucket(TypedDict):
-    files: list[str]
-    rules: dict[str, list[str]]
 
 
 @pytest.mark.parametrize(
@@ -33,12 +30,12 @@ def test_glob_match(pattern: str, file: str, expected: bool) -> None:
     assert route_rules.glob_match(pattern, file) is expected
 
 
-def route(repo: str | None, *files: str) -> dict[str, Bucket]:
+def route(repo: str | None, *files: str) -> dict[str, route_rules.Bucket]:
     args = ["--repo", repo] if repo is not None else []
     result = subprocess.run(
         ["python3", str(REPO / SCRIPT), *args], input="\n".join(files), capture_output=True, text=True, check=True
     )
-    return cast("dict[str, Bucket]", json.loads(result.stdout))
+    return cast("dict[str, route_rules.Bucket]", json.loads(result.stdout))
 
 
 def test_routes_each_domain_to_its_own_rules() -> None:
@@ -106,3 +103,9 @@ def test_rule_without_paths_fails(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="needs `paths`"):
         route_rules.load_rules(tmp_path, None)
+
+
+def test_empty_domain_is_ignored() -> None:
+    rules = [route_rules.Rule("rules/a.md", ("**",), (), ""), route_rules.Rule("rules/b.md", ("**",), (), "backend")]
+
+    assert list(route_rules.route(["x.py"], rules)) == ["backend"]
