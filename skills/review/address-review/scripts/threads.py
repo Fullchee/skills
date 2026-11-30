@@ -111,7 +111,7 @@ def actionable(body: str) -> bool:
 
 
 def filter_threads(nodes: list[dict[str, Any]], ids: list[int] | None) -> list[dict[str, Any]]:
-    """ids None keeps threads from any review; a list keeps threads holding one of them."""
+    """Ids None keeps threads from any review; a list keeps threads holding one of them."""
     keep = []
     for node in nodes:
         comments = node["comments"]["nodes"]

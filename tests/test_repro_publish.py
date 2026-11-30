@@ -2,11 +2,14 @@
 
 import os
 import subprocess
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from tests.script_loader import REPO
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 SCRIPT = REPO / "skills/plan/repro/publish.sh"
 

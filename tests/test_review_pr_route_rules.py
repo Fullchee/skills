@@ -1,11 +1,13 @@
 import json
 import subprocess
-from pathlib import Path
-from typing import TypedDict, cast
+from typing import TYPE_CHECKING, TypedDict, cast
 
 import pytest
 
 from tests.script_loader import REPO, load_script
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 SCRIPT = "skills/review/review-pr/scripts/route-rules.py"
 route_rules = load_script(SCRIPT)

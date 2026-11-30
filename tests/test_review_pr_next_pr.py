@@ -2,15 +2,18 @@ import json
 import os
 import runpy
 import sys
-from collections.abc import Callable, Sequence
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
-from types import ModuleType
+from typing import TYPE_CHECKING
 
 import pytest
 
 from tests.conftest import Calls
 from tests.script_loader import REPO, load_script
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Sequence
+    from pathlib import Path
+    from types import ModuleType
 
 SCRIPT = "skills/review/review-pr/scripts/next_pr.py"
 np = load_script(SCRIPT)
@@ -81,7 +84,9 @@ def test_picks_least_recently_updated_pr_in_a_local_repo(fake_run: FakeRun) -> N
         "updatedAt": "2026-11-29T09:00:00Z",
     }
     gh_reads = [
-        token for cmd, token in zip(calls, calls.tokens) if cmd[:2] in (["gh", "search"], ["gh", "pr"], ["gh", "api"])
+        token
+        for cmd, token in zip(calls, calls.tokens, strict=False)
+        if cmd[:2] in (["gh", "search"], ["gh", "pr"], ["gh", "api"])
     ]
     assert gh_reads == ["tok"] * 5
 

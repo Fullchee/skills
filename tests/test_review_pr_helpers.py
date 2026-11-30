@@ -3,14 +3,17 @@ import json
 import os
 import runpy
 import sys
-from collections.abc import Callable
 from pathlib import Path
-from types import ModuleType
+from typing import TYPE_CHECKING
 
 import pytest
 
 from tests.conftest import Calls
 from tests.script_loader import REPO, load_script
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from types import ModuleType
 
 SCRIPT = "skills/review/review-pr/scripts/review_helpers.py"
 rh = load_script(SCRIPT)
@@ -62,7 +65,9 @@ def test_target_invalid_comment_url_reviews_pr_alone(fake_run: FakeRun, response
     responses, _ = fake_run
     responses["gh api"] = response
     result = rh.classify([f"{PR_URL}#issuecomment-11"])
-    assert result["kind"] == "pr" and result["number"] == 7 and result["source_comment"] is None
+    assert result["kind"] == "pr"
+    assert result["number"] == 7
+    assert result["source_comment"] is None
 
 
 def test_target_plain_pr_url_fetches_nothing(fake_run: FakeRun) -> None:
@@ -192,7 +197,8 @@ def test_script_entrypoint(monkeypatch: pytest.MonkeyPatch, capsys: pytest.Captu
     monkeypatch.setattr(sys, "argv", ["review_helpers.py", "ticket", "DEV-1"])
     with pytest.raises(SystemExit) as exit_info:
         runpy.run_path(str(script), run_name="__main__")
-    assert exit_info.value.code == 0 and capsys.readouterr().out == "DEV-1\n"
+    assert exit_info.value.code == 0
+    assert capsys.readouterr().out == "DEV-1\n"
 
 
 GATE_PR = json.dumps(
@@ -307,7 +313,7 @@ def test_ledger_records_each_head_once(data_home: Path) -> None:
         path = rh.record_ledger(repo="o/r", number=7, head="sha1", findings=[])
     assert rh.load_ledger(repo="o/r", number=7)["reviews"] == ["sha1"]
     assert path == str(data_home / "review-pr" / "o" / "r" / "pr-7.json")
-    assert not os.path.exists(f"{path}.tmp")
+    assert not Path(f"{path}.tmp").exists()
 
 
 @pytest.mark.parametrize(("head", "expected"), [("sha1", True), ("sha2", False)])
@@ -319,7 +325,7 @@ def test_is_reviewed(data_home: Path, head: str, expected: bool) -> None:
 
 def test_ledger_defaults_to_local_share(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("XDG_DATA_HOME", raising=False)
-    assert rh.ledger_path(repo="o/r", number=7) == os.path.expanduser("~/.local/share/review-pr/o/r/pr-7.json")
+    assert rh.ledger_path(repo="o/r", number=7) == Path("~/.local/share/review-pr/o/r/pr-7.json").expanduser()
 
 
 def test_main_ledger_record_then_show(data_home: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -335,7 +341,8 @@ def test_main_ledger_record_then_show(data_home: Path, capsys: pytest.CaptureFix
 def test_main_ledger_record_needs_head(capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit) as exit_info:
         rh.main(["ledger", "record", "o/r", "7"])
-    assert exit_info.value.code == 2 and "--head" in capsys.readouterr().err
+    assert exit_info.value.code == 2
+    assert "--head" in capsys.readouterr().err
 
 
 def test_main_pr_gate(fake_run: FakeRun, capsys: pytest.CaptureFixture[str]) -> None:

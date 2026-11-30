@@ -1,5 +1,7 @@
-"""Tests for the jira skill's bash scripts: the pure text functions, plus api/curl and CLI checks
-that never reach the network."""
+"""Tests for the jira skill's bash scripts.
+
+Covers the pure text functions, plus api/curl and CLI checks that never reach the network.
+"""
 
 import os
 import shutil
@@ -214,7 +216,7 @@ def test_epic_tags(description: str, tags: str) -> None:
 
 
 def stub_epic(description: str | None) -> str:
-    """A snippet defining `api` to return an epic with this description."""
+    """Define `api` to return an epic with this description."""
     body = '{"fields": {"description": %s}}' % ("null" if description is None else repr(description).replace("'", '"'))
     return f"api() {{ [[ $1 == GET && $2 == 'issue/DEV-1?fields=description' ]] && printf '%s' '{body}'; }}\n"
 
@@ -306,17 +308,26 @@ LINK_STUBS = 'link_work_items() { echo "items $*"; }\nlink_confluence_pages() { 
         # draft cites DEV-12, DEV-99, OPS-7 and two pages; key DEV-99 and parent DEV-12 drop out
         (
             ["DEV-99", "DEV-12", "--"],
-            f"items DEV-99 OPS-7\npages DEV-99 {SITE}/wiki/spaces/ENG/pages/123/Export {SITE}/wiki/spaces/ENG/pages/456\n",
+            (
+                f"items DEV-99 OPS-7\npages DEV-99 {SITE}/wiki/spaces/ENG/pages/123/Export "
+                f"{SITE}/wiki/spaces/ENG/pages/456\n"
+            ),
         ),
         # explicit links merge with the draft's, deduped and sorted; the key itself never links
         (
             ["DEV-5", "DEV-1", "DEV-5", "DEV-7", "DEV-99", "--", f"{SITE}/wiki/z", f"{SITE}/wiki/z"],
-            f"items DEV-5 DEV-12 DEV-7 DEV-99 OPS-7\npages DEV-5 {SITE}/wiki/spaces/ENG/pages/123/Export {SITE}/wiki/spaces/ENG/pages/456 {SITE}/wiki/z\n",
+            (
+                f"items DEV-5 DEV-12 DEV-7 DEV-99 OPS-7\npages DEV-5 {SITE}/wiki/spaces/ENG/pages/123/Export "
+                f"{SITE}/wiki/spaces/ENG/pages/456 {SITE}/wiki/z\n"
+            ),
         ),
         # no parent (an update of a ticket without one)
         (
             ["DEV-5", "", "--"],
-            f"items DEV-5 DEV-12 OPS-7\npages DEV-5 {SITE}/wiki/spaces/ENG/pages/123/Export {SITE}/wiki/spaces/ENG/pages/456\n",
+            (
+                f"items DEV-5 DEV-12 OPS-7\npages DEV-5 {SITE}/wiki/spaces/ENG/pages/123/Export "
+                f"{SITE}/wiki/spaces/ENG/pages/456\n"
+            ),
         ),
     ],
 )
@@ -335,7 +346,8 @@ def test_add_links_nothing_to_link(tmp_path: Path) -> None:
 
 def test_link_work_items_skips_existing_and_reports_failures() -> None:
     snippet = (
-        """api() { printf '%s' '{"fields":{"issuelinks":[{"inwardIssue":{"key":"DEV-2"}},{"outwardIssue":{"key":"DEV-3"}}]}}'; }\n"""
+        """api() { printf '%s' '{"fields":{"issuelinks":"""
+        """[{"inwardIssue":{"key":"DEV-2"}},{"outwardIssue":{"key":"DEV-3"}}]}}'; }\n"""
         "json_api() { [[ $3 != *DEV-5* ]]; }\n"
         "link_work_items DEV-1 DEV-2 DEV-3 DEV-4 DEV-5"
     )
@@ -404,16 +416,21 @@ def test_to_wiki_description() -> None:
 
 @needs_pandoc
 def test_to_wiki_comment(tmp_path: Path) -> None:
-    md = "## Shots\n\n![alt text](a.png)\n\n| shot |\n|---|\n| ![t](b.png) |\n\n```text\nhi <id>\n```\n\n```diff\n-a\n```\n"
+    md = (
+        "## Shots\n\n![alt text](a.png)\n\n| shot |\n|---|\n| ![t](b.png) |\n\n"
+        "```text\nhi <id>\n```\n\n```diff\n-a\n```\n"
+    )
     out_file = tmp_path / "out.wiki"
     result = run_bash(API, f'to_wiki_comment "{draft(tmp_path, md)}" "{out_file}"')
     assert result.returncode == 0, result.stderr
     out = out_file.read_text()
     assert "{anchor" not in out
-    assert "!a.png!" in out and "alt=" not in out
+    assert "!a.png!" in out
+    assert "alt=" not in out
     assert "| !b.png|thumbnail! |" in out
     assert "{code}\nhi <id>\n{code}" in out
-    assert "{code:text}" not in out and "{code:diff}" not in out
+    assert "{code:text}" not in out
+    assert "{code:diff}" not in out
 
 
 # --- jira_auth, api, json_api, attach_file (curl stubbed) -----------------------------------------
@@ -442,8 +459,11 @@ def test_jira_auth(monkeypatch: pytest.MonkeyPatch, env: dict[str, str | None], 
 
 
 def curl_stub(status: int, body: str = '{"ok":true}') -> str:
-    """A curl that logs its args, one per line, to $CURL_LOG and answers like `-w '\\n%{http_code}'`."""
-    return f"curl() {{ printf '%s\\n' \"$@\" >\"$CURL_LOG\"; printf '%s\\n%s' '{body}' {status}; }}\nemail=me@example.com\n"
+    r"""Fake curl: log its args, one per line, to $CURL_LOG and answer like `-w '\\n%{http_code}'`."""
+    return (
+        f"curl() {{ printf '%s\\n' \"$@\" >\"$CURL_LOG\"; printf '%s\\n%s' '{body}' {status}; }}\n"
+        "email=me@example.com\n"
+    )
 
 
 @pytest.mark.parametrize(

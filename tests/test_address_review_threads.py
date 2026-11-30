@@ -67,7 +67,7 @@ def graphql_rules(**extra: str | Exception) -> GhRules:
 
 
 @pytest.mark.parametrize(
-    "url, kind, ident",
+    ("url", "kind", "ident"),
     [
         (PR_URL, "pr", None),
         (PR_URL + "/", "pr", None),
@@ -123,7 +123,7 @@ def test_resolve_target_url_skips_gh(gh: InstallGh) -> None:
 
 
 @pytest.mark.parametrize(
-    "body, expected",
+    ("body", "expected"),
     [
         ("Fix this", True),
         ("[no-bot] for me", False),
@@ -141,7 +141,7 @@ def all_nodes() -> list[dict[str, object]]:
 
 
 @pytest.mark.parametrize(
-    "ids, kept",
+    ("ids", "kept"),
     [
         (None, ["T_open", "T_followup"]),
         ([51], ["T_followup"]),
@@ -167,7 +167,7 @@ def test_filter_threads_shape() -> None:
 
 
 @pytest.mark.parametrize(
-    "bodies, kept",
+    ("bodies", "kept"),
     [
         (["a", "🤖 r", "[no-bot] x", "b", "c"], ["b", "c"]),
         (["a", "b"], ["a", "b"]),
@@ -189,7 +189,7 @@ def test_filter_general_fixture() -> None:
 
 
 @pytest.mark.parametrize(
-    "body, expected",
+    ("body", "expected"),
     [
         ("Fixed in abc", "🤖 Fixed in abc"),
         ("🤖 Fixed", "🤖 Fixed"),
@@ -211,11 +211,12 @@ def test_fetch_whole_pr_paginates(gh: InstallGh) -> None:
     assert [c["url"] for c in result["general_comments"]] == ["u4", "u5"]
     assert result["review_body"] is None
     graphql = [c for c in fake.calls if c[:2] == ["api", "graphql"]]
-    assert len(graphql) == 2 and "cursor=CUR1" in graphql[1]
+    assert len(graphql) == 2
+    assert "cursor=CUR1" in graphql[1]
 
 
 @pytest.mark.parametrize(
-    "body, expected",
+    ("body", "expected"),
     [
         ("Please also check X\n", "Please also check X"),
         ("\n", None),
@@ -236,7 +237,8 @@ def test_fetch_comment(gh: InstallGh) -> None:
     gh(graphql_rules())
     result = threads.fetch(threads.parse_url(PR_URL + "#discussion_r11"))
     assert [t["threadId"] for t in result["threads"]] == ["T_open"]
-    assert result["general_comments"] == [] and result["review_body"] is None
+    assert result["general_comments"] == []
+    assert result["review_body"] is None
 
 
 # --- reply / resolve --------------------------------------------------------
@@ -264,7 +266,7 @@ def test_reply_general(gh: InstallGh) -> None:
 
 
 @pytest.mark.parametrize(
-    "out, expected",
+    ("out", "expected"),
     [
         ('{"data":{"resolveReviewThread":{"thread":{"isResolved":true}}}}', "resolved"),
         ('{"errors":[{"type":"FORBIDDEN"}]}', "forbidden"),
@@ -311,7 +313,7 @@ def test_run_fails(fake_gh_bin: Callable[[str], None]) -> None:
 
 
 @pytest.mark.parametrize(
-    "argv, rules, code, stdout",
+    ("argv", "rules", "code", "stdout"),
     [
         (["target", PR_URL], {}, 0, '"kind": "pr"'),
         (["target", "bad"], {}, 2, ""),
@@ -363,4 +365,5 @@ def test_script_entrypoint(monkeypatch: pytest.MonkeyPatch, capsys: pytest.Captu
     monkeypatch.setattr(sys, "argv", ["threads.py", "target", "bad"])
     with pytest.raises(SystemExit) as exit_info:
         runpy.run_path(str(REPO / SCRIPT), run_name="__main__")
-    assert exit_info.value.code == 2 and "not a PR link" in capsys.readouterr().err
+    assert exit_info.value.code == 2
+    assert "not a PR link" in capsys.readouterr().err

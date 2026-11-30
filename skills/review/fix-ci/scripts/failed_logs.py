@@ -103,17 +103,18 @@ def excerpt(log: str) -> tuple[str, int | None]:
 def failed_build_step(describe: dict[str, Any]) -> str | None:
     for step in describe.get("steps") or []:
         if step.get("status") in {"FAILURE", "TIMEOUT", "CANCELLED", "INTERNAL_ERROR"}:
-            return cast(str | None, step.get("id") or step.get("name"))
+            return cast("str | None", step.get("id") or step.get("name"))
     return None
 
 
 def actions_step(log: str, index: int | None) -> str | None:
     """`gh run view --log-failed` prefixes each line with `job<TAB>step<TAB>`."""
+    prefixed_fields = 3
     lines = strip_ansi(log).splitlines()
     if not lines:
         return None
     parts = lines[index if index is not None else 0].split("\t")
-    return " / ".join(parts[:2]) if len(parts) >= 3 else None
+    return " / ".join(parts[:2]) if len(parts) >= prefixed_fields else None
 
 
 def new_entry(check: dict[str, Any], kind: str) -> dict[str, Any]:
@@ -224,7 +225,9 @@ def collect(pr: str | None, out_dir: Path) -> tuple[dict[str, Any], int]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("pr", nargs="?", help="PR number or URL (default: this branch's PR)")
-    parser.add_argument("--out-dir", type=Path, default=Path(os.environ.get("TMPDIR") or "/tmp"))
+    # read $TMPDIR on each call: tempfile.gettempdir() caches its first answer
+    tmp = os.environ.get("TMPDIR") or "/tmp"  # noqa: S108 -- the user's own temp dir, not a shared file name
+    parser.add_argument("--out-dir", type=Path, default=Path(tmp))
     args = parser.parse_args(argv)
     result, code = collect(args.pr, args.out_dir)
     print(json.dumps(result, indent=2))

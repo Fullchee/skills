@@ -72,7 +72,7 @@ class Window:
 
 def accounts() -> list[str]:
     logins = cast(
-        list[str], rh.gh_json(["auth", "status", "--json", "hosts", "--jq", '[.hosts["github.com"][].login]'])
+        "list[str]", rh.gh_json(["auth", "status", "--json", "hosts", "--jq", '[.hosts["github.com"][].login]'])
     )
     # With GH_TOKEN set, gh lists that login twice.
     return list(dict.fromkeys(logins))
@@ -83,7 +83,7 @@ def checkout_paths_by_repo() -> dict[str, str]:
     if code != 0:
         raise SystemExit("Error: orca repo list --json failed.")
     paths: dict[str, str] = {}
-    for repo in cast(list[OrcaRepo], json.loads(out)["result"]["repos"]):
+    for repo in cast("list[OrcaRepo]", json.loads(out)["result"]["repos"]):
         code, remote = rh.run(["git", "-C", repo["path"], "remote", "get-url", "origin"])
         if code == 0 and (match := REMOTE_RE.search(remote)):
             paths[match["repo"].lower()] = repo["path"]
@@ -123,11 +123,13 @@ def candidates(*, account: str, paths: dict[str, str], window: Window) -> list[C
         "number,repository,url,updatedAt",
     ]
     found: list[Candidate] = []
-    for pr in cast(list[SearchResult], rh.gh_json(search, token=token)):
+    for pr in cast("list[SearchResult]", rh.gh_json(search, token=token)):
         repo = pr["repository"]["nameWithOwner"]
         if repo.lower() not in paths:
             continue
-        view = cast(PullRequestView, rh.gh_json(["pr", "view", pr["url"], "--json", "headRefOid,commits"], token=token))
+        view = cast(
+            "PullRequestView", rh.gh_json(["pr", "view", pr["url"], "--json", "headRefOid,commits"], token=token)
+        )
         head = view["headRefOid"]
         # A run that reviewed this head but could not post its status must not be repeated forever.
         if not is_quiet(view, window=window) or rh.is_reviewed(repo=repo, number=pr["number"], head=head):
