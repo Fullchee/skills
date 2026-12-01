@@ -7,6 +7,12 @@ import { dirname, join, resolve } from "node:path";
 export const SKILLS = resolve(import.meta.dirname, "../skills/verify");
 export const TICKET = "DEV-1";
 
+// A git hook exports GIT_DIR and GIT_INDEX_FILE; inherited, they aim git at the hooked repo instead of the temp one.
+const GIT_REPO_VARS = new Set(execFileSync("git", ["rev-parse", "--local-env-vars"], { encoding: "utf8" }).split("\n"));
+
+const tempRepoEnv = (): NodeJS.ProcessEnv =>
+    Object.fromEntries(Object.entries(process.env).filter(([name]) => !GIT_REPO_VARS.has(name)));
+
 export interface Repo {
     dir: string;
     specDir: string;
@@ -18,7 +24,7 @@ export interface Repo {
 
 export function repo(): Repo {
     const dir = mkdtempSync(join(tmpdir(), "playwright-test-"));
-    const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim();
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8", env: tempRepoEnv() }).trim();
     const write = (path: string, text: string) => {
         mkdirSync(dirname(join(dir, path)), { recursive: true });
         writeFileSync(join(dir, path), text);
@@ -42,7 +48,7 @@ export function repo(): Repo {
             return git("rev-parse", "HEAD");
         },
         node: (script, ...args) => {
-            const run = spawnSync("node", [join(SKILLS, script), ...args], { cwd: dir, encoding: "utf8" });
+            const run = spawnSync("node", [join(SKILLS, script), ...args], { cwd: dir, encoding: "utf8", env: tempRepoEnv() });
             return { status: run.status, stdout: run.stdout, stderr: run.stderr };
         },
     };
