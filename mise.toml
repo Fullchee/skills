@@ -15,5 +15,5 @@ description = "Update global skills and commit the chezmoi lock file"
 run = "scripts/update-skills.sh"
 
 [tasks.test]
-description = "Run the Python and Node test suites"
-run = ["uv run pytest -q", "node --test 'tests/**/*.test.ts'"]
+description = "Run the Python tests"
+run = "uv run pytest -q"

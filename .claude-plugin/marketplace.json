@@ -10,10 +10,6 @@
       "source": "./",
       "description": "Plan: tickets, questions, bug repro",
       "skills": [
-        "./skills/plan/research-before-asking-devteam",
-        "./skills/plan/jira",
-        "./skills/plan/read-devteam-answers",
-        "./skills/plan/repro",
         "./skills/plan/todo"
       ]
     },
@@ -30,16 +26,6 @@
       ]
     },
     {
-      "name": "verify",
-      "source": "./",
-      "description": "Verify: Playwright evidence for a change",
-      "skills": [
-        "./skills/verify/playwright",
-        "./skills/verify/playwright-harness",
-        "./skills/verify/url"
-      ]
-    },
-    {
       "name": "review",
       "source": "./",
       "description": "Review: PR review, feedback, CI fixes",
@@ -47,19 +33,7 @@
         "./skills/review/address-review",
         "./skills/review/explain-change",
         "./skills/review/eli5-diff",
-        "./skills/review/explain-diff",
-        "./skills/review/fix-ci",
-        "./skills/review/push-fixes",
-        "./skills/review/review-pr",
-        "./skills/review/review-pr-no-changes"
-      ]
-    },
-    {
-      "name": "ship",
-      "source": "./",
-      "description": "Ship: PR descriptions",
-      "skills": [
-        "./skills/ship/sync-pr"
+        "./skills/review/explain-diff"
       ]
     },
     {
