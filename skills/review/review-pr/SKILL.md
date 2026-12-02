@@ -9,19 +9,18 @@ metadata:
 
 # Review PR
 
-Independent reviews of one target, **Bugs**, **Style**, **Cross-file** and (with a ticket) **Spec**. Fixed findings are printed as two tables; unfixed ones go in a separate third table and dismissed ones in a fourth. Style rules live next to this file; never restate them here. [rules/](rules/) holds the generic rules (my personal preferences), one file per language or tool, each scoped by its `paths` frontmatter. [repos/](repos/) holds one folder per repo (`repos/<repo-name>/`, e.g. [repos/watrhub-django/](repos/watrhub-django/)) with rules that apply only to that repo. [cross-file.md](cross-file.md) holds the rules that need every changed file at once. Bug and style findings are both fixed, committed and pushed to the target's branch. Post nothing to GitHub beyond the push, the comments in steps 11 and 12 (the summary comment, and the quote reply only when a comment URL was given) and the gate in [pr-gate.md](pr-gate.md). No reviews or inline comments.
+Independent reviews of one target, **Bugs**, **Style**, **Cross-file** and (with a ticket) **Spec**. Fixed findings are printed as two tables; unfixed ones go in a separate third table and dismissed ones in a fourth. Style rules live next to this file; never restate them here. [rules/](rules/) holds the generic rules (my personal preferences), one file per language or tool, each scoped by its `paths` frontmatter. [repos/](repos/) holds one folder per repo (`repos/<repo-name>/`, e.g. [repos/watrhub-django/](repos/watrhub-django/)) with rules that apply only to that repo. [cross-file.md](cross-file.md) holds the rules that need every changed file at once. Bug and style findings are both fixed, committed and pushed to the target's branch. Post nothing to GitHub beyond the push, the comments in steps 11 and 12 (the summary comment, and the quote reply only when a comment URL was given). No reviews or inline comments.
 
 When `<owner>`, the part of the repo before `/`, is a personal `gh` account other than the active one (e.g. `Fullchee`), run every `gh` call and helper with `GH_TOKEN=$(gh auth token --user <owner>)`.
 
 ### PR ownership
 
-For a `pr` target, `pr-gate` (step 1) prints `mine`: the `gh` account running the review wrote the PR. Steps that differ point here.
+For a `pr` target, `pr-owner` (step 1) prints `mine`: the `gh` account running the review wrote the PR. Steps that differ point here.
 
 | | `mine` | not `mine` |
 |---|---|---|
 | **Fixes** (steps 8 to 10) | Fix, commit and push | Never commit or push. Every kept Bug and Style row goes in Not fixed with `⚠️ Not fixed: not your PR` and the fix as Suggested fix |
 | **Comment** (step 11) | Fix counts and fix commit SHAs | One sentence with counts by severity, then the Not fixed and Dismissed tables inside `<details><summary>Findings</summary>` … `</details>` |
-| **Gate** ([pr-gate.md](pr-gate.md)) | Status and draft/ready flip | None |
 
 ## Steps
 
@@ -34,7 +33,7 @@ For a `pr` target, `pr-gate` (step 1) prints `mine`: the `gh` account running th
    - PR comment URL (`https://github.com/<owner>/<repo>/pull/<n>#issuecomment-<id>`, `#discussion_r<id>` or `#pullrequestreview-<id>`): the PR `<n>`. The script fetches the comment with `gh api` and returns its author, body and URL as `source_comment`, the **source comment**. It is `null` when the fetch fails or the comment belongs to another PR: review the PR without a source comment.
    - Nothing to review: print `Nothing to review.` and stop.
 
-   For a `pr` target, also run `$SKILL_DIR/scripts/review_helpers.py pr-gate <number> [--repo <repo>]`. It prints `mine` (see [PR ownership](#pr-ownership)), `personal` (`<owner>` is the account running the review), `draft`, `head`, `branch` and the head's `agent-review` `status`. When `mine`, do [pr-gate.md](pr-gate.md) Start now.
+   For a `pr` target, also run `$SKILL_DIR/scripts/review_helpers.py pr-owner <number> [--repo <repo>]`. It prints `mine` (see [PR ownership](#pr-ownership)), `head` and `branch`.
 2. **Resolve the provider.** `--provider`, else the built-in `code-review`; any installed review skill works (e.g. `mattpocock-skills:code-review`). An explicit provider that isn't installed: stop and say so. Default unavailable (e.g. Copilot): the Bugs pass reviews the target itself for correctness only (logic errors, edge cases, security, data loss, broken tests), with no style comments; that rule covers this pass only.
 3. **Get history.** For a `pr` target, run `$SKILL_DIR/scripts/review_helpers.py ledger show <repo> <number>`: the PR's past findings with their status (`fixed`, `not-fixed`, `dismissed`), kept outside the repo. When roborev is installed and the branch exists locally, also read `roborev job list --branch <branch> --json` and `roborev job show --job <id>` for its open reviews. Pass both to every pass in step 5.
 4. **Get ticket context.** Find the Jira ticket ID with `$SKILL_DIR/scripts/review_helpers.py ticket <branch> "<PR title>"` (prints the ID or an empty line) and fetch its summary and description. None found: continue without it.
@@ -86,9 +85,7 @@ For a `pr` target, `pr-gate` (step 1) prints `mine`: the `gh` account running th
     - Start with the source comment quoted: `> @<author> <body>` (every line prefixed with `> `, trimmed to about 5 lines), then the source URL.
     - Below it, reply in 1 to 3 plain sentences: what the review found about that comment's point, and the fix commit SHA if one covers it. Say plainly if the comment is not a problem, with the reason.
     - Do not repeat the summary comment or the tables.
-13. **Record and gate.** Only for a `pr` target.
-    - Record every finding with `$SKILL_DIR/scripts/review_helpers.py ledger record <repo> <number> --head <sha> --findings <file>`, where `<sha>` is the full SHA behind step 11's `Reviewed at` and each finding is `{"file", "line", "type", "summary", "severity", "status"}`. Status is `fixed`, `not-fixed` or `dismissed`.
-    - `mine`: do [pr-gate.md](pr-gate.md) Finish.
+13. **Record findings.** Only for a `pr` target. Run `$SKILL_DIR/scripts/review_helpers.py ledger record <repo> <number> --head <sha> --findings <file>`, where `<sha>` is the full SHA behind step 11's `Reviewed at` and each finding is `{"file", "line", "type", "summary", "severity", "status"}`. Status is `fixed`, `not-fixed` or `dismissed`.
 14. **Report.** Print the tables in the format below, so every bug and style issue found is shown. Fixed rows go in Bugs and Style, unfixed rows only in Not fixed, dismissed rows only in Dismissed. Post nothing else, even for a PR.
 
 ## Output format

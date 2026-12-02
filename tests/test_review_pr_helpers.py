@@ -196,16 +196,15 @@ def test_script_entrypoint(monkeypatch: pytest.MonkeyPatch, capsys: pytest.Captu
     assert capsys.readouterr().out == "DEV-1\n"
 
 
-GATE_PR = json.dumps(
+OWNER_PR = json.dumps(
     {
         "author": {"login": "Fullchee"},
-        "isDraft": True,
         "headRefOid": "abc123",
         "headRefName": "feat/x",
         "url": "https://github.com/Fullchee/app/pull/7",
     }
 )
-GATE_FIXED = {"repo": "Fullchee/app", "draft": True, "head": "abc123", "branch": "feat/x"}
+OWNER_FIXED = {"repo": "Fullchee/app", "head": "abc123", "branch": "feat/x"}
 
 
 def stub_gh(responses: Responses, *, login: str = "me", comments: str = "[]") -> None:
@@ -215,48 +214,21 @@ def stub_gh(responses: Responses, *, login: str = "me", comments: str = "[]") ->
 
 
 @pytest.mark.parametrize(
-    ("repo", "login", "statuses", "expected"),
-    [
-        (None, "Fullchee", [{"context": "ci", "state": "success"}], {"mine": True, "personal": True, "status": None}),
-        (
-            "Fullchee/app",
-            "fullchee-work",
-            [{"context": "agent-review", "state": "pending"}],
-            {"mine": False, "personal": False, "status": "pending"},
-        ),
-    ],
-    ids=["own-personal-unreviewed", "teammate-org-pending"],
+    ("repo", "login", "mine"),
+    [(None, "Fullchee", True), ("Fullchee/app", "fullchee-work", False)],
+    ids=["own", "teammate"],
 )
-def test_pr_gate(
-    fake_run: FakeRunState, repo: str | None, login: str, statuses: list[dict[str, str]], expected: dict[str, object]
-) -> None:
+def test_pr_owner(fake_run: FakeRunState, repo: str | None, login: str, mine: bool) -> None:
     responses, calls = fake_run
-    responses["gh pr view 7"] = (0, GATE_PR)
+    responses["gh pr view 7"] = (0, OWNER_PR)
     stub_gh(responses, login=login)
-    responses["gh api repos/Fullchee/app/commits/abc123/status"] = (0, json.dumps({"statuses": statuses}))
-    assert rh.pr_gate(number=7, repo=repo) == GATE_FIXED | expected
+    assert rh.pr_owner(number=7, repo=repo) == OWNER_FIXED | {"mine": mine}
     assert ("-R" in calls[0]) is (repo is not None)
 
 
 def test_gh_json_fails_loudly(fake_run: FakeRunState) -> None:
     with pytest.raises(SystemExit, match="gh api user failed"):
         rh.gh_json(["api", "user"])
-
-
-@pytest.mark.parametrize(
-    ("target_url", "fields"),
-    [
-        (None, ["state=success", "context=agent-review", "description=Clean"]),
-        ("", ["state=success", "context=agent-review", "description=Clean"]),
-        ("https://x/c", ["state=success", "context=agent-review", "description=Clean", "target_url=https://x/c"]),
-    ],
-    ids=["no-link", "empty-link", "links-comment"],
-)
-def test_set_status(fake_run: FakeRunState, target_url: str | None, fields: list[str]) -> None:
-    responses, calls = fake_run
-    responses["gh api repos/o/r/statuses/abc"] = (0, "{}")
-    rh.set_status(repo="o/r", sha="abc", state="success", description="Clean", target_url=target_url)
-    assert calls[-1][4::2] == fields
 
 
 @pytest.mark.parametrize(
@@ -312,13 +284,6 @@ def test_ledger_records_each_head_once(data_home: Path) -> None:
     assert not Path(f"{path}.tmp").exists()
 
 
-@pytest.mark.parametrize(("head", "expected"), [("sha1", True), ("sha2", False)])
-def test_is_reviewed(data_home: Path, head: str, expected: bool) -> None:
-    assert rh.is_reviewed(repo="o/r", number=7, head="sha1") is False
-    rh.record_ledger(repo="o/r", number=7, head="sha1", findings=[])
-    assert rh.is_reviewed(repo="o/r", number=7, head=head) is expected
-
-
 def test_ledger_defaults_to_local_share(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("XDG_DATA_HOME", raising=False)
     assert rh.ledger_path(repo="o/r", number=7) == Path("~/.local/share/review-pr/o/r/pr-7.json").expanduser()
@@ -341,19 +306,12 @@ def test_main_ledger_record_needs_head(capsys: pytest.CaptureFixture[str]) -> No
     assert "--head" in capsys.readouterr().err
 
 
-def test_main_pr_gate(fake_run: FakeRunState, capsys: pytest.CaptureFixture[str]) -> None:
+def test_main_pr_owner(fake_run: FakeRunState, capsys: pytest.CaptureFixture[str]) -> None:
     responses, _ = fake_run
-    responses["gh pr view 7"] = (0, GATE_PR)
+    responses["gh pr view 7"] = (0, OWNER_PR)
     stub_gh(responses, login="Fullchee")
-    responses["gh api repos/Fullchee/app/commits/abc123/status"] = (0, json.dumps({"statuses": []}))
-    assert rh.main(["pr-gate", "7"]) == 0
+    assert rh.main(["pr-owner", "7"]) == 0
     assert json.loads(capsys.readouterr().out)["mine"] is True
-
-
-def test_main_set_status(fake_run: FakeRunState, capsys: pytest.CaptureFixture[str]) -> None:
-    fake_run[0]["gh api repos/o/r/statuses/abc"] = (0, "{}")
-    assert rh.main(["set-status", "o/r", "abc", "pending", "Review running"]) == 0
-    assert capsys.readouterr().out == "agent-review: pending\n"
 
 
 def test_main_upsert_comment(fake_run: FakeRunState, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
