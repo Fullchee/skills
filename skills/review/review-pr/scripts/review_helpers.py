@@ -14,11 +14,8 @@ Usage:
                                             # "Changes needed" if any is High, else "Ready to merge"
   review_helpers.py link <path> <line> [--root R]
                                             # [path:line](zed://file/<abs repo root>/<path>:<line>)
-  review_helpers.py pr-gate <number> [--repo R]
-                                            # JSON: repo, mine, personal, draft, head, branch, status
-                                            # (the head's latest agent-review state, or null)
-  review_helpers.py set-status <repo> <sha> pending|success|failure <description> [--target-url U]
-                                            # posts the agent-review commit status
+  review_helpers.py pr-owner <number> [--repo R]
+                                            # JSON: repo, mine, head, branch
   review_helpers.py upsert-comment <repo> <number> --body-file F
                                             # edits the viewer's review-pr comment, else adds one;
                                             # prints its URL
@@ -48,9 +45,8 @@ PR_URL_RE = re.compile(
 HUNK_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 
 
-def run(cmd: list[str], *, cwd: str | None = None, token: str | None = None) -> tuple[int, str]:
-    env = {**os.environ, "GH_TOKEN": token} if token else None
-    proc = subprocess.run(cmd, check=False, capture_output=True, text=True, cwd=cwd, env=env)
+def run(cmd: list[str], *, cwd: str | None = None) -> tuple[int, str]:
+    proc = subprocess.run(cmd, check=False, capture_output=True, text=True, cwd=cwd)
     return proc.returncode, proc.stdout.strip()
 
 
@@ -169,7 +165,6 @@ def link(path: str, line: int | str, root: str) -> str:
     return f"[{path}:{line}](zed://file/{root.strip('/')}/{path}:{line})"
 
 
-STATUS_CONTEXT = "agent-review"
 COMMENT_MARKER = "<!-- review-pr -->"
 
 
@@ -179,20 +174,9 @@ class Login(TypedDict):
 
 class PullRequest(TypedDict):
     author: Login
-    isDraft: bool
     headRefOid: str
     headRefName: str
     url: str
-
-
-class CommitStatus(TypedDict):
-    context: str
-    state: str
-    updated_at: str
-
-
-class CombinedStatus(TypedDict):
-    statuses: list[CommitStatus]
 
 
 class Comment(TypedDict):
@@ -209,8 +193,8 @@ class Ledger(TypedDict):
     findings: dict[str, dict[str, object]]
 
 
-def gh_json(args: list[str], *, token: str | None = None) -> object:
-    code, out = run(["gh", *args], token=token)
+def gh_json(args: list[str]) -> object:
+    code, out = run(["gh", *args])
     if code != 0:
         raise SystemExit(f"Error: gh {' '.join(args)} failed.")
     return json.loads(out)
@@ -220,13 +204,7 @@ def viewer() -> str:
     return cast("Login", gh_json(["api", "user"]))["login"]
 
 
-def latest_status(*, repo: str, sha: str, token: str | None = None) -> CommitStatus | None:
-    # The combined status keeps only the newest status per context, so other CI contexts can't page ours out.
-    combined = cast("CombinedStatus", gh_json(["api", f"repos/{repo}/commits/{sha}/status"], token=token))
-    return next((s for s in combined["statuses"] if s["context"] == STATUS_CONTEXT), None)
-
-
-def pr_gate(*, number: int, repo: str | None) -> dict[str, object]:
+def pr_owner(*, number: int, repo: str | None) -> dict[str, object]:
     pr = cast(
         "PullRequest",
         gh_json(
@@ -236,32 +214,17 @@ def pr_gate(*, number: int, repo: str | None) -> dict[str, object]:
                 str(number),
                 *(["-R", repo] if repo else []),
                 "--json",
-                "author,isDraft,headRefOid,headRefName,url",
+                "author,headRefOid,headRefName,url",
             ]
         ),
     )
     repo = repo or "/".join(pr["url"].split("/")[3:5])
-    login = viewer().lower()
-    status = latest_status(repo=repo, sha=pr["headRefOid"])
     return {
         "repo": repo,
-        "mine": pr["author"]["login"].lower() == login,
-        "personal": repo.split("/")[0].lower() == login,
-        "draft": pr["isDraft"],
+        "mine": pr["author"]["login"].lower() == viewer().lower(),
         "head": pr["headRefOid"],
         "branch": pr["headRefName"],
-        "status": status["state"] if status else None,
     }
-
-
-def set_status(*, repo: str, sha: str, state: str, description: str, target_url: str | None) -> None:
-    fields = [
-        f"state={state}",
-        f"context={STATUS_CONTEXT}",
-        f"description={description}",
-        *([f"target_url={target_url}"] if target_url else []),
-    ]
-    gh_json(["api", f"repos/{repo}/statuses/{sha}", *(arg for field in fields for arg in ("-f", field))])
 
 
 def upsert_comment(*, repo: str, number: int, body: str) -> str:
@@ -289,11 +252,6 @@ def load_ledger(*, repo: str, number: int) -> Ledger | None:
     if not path.exists():
         return None
     return cast("Ledger", json.loads(path.read_text()))
-
-
-def is_reviewed(*, repo: str, number: int, head: str) -> bool:
-    ledger = load_ledger(repo=repo, number=number)
-    return ledger is not None and head in ledger["reviews"]
 
 
 def record_ledger(*, repo: str, number: int, head: str, findings: list[dict[str, object]]) -> str:
@@ -353,19 +311,13 @@ def cmd_link(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_pr_gate(args: argparse.Namespace) -> int:
-    print(json.dumps(pr_gate(number=args.number, repo=args.repo)))
+def cmd_pr_owner(args: argparse.Namespace) -> int:
+    print(json.dumps(pr_owner(number=args.number, repo=args.repo)))
     return 0
 
 
 def cmd_upsert_comment(args: argparse.Namespace) -> int:
     print(upsert_comment(repo=args.repo, number=args.number, body=read(args.body_file)))
-    return 0
-
-
-def cmd_set_status(args: argparse.Namespace) -> int:
-    set_status(repo=args.repo, sha=args.sha, state=args.state, description=args.description, target_url=args.target_url)
-    print(f"{STATUS_CONTEXT}: {args.state}")
     return 0
 
 
@@ -403,22 +355,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("line")
     p.add_argument("--root")
     p.set_defaults(func=cmd_link)
-    p = sub.add_parser("pr-gate")
+    p = sub.add_parser("pr-owner")
     p.add_argument("number", type=int)
     p.add_argument("--repo")
-    p.set_defaults(func=cmd_pr_gate)
+    p.set_defaults(func=cmd_pr_owner)
     p = sub.add_parser("upsert-comment")
     p.add_argument("repo")
     p.add_argument("number", type=int)
     p.add_argument("--body-file", required=True)
     p.set_defaults(func=cmd_upsert_comment)
-    p = sub.add_parser("set-status")
-    p.add_argument("repo")
-    p.add_argument("sha")
-    p.add_argument("state", choices=["pending", "success", "failure"])
-    p.add_argument("description")
-    p.add_argument("--target-url")
-    p.set_defaults(func=cmd_set_status)
     ledger = sub.add_parser("ledger").add_subparsers(dest="action", required=True)
     for action, func in (("show", cmd_ledger_show), ("record", cmd_ledger_record)):
         p = ledger.add_parser(action)
