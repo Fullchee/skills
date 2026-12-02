@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Group changed files into Style review buckets, one sub-agent per bucket.
 
-  git diff --name-only main... | python3 scripts/route-rules.py --repo watrhub-django
+  git diff --name-only main... | python3 scripts/route-rules.py
 
-Reads rule files from rules/ and repos/<repo>/ (relative to this skill). Each
-rule file's frontmatter sets `paths` (globs it applies to), optional `exclude`
-globs and an optional `domain`. A file's bucket is the domains of the rules it
-matches: none means `general`, several are joined with `+`. Prints JSON:
+Reads rule files from rules/ (relative to this skill) and from the target repo's
+.claude/rules/ (the current git repo, or --repo-root). Each rule file's
+frontmatter sets `paths` (globs it applies to), optional `exclude` globs and an
+optional `domain`. A file's bucket is the domains of the rules it matches: none
+means `general`, several are joined with `+`. Skill rules print relative to the
+skill, repo rules as absolute paths. Prints JSON:
 
   {"backend": {"files": ["app/x.py"], "rules": {"rules/python.md": ["app/x.py"]}}}
 """
@@ -14,10 +16,11 @@ matches: none means `general`, several are joined with `+`. Prints JSON:
 import argparse
 import json
 import re
+import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TypedDict
+from typing import TypedDict, cast
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
 
@@ -80,15 +83,26 @@ def glob_match(pattern: str, file: str) -> bool:
     return any(re.fullmatch(glob_regex(p), file) for p in expand_braces(pattern))
 
 
+def parse_value(value: str) -> str | list[str]:
+    return cast("str | list[str]", json.loads(value)) if value and value[0] in '["' else value
+
+
 def parse_frontmatter(text: str) -> dict[str, str | list[str]]:
     lines = text.splitlines()
     if not lines or lines[0] != "---":
         return {}
     fields: dict[str, str | list[str]] = {}
+    key = ""
     for line in lines[1 : lines.index("---", 1)]:
+        stripped = line.strip()
+        # A YAML block list item (`  - "glob"`) belongs to the key above it.
+        if stripped.startswith("- ") and key:
+            items = fields[key]
+            fields[key] = [*(items if isinstance(items, list) else []), str(parse_value(stripped[2:].strip()))]
+            continue
         key, _, value = line.partition(":")
-        value = value.strip()
-        fields[key.strip()] = json.loads(value) if value and value[0] in '["' else value
+        key = key.strip()
+        fields[key] = parse_value(value.strip())
     return fields
 
 
@@ -98,26 +112,36 @@ def as_tuple(value: str | list[str] | None) -> tuple[str, ...]:
     return (value,) if isinstance(value, str) else tuple(value)
 
 
-def load_rules(skill_dir: Path, repo: str | None) -> list[Rule]:
-    files = sorted((skill_dir / "rules").glob("*.md"))
-    if repo is not None:
-        repo_dirs = [d for d in (skill_dir / "repos").iterdir() if d.name.lower() == repo.lower()]
-        files += sorted(f for d in repo_dirs for f in d.glob("*.md"))
+def read_rule(file: Path, *, path: str) -> Rule | None:
+    fields = parse_frontmatter(file.read_text())
+    if "paths" not in fields:
+        return None
+    domain = fields.get("domain")
+    return Rule(
+        path=path,
+        paths=as_tuple(fields["paths"]),
+        exclude=as_tuple(fields.get("exclude")),
+        domain=domain if isinstance(domain, str) else None,
+    )
+
+
+def load_rules(skill_dir: Path, repo_root: Path | None) -> list[Rule]:
     rules = []
-    for file in files:
-        fields = parse_frontmatter(file.read_text())
-        if "paths" not in fields:
+    for file in sorted((skill_dir / "rules").glob("*.md")):
+        rule = read_rule(file, path=file.relative_to(skill_dir).as_posix())
+        if rule is None:
             raise ValueError(f"{file}: frontmatter needs `paths`")
-        domain = fields.get("domain")
-        rules.append(
-            Rule(
-                path=file.relative_to(skill_dir).as_posix(),
-                paths=as_tuple(fields["paths"]),
-                exclude=as_tuple(fields.get("exclude")),
-                domain=domain if isinstance(domain, str) else None,
-            )
-        )
+        rules.append(rule)
+    if repo_root is not None:
+        # Claude Code loads a repo rule without `paths` into every session, so the review skips it.
+        repo_files = sorted((repo_root / ".claude" / "rules").rglob("*.md"))
+        rules += [rule for file in repo_files if (rule := read_rule(file, path=str(file))) is not None]
     return rules
+
+
+def git_toplevel() -> Path | None:
+    result = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=False)
+    return Path(result.stdout.strip()) if result.returncode == 0 else None
 
 
 def route(files: list[str], rules: list[Rule]) -> dict[str, Bucket]:
@@ -134,10 +158,12 @@ def route(files: list[str], rules: list[Rule]) -> dict[str, Bucket]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Group changed files into Style review buckets.")
-    parser.add_argument("--repo", help="target repo name, matched to repos/<name>/ case-insensitively")
+    parser.add_argument(
+        "--repo-root", type=Path, help="target repo checkout whose .claude/rules/ apply (default: the current git repo)"
+    )
     args = parser.parse_args()
     files = [line.strip() for line in sys.stdin if line.strip()]
-    json.dump(route(files, load_rules(SKILL_DIR, args.repo)), sys.stdout, indent=2)
+    json.dump(route(files, load_rules(SKILL_DIR, args.repo_root or git_toplevel())), sys.stdout, indent=2)
     print()
 
 
