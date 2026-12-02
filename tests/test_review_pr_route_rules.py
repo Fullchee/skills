@@ -91,6 +91,12 @@ def test_shell_scripts_get_bash_rules() -> None:
     assert buckets["general"]["rules"]["rules/bash.md"] == ["scripts/deploy.sh", "lib/helpers.bash"]
 
 
+def test_rex_mobile_store_config_gets_store_review_rules() -> None:
+    buckets = route("rex-mobile", "app.json", "src/app/index.tsx")
+
+    assert buckets["general"]["rules"]["repos/rex-mobile/store-review.md"] == ["app.json"]
+
+
 def test_unknown_repo_gets_generic_rules_only() -> None:
     buckets = route("other-repo", "src/reactQuery/useX.tsx")
 
