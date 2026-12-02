@@ -30,17 +30,16 @@ def test_glob_match(pattern: str, file: str, expected: bool) -> None:
     assert route_rules.glob_match(pattern, file) is expected
 
 
-def route(repo: str | None, *files: str) -> dict[str, route_rules.Bucket]:
-    args = ["--repo", repo] if repo is not None else []
+def route(cwd: Path, *files: str) -> dict[str, route_rules.Bucket]:
     result = subprocess.run(
-        ["python3", str(REPO / SCRIPT), *args], input="\n".join(files), capture_output=True, text=True, check=True
+        ["python3", str(REPO / SCRIPT)], input="\n".join(files), capture_output=True, text=True, check=True, cwd=cwd
     )
     return cast("dict[str, route_rules.Bucket]", json.loads(result.stdout))
 
 
-def test_routes_each_domain_to_its_own_rules() -> None:
+def test_routes_each_domain_to_its_own_rules(tmp_path: Path) -> None:
     buckets = route(
-        "WatrHub-Django",
+        tmp_path,
         "app/x/services.py",
         "app/tests/x/test_services.py",
         "app/frontend/app/src/reactQuery/useX.tsx",
@@ -55,10 +54,8 @@ def test_routes_each_domain_to_its_own_rules() -> None:
                 "rules/django.md": ["app/x/services.py"],
                 "rules/general.md": ["app/x/services.py", "app/tests/x/test_services.py"],
                 "rules/python.md": ["app/x/services.py", "app/tests/x/test_services.py"],
-                "repos/watrhub-django/backend.md": ["app/x/services.py"],
                 "rules/pytest.md": ["app/tests/x/test_services.py"],
                 "rules/tests.md": ["app/tests/x/test_services.py"],
-                "repos/watrhub-django/backend-tests.md": ["app/tests/x/test_services.py"],
             },
         },
         "frontend": {
@@ -70,8 +67,6 @@ def test_routes_each_domain_to_its_own_rules() -> None:
                 "rules/react.md": ["app/frontend/app/src/reactQuery/useX.tsx"],
                 "rules/styling.md": ["app/frontend/app/src/reactQuery/useX.tsx"],
                 "rules/typescript.md": ["app/frontend/app/src/reactQuery/useX.tsx"],
-                "repos/watrhub-django/frontend.md": ["app/frontend/app/src/reactQuery/useX.tsx"],
-                "repos/watrhub-django/react-query.md": ["app/frontend/app/src/reactQuery/useX.tsx"],
             },
         },
         "general": {
@@ -85,22 +80,30 @@ def test_routes_each_domain_to_its_own_rules() -> None:
     }
 
 
-def test_shell_scripts_get_bash_rules() -> None:
-    buckets = route(None, "scripts/deploy.sh", "lib/helpers.bash")
+def test_shell_scripts_get_bash_rules(tmp_path: Path) -> None:
+    buckets = route(tmp_path, "scripts/deploy.sh", "lib/helpers.bash")
 
     assert buckets["general"]["rules"]["rules/bash.md"] == ["scripts/deploy.sh", "lib/helpers.bash"]
+
+
+def test_reads_the_current_repos_scoped_rules(tmp_path: Path) -> None:
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    rules = tmp_path / ".claude" / "rules"
+    (rules / "local").mkdir(parents=True)
+    (rules / "local" / "backend.md").write_text('---\npaths: "app/**/*.py"\n---\n')
+    (rules / "block-list.md").write_text('---\npaths:\n  - "docs/**"\n  - "app/**"\n---\n')
+    (rules / "always-on.md").write_text("# Loaded into every session\n")
+
+    buckets = route(tmp_path, "app/x.py")
+
+    repo_rules = {rule for rule in buckets["backend"]["rules"] if not rule.startswith("rules/")}
+    assert repo_rules == {str(rules / "block-list.md"), str(rules / "local" / "backend.md")}
 
 
 def test_rex_mobile_store_config_gets_store_review_rules() -> None:
     buckets = route("rex-mobile", "app.json", "src/app/index.tsx")
 
     assert buckets["general"]["rules"]["repos/rex-mobile/store-review.md"] == ["app.json"]
-
-
-def test_unknown_repo_gets_generic_rules_only() -> None:
-    buckets = route("other-repo", "src/reactQuery/useX.tsx")
-
-    assert not any(rule.startswith("repos/") for rule in buckets["frontend"]["rules"])
 
 
 def test_rule_without_paths_fails(tmp_path: Path) -> None:
