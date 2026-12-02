@@ -51,3 +51,6 @@ allowed-confusables = ["➕", "➖"]  # emoji markers in the plugin-sync prompts
 all = "error"
 # CLI flags, env vars and gh output use "" and None alike for "not given"
 truthiness-test-of-none-union = "ignore"
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"types.SimpleNamespace".msg = "Use the real object, a fixture, or MagicMock(spec=...)."
