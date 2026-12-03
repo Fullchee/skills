@@ -14,6 +14,8 @@ fi
 
 # `add` installs skills created since the last run; `update` only refreshes installed ones.
 pnpx skills add Fullchee/skills --global --skill '*' --agent '*' --yes
+# review-pr's maintained copy, with the scheduled-review scripts, lives in the home plugin.
+pnpx skills add WatrHub/home --global --skill review-pr --agent '*' --yes
 pnpx skills update --global
 chezmoi add "${HOME}/.agents/.skill-lock.json"
 git -C "${src}" add dot_agents/dot_skill-lock.json
