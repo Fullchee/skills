@@ -13,20 +13,7 @@
         "./skills/plan/research-before-asking-devteam",
         "./skills/plan/jira",
         "./skills/plan/read-devteam-answers",
-        "./skills/plan/repro",
-        "./skills/plan/todo"
-      ]
-    },
-    {
-      "name": "build",
-      "source": "./",
-      "description": "Build: hand work to another agent",
-      "skills": [
-        "./skills/build/handoff",
-        "./skills/build/handoff-orca",
-        "./skills/build/handoff-zed",
-        "./skills/build/hex-vocabulary",
-        "./skills/build/wizard"
+        "./skills/plan/repro"
       ]
     },
     {
@@ -44,10 +31,6 @@
       "source": "./",
       "description": "Review: PR review, feedback, CI fixes",
       "skills": [
-        "./skills/review/address-review",
-        "./skills/review/explain-change",
-        "./skills/review/eli5-diff",
-        "./skills/review/explain-diff",
         "./skills/review/fix-ci",
         "./skills/review/push-fixes",
         "./skills/review/review-pr",
@@ -60,14 +43,6 @@
       "description": "Ship: PR descriptions",
       "skills": [
         "./skills/ship/sync-pr"
-      ]
-    },
-    {
-      "name": "meta",
-      "source": "./",
-      "description": "Meta: maintain the skills themselves",
-      "skills": [
-        "./skills/meta/update-skill"
       ]
     }
   ]
