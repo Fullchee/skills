@@ -11,6 +11,8 @@ Find each failed check of a PR, extract the failing part of its log, then hand e
 
 ## Steps
 
+If the repo has its own `.claude/skills/fix-ci/SKILL.md`, follow that one instead: it knows that repo's CI, and this personal skill hides it.
+
 ### 1. Fetch the failed logs
 
 ```bash
