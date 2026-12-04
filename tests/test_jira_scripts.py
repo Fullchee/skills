@@ -297,6 +297,37 @@ def test_draft_confluence_pages_edges(tmp_path: Path, text: str, pages: str) -> 
     assert (result.returncode, result.stdout) == (0, pages)
 
 
+# --- label_changes ------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("args", "out"),
+    [
+        ([], "[]"),
+        (["+ready-for-agent", "-needs-triage"], '[{"add":"ready-for-agent"},{"remove":"needs-triage"}]'),
+    ],
+)
+def test_label_changes(args: list[str], out: str) -> None:
+    result = jira('label_changes "$@"', *args) if args else jira("label_changes")
+    assert (result.returncode, result.stdout) == (0, out + "\n")
+
+
+def test_cmd_update_sends_label_changes(tmp_path: Path) -> None:
+    stubs = (
+        """api() { printf '%s' '{"fields":{"summary":"[B1] T","issuetype":{"name":"Bug"},"labels":[]}}'; }\n"""
+        'json_api() { jq -c .update <<<"$3" >&2; }\n'
+        "check_draft() { :; }\nto_wiki_description() { echo wiki; }\napply_expands() { :; }\n"
+        "count_details() { echo 1; }\nverify_expands() { :; }\nattach() { :; }\nadd_links() { :; }\n"
+    )
+    result = jira(
+        stubs + 'cmd_update DEV-5 --description-file "$1" --label ready-for-agent --remove-label needs-triage',
+        draft(tmp_path, "x\n"),
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stderr == '{"labels":[{"add":"ready-for-agent"},{"remove":"needs-triage"}]}\n'
+    assert "Labels: +ready-for-agent -needs-triage\n" in result.stdout
+
+
 # --- add_links, link_work_items (api stubbed) ----------------------------------------------------
 
 LINK_STUBS = 'link_work_items() { echo "items $*"; }\nlink_confluence_pages() { echo "pages $*"; }\n'

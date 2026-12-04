@@ -55,6 +55,10 @@ Run `jira.sh epic <EPIC-ID>` to list the sequence tags and the ticket each alrea
 4. **Background** — expansion on the epic scenario(s) addressed
 5. **Review instructions** — actionable steps with localhost URLs where possible
 6. **PR breakdown** — the small, reviewable PRs of the implementation plan, per `implementation-plan.md`; confirm the split with the user
+7. **Triage labels** — only if the repo has `docs/agents/triage-labels.md`; read it for the label names and any labels it requires (e.g. `parallel:*`). Pick one category (`bug` for IsBug, else `enhancement`) and one state, and show them with a one-line reason:
+   - `ready-for-agent`: every field above is resolved, the acceptance criteria are testable in the repo, and no decision, account, payment or design approval belongs to a person.
+   - `ready-for-human`: the work needs one of those; say which in Background.
+   - `needs-info`: a question stays open for someone outside this conversation; list it in Background.
 
 Story Points aren't a field: 1 pt = 1 day, and the script sums the `[N]` scenario headings.
 
@@ -121,8 +125,8 @@ Write links as bare URLs (e.g. `https://github.com/WatrHub/x/pull/22`) so they r
 
 Collect attachments: every `--file <path>` in `$ARGUMENTS`, plus every context file in the conversation. Pass each as `--file <path>`.
 
-- **Create:** `jira.sh create --epic <EPIC-ID> --title <Title> --description-file <draft> [--bug | --improvement] [--label <L>]...`, with `--bug` if IsBug or `--improvement` if IsImprovement, and `--label P1` / `--label P3` (plus any other labels) per `bugs-improvements.md`. Add `--points <N>` only if the draft has no `### [N] Scenario` headings.
-- **Update:** `jira.sh update <ticket> --description-file <draft> [--title <descriptive part>]`, with `--title` unless the user objected to the rename.
+- **Create:** `jira.sh create --epic <EPIC-ID> --title <Title> --description-file <draft> [--bug | --improvement] [--label <L>]...`, with `--bug` if IsBug or `--improvement` if IsImprovement, `--label P1` / `--label P3` per `bugs-improvements.md`, and a `--label` for each triage label from field 7. Add `--points <N>` only if the draft has no `### [N] Scenario` headings.
+- **Update:** `jira.sh update <ticket> --description-file <draft> [--title <descriptive part>] [--label <L>]... [--remove-label <L>]...`, with `--title` unless the user objected to the rename. Pass `--label` for each triage label from field 7, and `--remove-label` for the ticket's other state and category labels (`needs-triage` included).
 
 Links: the script links every `DEV-N` key, `/browse/` URL and Confluence URL in the draft. Pass `--link <KEY>` or `--confluence <URL>` only for ones cited in `$ARGUMENTS` or the conversation but not in the draft; better, add them to References.
 

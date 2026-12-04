@@ -9,6 +9,7 @@
 #                  [--bug | --improvement] [--label <LABEL>]... [--points <N>] [--file <PATH>]...
 #                  [--link <TICKET>]... [--confluence <URL>]...
 #   jira.sh update <TICKET> --description-file <MD> [--title <TITLE>] [--file <PATH>]...
+#                  [--label <LABEL>]... [--remove-label <LABEL>]...
 #                  [--link <TICKET>]... [--confluence <URL>]...
 #
 # Descriptions are markdown files, converted to Jira wiki markup with pandoc and sent
@@ -276,6 +277,13 @@ title_prefix() {
 
 # add_links <KEY> <MD> <PARENT> <TICKET>... -- <URL>... — links the given work items and
 # Confluence pages plus those the draft cites, minus the ticket itself and its parent.
+# label_changes +ADD -REMOVE ...: the Jira "update" ops for labels, as a JSON array.
+label_changes() {
+    # Read from stdin: jq parses a "-label" positional as an option.
+    (($#)) || { echo '[]' && return; }
+    printf '%s\n' "$@" | jq -Rnc '[inputs | if startswith("+") then {add: .[1:]} else {remove: .[1:]} end]'
+}
+
 add_links() {
     local key=$1 file=$2 parent=$3 items=() pages=() cited
     shift 3
@@ -403,7 +411,7 @@ cmd_create() {
 
 cmd_update() {
     local key=${1:?usage: jira.sh update <TICKET> --description-file <MD> [--title <TITLE>] [--file <PATH>]...}
-    local title='' desc_file='' files=() links=() pages=() issue old_title points fields parent labels label_list type kind wiki expands
+    local title='' desc_file='' files=() links=() pages=() changes=() label_ops issue old_title points fields parent labels label_list type kind wiki expands
     shift
     while (($#)); do
         case $1 in
@@ -412,6 +420,8 @@ cmd_update() {
         --file) files+=("$2") && shift 2 ;;
         --link) links+=("$2") && shift 2 ;;
         --confluence) pages+=("$2") && shift 2 ;;
+        --label) changes+=("+$2") && shift 2 ;;
+        --remove-label) changes+=("-$2") && shift 2 ;;
         *) die "unknown update argument: $1" ;;
         esac
     done
@@ -429,11 +439,13 @@ cmd_update() {
     [[ -z ${title} || ${title} == '['* ]] || title="$(title_prefix "${old_title}")${title}"
     [[ ${title} == "${old_title}" ]] && title=''
     wiki=$(to_wiki_description "${desc_file}")
+    label_ops=$(label_changes ${changes[@]+"${changes[@]}"})
     fields=$(jq -n --arg d "${wiki}" --arg s "${title}" \
-        --arg sp "${STORY_POINTS_FIELD}" --arg p "${points}" \
+        --arg sp "${STORY_POINTS_FIELD}" --arg p "${points}" --argjson l "${label_ops}" \
         '{fields: ({description: $d}
           + if $s == "" then {} else {summary: $s} end
-          + if $p == "" then {} else {($sp): ($p | tonumber)} end)}')
+          + if $p == "" then {} else {($sp): ($p | tonumber)} end)}
+         + if $l == [] then {} else {update: {labels: $l}} end')
     json_api PUT "issue/${key}" "${fields}" >/dev/null
     apply_expands "${key}"
     echo "Updated ${key} description"
@@ -441,6 +453,7 @@ cmd_update() {
     verify_expands "${key}" "${expands}"
     [[ -z ${points} ]] || echo "Story points: ${points}"
     [[ -z ${title} ]] || echo "Title: ${old_title} → ${title}"
+    ((${#changes[@]} == 0)) || echo "Labels: ${changes[*]}"
 
     attach "${key}" ${files[@]+"${files[@]}"}
     add_links "${key}" "${desc_file}" "${parent}" ${links[@]+"${links[@]}"} -- ${pages[@]+"${pages[@]}"}
