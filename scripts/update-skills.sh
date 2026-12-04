@@ -14,6 +14,8 @@ fi
 
 # `add` installs skills created since the last run; `update` only refreshes installed ones.
 pnpx skills add Fullchee/skills --global --skill '*' --agent '*' --yes
+# rex-mobile ships its own jira skill, and a global copy would hide it there.
+pnpx skills remove jira --global --yes
 # review-pr's maintained copy, with the scheduled-review scripts, lives in the home plugin.
 pnpx skills add WatrHub/home --global --skill review-pr --agent '*' --yes
 pnpx skills update --global
