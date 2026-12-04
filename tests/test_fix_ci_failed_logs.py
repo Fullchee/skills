@@ -110,6 +110,8 @@ def test_failed_checks_keeps_failure_and_error() -> None:
         ("vitest.log", "FAIL src/Button.test.tsx", "RUN"),
         ("cloud-build.log", "Traceback (most recent call last)", "setup 0"),
         ("actions.log", "FAILED tests/test_x.py", None),
+        # pytest: skip ERROR logs and tracebacks from passing tests and anchor on the summary.
+        ("pytest.log", "short test summary info", "Signup link rejected"),
     ],
 )
 def test_excerpt_anchors_on_first_real_error(log: str, anchor: str, absent: str | None) -> None:
@@ -131,6 +133,17 @@ def test_excerpt_anchors_on_first_real_error(log: str, anchor: str, absent: str 
     ],
 )
 def test_vitest_anchor_order(lines: list[str], anchor: int) -> None:
+    assert fl.anchor_line(lines) == anchor
+
+
+@pytest.mark.parametrize(
+    ("lines", "anchor"),
+    [
+        (["ERROR noise", "x FAILED [ 4%]", "=== short test summary info ===", "FAILED t.py::x"], 2),
+        (["ERROR noise", "tests/t.py::x FAILED [ 4%]", "===== 1 failed, 2 passed in 1s ====="], 1),
+    ],
+)
+def test_pytest_anchor_order(lines: list[str], anchor: int) -> None:
     assert fl.anchor_line(lines) == anchor
 
 
