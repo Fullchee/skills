@@ -1,0 +1,26 @@
+version: 2.1
+
+jobs:
+  test:
+    docker:
+      - image: ghcr.io/astral-sh/uv:python3.14-bookworm
+    environment:
+      UV_CACHE_DIR: /tmp/uv-cache
+    steps:
+      - checkout
+      - restore_cache:
+          keys:
+            - uv-v1-{{ checksum "uv.lock" }}
+      - run: uv sync --frozen
+      - save_cache:
+          key: uv-v1-{{ checksum "uv.lock" }}
+          paths:
+            - /tmp/uv-cache
+      - run: apt-get update -qq && apt-get install -y -qq shellcheck
+      - run: uv run --frozen pytest -q
+      - run: git ls-files '*.sh' '*.bash' | xargs shellcheck
+
+workflows:
+  ci:
+    jobs:
+      - test
