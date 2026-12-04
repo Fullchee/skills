@@ -47,6 +47,8 @@ ACTIONS_RE = re.compile(r"/actions/runs/(\d+)(?:/job/(\d+))?")
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 VITEST_SIGNS_RE = re.compile(r"\bvitest\b|Test Files\s+\d+ failed|Failed Tests \d+", re.IGNORECASE)
 VITEST_ANCHORS = (re.compile(r"Failed Tests"), re.compile(r"\bFAIL\b"), re.compile(r"Test Files"))
+PYTEST_SIGNS_RE = re.compile(r"short test summary info|test session starts|=+ .*\b\d+ (failed|passed)\b")
+PYTEST_ANCHORS = (re.compile(r"short test summary info"), re.compile(r"\bFAILED\b"))
 ERROR_RE = re.compile(
     r"Traceback \(most recent call last\)|\bERROR\b|\b\w*Error:|\berror:|\bFAILED\b|exit status [1-9]|exit code [1-9]"
 )
@@ -76,14 +78,18 @@ def strip_ansi(text: str) -> str:
     return ANSI_RE.sub("", text)
 
 
-def is_vitest(lines: list[str]) -> bool:
-    return any(VITEST_SIGNS_RE.search(line) for line in lines)
+def anchors(lines: list[str]) -> tuple[re.Pattern[str], ...]:
+    """Test runners log `ERROR` and tracebacks from passing tests, so anchor on their failure summary."""
+    if any(VITEST_SIGNS_RE.search(line) for line in lines):
+        return VITEST_ANCHORS
+    if any(PYTEST_SIGNS_RE.search(line) for line in lines):
+        return PYTEST_ANCHORS
+    return (ERROR_RE,)
 
 
 def anchor_line(lines: list[str]) -> int | None:
     """Index of the first real error line, or None when nothing looks like one."""
-    # Plain `error` in a Vitest log matches expected stderr noise from passing tests.
-    patterns = VITEST_ANCHORS if is_vitest(lines) else (ERROR_RE,)
+    patterns = anchors(lines)
     for pattern in patterns:
         for i, line in enumerate(lines):
             if pattern.search(line):

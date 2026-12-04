@@ -1,0 +1,18 @@
+Step #4 - "test": ============================= test session starts ==============================
+Step #4 - "test": tests/api/test_auth.py::TestSignup::test_invalid_token
+Step #4 - "test": -------------------------------- live log call ---------------------------------
+Step #4 - "test": 2026-11-25 17:05:21 ERROR Signup link rejected: invalid or expired token for user 2
+Step #4 - "test": PASSED                                                                   [  0%]
+Step #4 - "test": tests/api/test_views.py::TestSchema::test_staging_requires_login FAILED [  4%]
+Step #4 - "test": Traceback (most recent call last):
+Step #4 - "test":   File "app/logging.py", line 3, in emit
+Step #4 - "test": ValueError: logged by a passing test
+Step #4 - "test": =================================== FAILURES ===================================
+Step #4 - "test": ___________________ TestSchema.test_staging_requires_login ____________________
+Step #4 - "test": E       assert 200 == 302
+Step #4 - "test": =========================== short test summary info ============================
+Step #4 - "test": FAILED tests/api/test_views.py::TestSchema::test_staging_requires_login
+Step #4 - "test": ===== 1 failed, 3415 passed, 24 skipped, 308 warnings in 361.59s (0:06:01) =====
+Finished Step #4 - "test"
+ERROR
+ERROR: build step 4 "ci-python" failed: step exited with non-zero status: 1
