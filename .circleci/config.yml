@@ -3,7 +3,7 @@ version: 2.1
 jobs:
   test:
     docker:
-      - image: ghcr.io/astral-sh/uv:python3.14-bookworm
+      - image: ghcr.io/astral-sh/uv:bookworm
     environment:
       UV_CACHE_DIR: /tmp/uv-cache
     steps:
