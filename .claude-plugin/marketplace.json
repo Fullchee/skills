@@ -50,8 +50,7 @@
         "./skills/review/explain-diff",
         "./skills/review/fix-ci",
         "./skills/review/push-fixes",
-        "./skills/review/review-pr",
-        "./skills/review/review-pr-no-changes"
+        "./skills/review/review-pr"
       ]
     },
     {
