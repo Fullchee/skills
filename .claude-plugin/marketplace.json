@@ -11,6 +11,7 @@
       "description": "Plan: tickets, questions, bug repro",
       "skills": [
         "./skills/plan/research-before-asking-devteam",
+        "./skills/plan/grilling",
         "./skills/plan/jira",
         "./skills/plan/read-devteam-answers",
         "./skills/plan/repro",
