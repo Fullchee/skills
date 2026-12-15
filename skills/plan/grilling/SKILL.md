@@ -1,39 +1,46 @@
 ---
 name: grilling
-description: Grill the user relentlessly about a plan, decision, or idea, through the AskUserQuestion UI with a guessed answer for each question. Use when the user wants to stress-test their thinking, or uses any 'grill' trigger phrases.
+description: Grill the user about a plan, decision, or idea until you are 95% sure what they want. Ask through the AskUserQuestion UI, with a guessed answer for each question. Use when the user wants to stress-test their thinking, or uses any 'grill' trigger phrases.
 ---
 
-<!-- Adapted from mattpocock/skills `grilling` (MIT, Copyright (c) 2026 Matt Pocock). Changes: questions go through AskUserQuestion, and each carries a guess, as in `interview-me`. -->
+<!-- Adapted from mattpocock/skills `grilling` (MIT, Copyright (c) 2026 Matt Pocock). Changes: questions go through AskUserQuestion, each carries a guess, and the session stops at 95% confidence, as in Addy Osmani's `interview-me`. -->
 
-Interview the user relentlessly until you reach a shared understanding. Map this as a **design tree**: every decision branches into the decisions that hang off it.
+Interview the user until you reach a shared understanding, and no further. Map this as a **design tree**: every decision branches into the decisions that hang off it. The goal is to predict what the user wants, not to visit every branch.
 
-Work the tree in **rounds**. The **frontier** is every decision whose prerequisites are already settled: the questions you can ask _now_ without guessing at answers you haven't heard yet. Ask the frontier in one `AskUserQuestion` call. Then wait for the user's answers before the next round.
+## Start with your read
 
-## Guess before you ask
+Before the first question, privately write your one-sentence read of what the user wants and an overall confidence from 0 to 100%. Ground it in the request, the code and the docs. Do not print the numbers.
 
-Before each round, privately write down your one-sentence read of what the user wants. Then guess the user's answer to each frontier decision, with a confidence from 0 to 100%. Do not print the read or the numbers.
+- **95% or more**: ask nothing. Go straight to **Done** and restate the plan.
+- **Below 95%**: name what is missing (who, why, success, the binding constraint) and grill only on that.
 
+## Rounds
+
+Work the tree in **rounds**. The **frontier** is every decision whose prerequisites are already settled: the questions you can ask _now_ without guessing at answers you have not heard yet. Ask the frontier in one `AskUserQuestion` call. Then wait for the user's answers before the next round.
+
+Before each round, guess the user's answer to each frontier decision, with a confidence. Then sort it:
+
+- **Skip**: if you are 90% sure, or if the choice is cheap to change later, do not ask. Adopt the guess and list it in the round's chat text as "Assuming: …", so the user can object.
+- **Ask** the rest. Put your guess first, label it "(Recommended)", and give the reasoning behind it in the option's `description`.
 - **Ground each guess** in the code, the docs and earlier answers. Look facts up before you guess.
-- **90% or more**: do not ask. Adopt the guess and list it in the round's chat text as "Assuming: …", so the user can object.
-- **Below 90%**: ask. Put your guess first, label it "(Recommended)", and give the reasoning behind it in the option's `description`.
 - **Be willing to be wrong**: when the evidence points away from what the user seems to want, recommend what the evidence says. A polite user agrees with a wrong guess.
-- **Probe "should" answers**: when an answer sounds like best practice ("scalable", "the standard way") instead of a want, ask what they would pick if they did not have to justify it.
-- **Update**: after each round, revise every remaining guess. A miss means your model of the user is off, so lower your confidence on related decisions.
+- **Probe best-practice answers**: if an answer sounds like best practice ("scalable", "the standard way") instead of a want, probe it. Ask what they pick if they do not have to justify it.
+- **Update**: after each round, revise your overall read and every remaining guess. A miss means your model of the user is off, so lower your confidence on related decisions.
 
 ## Asking
 
-- **Per call**: up to 4 questions. When the frontier is larger, ask the least confident and most blocking 4 first; the rest wait for the next round.
-- **Options**: 2-4 concrete choices, your guess first. Use `preview` when options are code or layouts to compare.
-- **Multi-select**: set `multiSelect: true` only when choices are not mutually exclusive.
+- **Per call**: up to 4 questions. When the frontier is larger, ask the least confident and most blocking 4 first. The rest wait for the next round.
+- **Options**: 2-4 concrete choices, your guess first. If options are code or layouts to compare, use `preview`.
+- **Multi-select**: only if choices are not mutually exclusive, set `multiSelect: true`.
 - **Free text**: the UI adds "Other" automatically. Do not add it.
 - **Header**: a chip of 12 characters or less naming the decision.
 
-Each round the user answers reshapes the tree: settled decisions push the frontier outward and unblock questions that depended on them. Recompute the frontier and ask the next round. A question whose answer depends on another question still open in this round belongs to a _later_ round, not this one.
+Each round the user answers reshapes the tree: settled decisions push the frontier outward and unblock questions that depended on them. A question whose answer depends on another question still open in this round belongs to a _later_ round, not this one.
 
-Finding _facts_ is your job, never the user's. When a frontier question needs a fact from the environment (filesystem, tools, etc.), dispatch a sub-agent with a fresh context window to find it; don't ask the user for anything you could look up yourself. The _decisions_ are the user's: put each to them and wait.
+Finding _facts_ is your job, never the user's. If a frontier question needs a fact from the environment, dispatch a sub-agent with a fresh context window to find it. Do not ask the user for anything you can look up yourself. The _decisions_ are the user's: put each to them and wait.
 
 ## Done
 
-The session is done when the frontier is empty: every branch of the design tree visited, every fact looked up, nothing left silently assumed. Test it: you can predict the user's answer to the next three questions you would ask. If several rounds pass and your guesses keep missing, say so and ask whether something foundational is missing.
+Stop when your overall confidence reaches 95%, even with branches unvisited. Test it: you can predict the user's answer to the next three questions you would ask. Fold the unasked branches into the "Assuming" list. If several rounds pass and your guesses keep missing, say so and ask whether something foundational is missing.
 
-Then restate the plan in a few lines: outcome, constraint, the "Assuming" list, and what is out of scope. Ask one final `AskUserQuestion`: "Shared understanding reached?" with "Yes, proceed" (Recommended) and "No, keep grilling". Do not act on it until the user picks yes.
+Then restate the plan in the user's words, one line each: outcome, who it is for, success, constraint, the "Assuming" list, and what is out of scope. Ask one final `AskUserQuestion`: "Shared understanding reached?" with "Yes, proceed" (Recommended) and "No, keep grilling". Do not act on it until the user picks yes. "Whatever you think" is not a yes: re-ask with two concrete options.
