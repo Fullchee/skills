@@ -170,15 +170,38 @@ def test_filter_threads_shape() -> None:
 @pytest.mark.parametrize(
     ("bodies", "kept"),
     [
-        (["a", "🤖 r", "[no-bot] x", "b", "c"], ["b", "c"]),
+        (["a", "🤖 r\n\nre: a", "[no-bot] x", "b", "c"], ["b", "c"]),
         (["a", "b"], ["a", "b"]),
-        (["a", "🤖 r"], []),
+        (["a", "b", "🤖 r\n\nre: a\nre: b"], []),
+        (["a", "b", "🤖 r\n\nre: b"], ["a"]),  # a reply answers only the comments it names
+        (["a", "🤖 r"], ["a"]),
+        (["a", "🤖 see re: a"], ["a"]),  # only whole "re: URL" lines count
+        (["a", "re: a"], ["a", "re: a"]),  # only our own replies answer comments
         ([], []),
     ],
 )
 def test_filter_general(bodies: list[str], kept: list[str]) -> None:
-    comments = [{"author": {"login": "u"}, "body": b, "url": "x"} for b in bodies]
+    # Each comment's URL is its body, so a "re: <body>" line names it.
+    comments = [{"author": {"login": "u"}, "body": b, "url": b} for b in bodies]
     assert [c["body"] for c in threads.filter_general(comments)] == kept
+
+
+def thread_node(bodies: list[str], *, resolved: bool = False) -> dict[str, object]:
+    return {"id": "T", "isResolved": resolved, "comments": {"nodes": [{"body": b} for b in bodies]}}
+
+
+@pytest.mark.parametrize(
+    ("node", "pending"),
+    [
+        (thread_node(["Fix", f"🤖 Fixed\n\n{threads.RESOLVE_MARK}"]), ["T"]),
+        (thread_node(["Fix", f"🤖 Fixed\n\n{threads.RESOLVE_MARK}"], resolved=True), []),
+        (thread_node(["Fix", "🤖 Not fixing: out of scope"]), []),
+        (thread_node(["Fix", f"🤖 Fixed\n\n{threads.RESOLVE_MARK}", "Not quite"]), []),
+        (thread_node([]), []),
+    ],
+)
+def test_pending_resolve(node: dict[str, object], pending: list[str]) -> None:
+    assert threads.pending_resolve([node]) == pending
 
 
 def test_filter_general_fixture() -> None:
@@ -210,24 +233,43 @@ def test_fetch_whole_pr_paginates(gh: InstallGh) -> None:
     result = threads.fetch(threads.parse_url(PR_URL))
     assert [t["threadId"] for t in result["threads"]] == ["T_open", "T_followup"]
     assert [c["url"] for c in result["general_comments"]] == ["u4", "u5"]
+    assert result["pending_resolve"] == []
     assert result["review_body"] is None
     graphql = [c for c in fake.calls if c[:2] == ["api", "graphql"]]
     assert len(graphql) == 2
     assert "cursor=CUR1" in graphql[1]
 
 
+REVIEW_URL = PR_URL + "#pullrequestreview-456"
+
+
 @pytest.mark.parametrize(
-    ("body", "expected"),
+    ("body", "replies", "expected"),
     [
-        ("Please also check X\n", "Please also check X"),
-        ("\n", None),
-        ("🤖 summary", None),
-        ("[no-bot] hi", None),
+        ("Please also check X\n", [], {"body": "Please also check X", "url": REVIEW_URL}),
+        ("Please also check X", [f"🤖 Checked\n\nre: {REVIEW_URL}"], None),  # answered on an earlier run
+        (
+            "Please also check X",
+            [f"🤖 Checked\n\nre: {REVIEW_URL}0"],
+            {"body": "Please also check X", "url": REVIEW_URL},
+        ),
+        ("\n", [], None),
+        ("🤖 summary", [], None),
+        ("[no-bot] hi", [], None),
     ],
 )
-def test_fetch_review(gh: InstallGh, body: str, expected: str | None) -> None:
-    fake = gh(graphql_rules(**{"reviews/456/comments": "51\n52\n", "reviews/456": body}))
-    result = threads.fetch(threads.parse_url(PR_URL + "#pullrequestreview-456"))
+def test_fetch_review(gh: InstallGh, body: str, replies: list[str], expected: dict[str, str] | None) -> None:
+    general = {"comments": [{"author": None, "body": r, "url": "g"} for r in replies]}
+    fake = gh(
+        graphql_rules(
+            **{
+                "reviews/456/comments": "51\n52\n",
+                "reviews/456": json.dumps({"body": body, "html_url": REVIEW_URL}),
+                "pr view 7": json.dumps(general),
+            }
+        )
+    )
+    result = threads.fetch(threads.parse_url(REVIEW_URL))
     assert [t["threadId"] for t in result["threads"]] == ["T_followup"]
     assert result["general_comments"] == []
     assert result["review_body"] == expected
@@ -245,25 +287,25 @@ def test_fetch_comment(gh: InstallGh) -> None:
 # --- reply / resolve --------------------------------------------------------
 
 
-def test_reply_thread(gh: InstallGh) -> None:
+@pytest.mark.parametrize(
+    ("marks_resolve", "body"),
+    [
+        (False, "body=🤖 Fixed in abc"),
+        (True, f"body=🤖 Fixed in abc\n\n{threads.RESOLVE_MARK}"),
+    ],
+)
+def test_reply_thread(gh: InstallGh, marks_resolve: bool, body: str) -> None:
     fake = gh({"replies": "https://github.com/acme/app/pull/7#discussion_r99\n"})
-    assert threads.reply("acme/app", 7, "Fixed in abc", 11).endswith("discussion_r99")
+    url = threads.reply_thread("acme/app", 7, "Fixed in abc", to=11, marks_resolve=marks_resolve)
+    assert url.endswith("discussion_r99")
     assert fake.calls[0][1] == "repos/acme/app/pulls/7/comments/11/replies"
-    assert "body=🤖 Fixed in abc" in fake.calls[0]
+    assert body in fake.calls[0]
 
 
 def test_reply_general(gh: InstallGh) -> None:
     fake = gh({"pr comment": "https://github.com/acme/app/pull/7#issuecomment-1\n"})
-    threads.reply("acme/app", 7, "🤖 Thanks", None)
-    assert fake.calls[0] == [
-        "pr",
-        "comment",
-        "7",
-        "-R",
-        "acme/app",
-        "--body",
-        "🤖 Thanks",
-    ]
+    threads.reply_general("acme/app", 7, "🤖 Thanks", answers=["u1", "u2"])
+    assert fake.calls[0] == ["pr", "comment", "7", "-R", "acme/app", "--body", "🤖 Thanks\n\nre: u1\nre: u2"]
 
 
 @pytest.mark.parametrize(
@@ -332,10 +374,16 @@ def test_run_fails(fake_gh_bin: Callable[[str], None]) -> None:
             "URL=U",
         ),
         (
-            ["reply", "acme/app", "7", "--body", "ok", "--general"],
+            ["reply", "acme/app", "7", "--body", "ok", "--general", "--re", "u1"],
             {"pr comment": "G\n"},
             0,
             "URL=G",
+        ),
+        (
+            ["reply", "acme/app", "7", "--body", "ok", "--to", "11", "--resolve", "T1"],
+            {"replies": "U\n", "api graphql": "{}"},
+            0,
+            "URL=U\nSTATUS=resolved",
         ),
         (["resolve", "T1"], {"api graphql": "{}"}, 0, "STATUS=resolved"),
         (
@@ -356,9 +404,18 @@ def test_main(
     assert bool(err) == (code != 0)
 
 
-def test_reply_needs_a_target() -> None:
+@pytest.mark.parametrize(
+    "flags",
+    [
+        [],
+        ["--general"],
+        ["--general", "--re", "u1", "--resolve", "T1"],
+        ["--to", "11", "--re", "u1"],
+    ],
+)
+def test_reply_rejects_bad_flags(flags: list[str]) -> None:
     with pytest.raises(SystemExit):
-        threads.main(["reply", "acme/app", "7", "--body", "x"])
+        threads.main(["reply", "acme/app", "7", "--body", "x", *flags])
 
 
 def test_script_entrypoint(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:

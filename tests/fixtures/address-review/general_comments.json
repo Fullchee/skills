@@ -1,6 +1,6 @@
 {"comments": [
   {"author": {"login": "alice"}, "body": "Can you split this?", "url": "u1"},
-  {"author": {"login": "me"}, "body": "🤖 Split in def456", "url": "u2"},
+  {"author": {"login": "me"}, "body": "🤖 Split in def456\n\nre: u1", "url": "u2"},
   {"author": {"login": "bob"}, "body": "[no-bot] ping me later", "url": "u3"},
   {"author": null, "body": "Typo in title", "url": "u4"},
   {"author": {"login": "alice"}, "body": "Also add docs", "url": "u5"}

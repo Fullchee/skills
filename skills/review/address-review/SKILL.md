@@ -42,11 +42,12 @@ Follow step 1 of [push-fixes](../push-fixes/SKILL.md). A cross-repo PR you can't
 scripts/threads.py fetch [URL]    # same URL as step 1
 ```
 
-It returns `threads`, `general_comments` and `review_body`, already filtered:
+It returns `threads`, `pending_resolve`, `general_comments` and `review_body`, already filtered:
 
 - **Threads**: drops resolved ones, ones outside the review or comment the link names, ones with only skipped comments, and ones whose last comment is our `🤖` reply (nothing new since). Skipped comments stay in a kept thread as context.
-- **General PR comments** (whole-PR targets only): drops skipped ones. A `🤖` comment counts as the answer to every comment before it, so only comments after the last `🤖` one come back. General comments have no resolve: skip step 7 for them.
-- **Review body** (review links only): the summary written when submitting the review. Treat any concrete requests in it as extra items, replied to as general comments.
+- **Pending resolve**: threads an earlier run replied to with `--resolve` but stopped before resolving. Resolve each now (step 7).
+- **General PR comments** (whole-PR targets only): drops skipped ones and the ones an earlier `🤖` reply names on a `re:` line. Each has a `url`. General comments have no resolve: skip step 7 for them.
+- **Review body** (review links only): `{body, url}`, the summary written when submitting the review, or null once a `🤖` reply names it. Treat any concrete requests in it as extra items, replied to as general comments.
 
 With no link, drop context comments now, thread or general. Judge by content, not author: the PR author often explains a change in a thread too. Keep a thread when any comment in it is a review comment. List the dropped comments in the final report.
 
@@ -71,15 +72,17 @@ One commit per fix (or per group of threads sharing one), minimal change, matchi
 Fixed: say what changed and cite the short SHA. Not fixed: say why, briefly and without defensiveness.
 
 ```bash
-scripts/threads.py reply $OWNER/$REPO $NUMBER --to $DATABASE_ID --body "<reply>"   # thread
-scripts/threads.py reply $OWNER/$REPO $NUMBER --general --body "<reply>"           # general comment or review body
+scripts/threads.py reply $OWNER/$REPO $NUMBER --to $DATABASE_ID --body "<reply>" [--resolve $THREAD_ID]   # thread
+scripts/threads.py reply $OWNER/$REPO $NUMBER --general --re $URL [--re $URL …] --body "<reply>"         # general comments or review body
 ```
 
-The script adds the `🤖 ` prefix so later runs skip the reply. Reply to the thread's first comment only, unless a later comment raises something new.
+The script adds the `🤖 ` prefix so later runs skip the reply. Reply to the thread's first comment only, unless a later comment raises something new. Pass `--resolve` when step 7 says to resolve the thread: the script marks the reply, then resolves, so a run that stops in between finishes it next time. For a general reply, pass `--re` with the `url` of each comment (or the review body) it answers; a comment no reply names comes back next run.
 
 ### 7. Resolve
 
 Resolve a thread only if it is addressed: fixed and pushed, or the reply fully answers it. That includes threads the user started. Leave it open if you disagree and want the reviewer to weigh in, or it needs the user (e.g. a question only they can answer).
+
+Resolve with `reply --resolve`, or for a `pending_resolve` thread:
 
 ```bash
 scripts/threads.py resolve $THREAD_ID   # → STATUS=resolved or STATUS=forbidden
