@@ -3,9 +3,13 @@ name: grilling
 description: Grill the user about a plan, decision, or idea until you are 95% sure what they want. Ask through the AskUserQuestion UI, with a guessed answer for each question. Use when the user wants to stress-test their thinking, or uses any 'grill' trigger phrases.
 ---
 
-<!-- Adapted from mattpocock/skills `grilling` (MIT, Copyright (c) 2026 Matt Pocock). Changes: questions go through AskUserQuestion, each carries a guess, and the session stops at 95% confidence, as in Addy Osmani's `interview-me`. -->
+<!-- Adapted from mattpocock/skills `grilling` (MIT, Copyright (c) 2026 Matt Pocock). Changes: questions go through AskUserQuestion, each carries a guess, and the session stops at 95% confidence, as in Addy Osmani's `interview-me`. It also loads `domain-modeling`, as Matt's `grill-with-docs` does. -->
 
 Interview the user until you reach a shared understanding, and no further. Map this as a **design tree**: every decision branches into the decisions that hang off it. The goal is to predict what the user wants, not to visit every branch.
+
+## Keep the glossary current
+
+Before the first question, call the Skill tool for `domain-modeling` and follow it for the whole session. Challenge each term against `GLOSSARY.md`, and write a term there the moment the user resolves it. When a decision passes the skill's three ADR tests, offer an ADR.
 
 ## Start with your read
 
