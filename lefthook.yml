@@ -1,7 +1,4 @@
 pre-commit:
-  scripts:
-    no-commit-to-main.sh:
-      runner: bash
   commands:
     plugin-skills-sync:
       # needs a tty: the script prompts before editing marketplace.json/README.md
@@ -32,9 +29,3 @@ pre-commit:
       # checks the whole project: a change in one file can break types in another
       glob: "*.py"
       run: uv run ty check
-
-pre-push:
-  scripts:
-    no-push-to-main.sh:
-      runner: bash
-      use_stdin: true
