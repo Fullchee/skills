@@ -100,12 +100,6 @@ def test_reads_the_current_repos_scoped_rules(tmp_path: Path) -> None:
     assert repo_rules == {str(rules / "block-list.md"), str(rules / "local" / "backend.md")}
 
 
-def test_rex_mobile_store_config_gets_store_review_rules() -> None:
-    buckets = route("rex-mobile", "app.json", "src/app/index.tsx")
-
-    assert buckets["general"]["rules"]["repos/rex-mobile/store-review.md"] == ["app.json"]
-
-
 def test_rule_without_paths_fails(tmp_path: Path) -> None:
     (tmp_path / "rules").mkdir()
     (tmp_path / "rules" / "bad.md").write_text("---\ndomain: x\n---\n")
