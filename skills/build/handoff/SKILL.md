@@ -1,6 +1,6 @@
 ---
 name: handoff
-description: Compact the current conversation into a handoff document for another agent to pick up. Callable by the user or by another skill or agent (e.g. handoff-orca, handoff-zed).
+description: Compact the current conversation into a handoff document for another agent to pick up. Callable by the user or by another skill or agent (e.g. handoff-orca).
 argument-hint: "What will the next session be used for?"
 ---
 
