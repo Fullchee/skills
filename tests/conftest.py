@@ -1,3 +1,4 @@
+import os
 from collections.abc import Callable
 from types import ModuleType
 from typing import TYPE_CHECKING
@@ -12,6 +13,13 @@ type Calls = list[list[str]]
 type Responses = dict[str, tuple[int, str]]
 type FakeRunState = tuple[Responses, Calls]
 type MakeFakeRun = Callable[[ModuleType], FakeRunState]
+
+
+@pytest.fixture(autouse=True)
+def isolate_git(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A git hook exports GIT_DIR and GIT_INDEX_FILE: tests that build temp repos would commit into this one.
+    for name in [n for n in os.environ if n.startswith("GIT_")]:
+        monkeypatch.delenv(name)
 
 
 @pytest.fixture
