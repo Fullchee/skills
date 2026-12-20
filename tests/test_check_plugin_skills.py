@@ -15,7 +15,7 @@ from tests.script_loader import load_script
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from scripts.check_plugin_skills import Marketplace
+    from scripts.check_plugin_skills import Marketplace, Plugin
 
 mod = load_script("scripts/check_plugin_skills.py")
 
@@ -434,6 +434,19 @@ def test_plugin_empty_groups() -> None:
     assert mod.plugin_empty_groups(_plugins()) == ["ship"]
 
 
+HOOKS_PLUGIN: Plugin = {"name": "hooks", "source": "./plugins/hooks", "description": "Hooks: worktree create and prune"}
+
+
+def test_skill_list_helpers_leave_skill_less_plugin_alone() -> None:
+    data = _plugins()
+    data["plugins"].append(HOOKS_PLUGIN.copy())
+    assert mod.declared(data) == ["./skills/plan/b", "./skills/plan/d"]
+    assert mod.plugin_empty_groups(data) == ["ship"]
+    mod.plugin_del_skill(data, "./skills/plan/b")
+    mod.plugin_add_skill(data, "./skills/hooks/x")
+    assert data["plugins"][-1] == HOOKS_PLUGIN
+
+
 @pytest.mark.parametrize(("group", "left"), [("ship", ["plan"]), ("meta", ["plan", "ship"])])
 def test_plugin_del_group(group: str, left: list[str]) -> None:
     data = _plugins()
@@ -633,6 +646,15 @@ def _add_repro(r: Repo) -> None:
     write_skill(r.root, "./skills/plan/repro")
 
 
+def _hooks_only_plugin(r: Repo) -> None:
+    data = r.plugin
+    data["plugins"].append(HOOKS_PLUGIN.copy())
+    r.set_plugin(data)
+    for folder in ("plugins/hooks/hooks", "workflows/scripts"):
+        (r.root / folder).mkdir(parents=True)
+        (r.root / folder / "run.py").write_text("")
+
+
 def _ignored_skill(r: Repo) -> None:
     write_skill(r.root, "./skills/plan/scratch")
     r.git.ignored = {"skills/plan/scratch"}
@@ -643,6 +665,7 @@ def _ignored_skill(r: Repo) -> None:
     [
         (lambda r: None, 0, IN_SYNC),
         (_ignored_skill, 0, IN_SYNC),
+        (_hooks_only_plugin, 0, IN_SYNC),
         (_add_repro, 1, "➕ On disk but not listed:\n   ./skills/plan/repro\n\n" + HINT),
         (
             lambda r: r.remove("./skills/review/fix-ci"),
@@ -662,7 +685,7 @@ def _ignored_skill(r: Repo) -> None:
             "➕ On disk but not listed:\n   ./skills/plan/todo\n\n" + HINT,
         ),
     ],
-    ids=["in-sync", "ignored-skill", "missing", "stale", "renamed", "missing-readme-row"],
+    ids=["in-sync", "ignored-skill", "hooks-only-plugin", "missing", "stale", "renamed", "missing-readme-row"],
 )
 def test_check_mode(repo: Repo, setup: Callable[[Repo], None], code: int, expected: str) -> None:
     setup(repo)
@@ -833,6 +856,18 @@ def test_interactive_delete_last_skill_in_group(
     assert "fix-ci" not in repo.readme
     assert tty.questions[-1] == 'Plugin "review" has no skills left. Drop the plugin entry too?'
     assert tty.answers == []
+
+
+def test_interactive_never_offers_to_drop_skill_less_plugin(repo: Repo, monkeypatch: pytest.MonkeyPatch) -> None:
+    _hooks_only_plugin(repo)
+    repo.remove("./skills/review/fix-ci")
+    tty = use_tty(monkeypatch, FakeTty([True, True]))
+
+    result = invoke()
+
+    assert result.exit_code == 0, result.output
+    assert not any("hooks" in q for q in tty.questions)
+    assert repo.plugin["plugins"][-1] == HOOKS_PLUGIN
 
 
 def test_interactive_drop_empty_group_is_saved(repo: Repo, monkeypatch: pytest.MonkeyPatch) -> None:

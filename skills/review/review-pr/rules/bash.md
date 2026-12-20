@@ -28,7 +28,7 @@ ShellCheck's default checks already cover quoting, `local x=$(cmd)`, `cd` withou
 - In a sourced file, flag a variable named `path`, `status`, `argv` or `options`, even as `local`: zsh ties `path` to `PATH` and makes `status` read-only, so a zsh caller breaks.
 
 ## Structure
-- Name a function in a sourced library `<file>::<name>` (`jira_api::create_issue` in `jira-api.sh`), so each call site shows which file defines it. Functions private to one script keep plain `snake_case` names.
+- Name a function in a sourced library `<file>::<name>` (`gh_api::create_issue` in `gh-api.sh`), so each call site shows which file defines it. Functions private to one script keep plain `snake_case` names.
 - A script with more than one function puts its top-level steps in `main` and ends with `main "$@"`.
 - A new script file has git mode `100755` (the diff shows `new file mode 100755`). Flag `100644` on a file with a shebang; fix with `git update-index --chmod=+x <file>`.
 - Make temp files with `mktemp` and remove them with `trap 'rm -rf "$tmp"' EXIT`. Flag a fixed path under `/tmp`: parallel runs overwrite each other.

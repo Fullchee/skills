@@ -1,0 +1,85 @@
+import json
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from tests.script_loader import REPO
+
+HOOK = REPO / "plugins" / "hooks" / "scripts" / "block-filtered-check-output.sh"
+
+
+def real_binary(tool: str) -> str | None:
+    """Find TOOL on PATH, skipping mise shims: a shim needs mise on PATH and an active tool."""
+    for folder in os.environ["PATH"].split(os.pathsep):
+        path = shutil.which(tool, path=folder)
+        if path and Path(path).resolve().name != "mise":
+            return path
+    return None
+
+
+def hook_exit_code(command: str) -> int:
+    return subprocess.run(
+        [HOOK],
+        input=json.dumps({"tool_input": {"command": command}}),
+        text=True,
+        capture_output=True,
+        check=False,
+    ).returncode
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "bun run check | tail -20",
+        "bun run check 2>&1 | grep FAIL",
+        "bun run check |& tail",
+        "bun run test:coverage | head",
+        "bunx jest src/x.test.ts | grep fail",
+        "jest src | tail",
+        "cd /x && jest | head",
+        "./scripts/check.sh 2>&1 | grep x",
+        "mise run check | tail",
+        "make check | tail",
+        "make test-backend 2>&1 | grep FAILED",
+        "uv run --locked pytest -q | tail",
+        "pytest | grep FAIL",
+    ],
+)
+def test_refuses_filtered_check(command: str) -> None:
+    assert hook_exit_code(command) == 2
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "bun run check",
+        "bun run check || tail log.txt",
+        "git log --oneline | grep jest",
+        "rg -l jest src | head",
+        "ls node_modules | grep jest",
+        "mise run check",
+        "make check",
+        "make help | grep check",
+    ],
+)
+def test_allows(command: str) -> None:
+    assert hook_exit_code(command) == 0
+
+
+def test_refuses_without_python_on_path(tmp_path: Path) -> None:
+    for tool in ("bash", "jq"):
+        tool_path = real_binary(tool)
+        assert tool_path, f"{tool} must be installed"
+        (tmp_path / tool).symlink_to(tool_path)
+    result = subprocess.run(
+        ["bash", HOOK],
+        input=json.dumps({"tool_input": {"command": "make check | tail"}}),
+        text=True,
+        capture_output=True,
+        check=False,
+        env={"PATH": str(tmp_path)},
+    )
+    assert result.returncode == 2

@@ -255,8 +255,15 @@ def test_gcloud_errors_are_reported_per_check(fake: Callable[[Table], FakeRun], 
 
 def test_no_failures(fake: Callable[[Table], FakeRun], tmp_path: Path) -> None:
     f = fake({PR_CHECKS: ok(json.dumps([OK, TRIGGER]))})
-    assert fl.collect(None, tmp_path) == ({"status": "no_failures", "skipped": ["cb-pending"]}, 0)
+    assert fl.collect(None, tmp_path) == ({"status": "no_failures", "pending": [], "skipped": ["cb-pending"]}, 0)
     assert AUTH not in f.calls
+
+
+def test_no_failures_names_running_checks(fake: Callable[[Table], FakeRun], tmp_path: Path) -> None:
+    running = [{**OK, "name": "build", "state": "IN_PROGRESS"}, {**OK, "name": "lint", "state": "QUEUED"}]
+    fake({PR_CHECKS: (8, json.dumps([OK, *running]), "")})
+    result, _ = fl.collect(None, tmp_path)
+    assert result["pending"] == ["build", "lint"]
 
 
 def test_auth_required_runs_nothing_else(fake: Callable[[Table], FakeRun], tmp_path: Path) -> None:
@@ -280,12 +287,19 @@ def test_actions_only_skips_gcloud_auth(fake: Callable[[Table], FakeRun], tmp_pa
     assert AUTH not in f.calls
 
 
-@pytest.mark.parametrize(("out", "err"), [("", "no pull requests found"), ("not json", "")])
-def test_gh_error(fake: Callable[[Table], FakeRun], tmp_path: Path, out: str, err: str) -> None:
+@pytest.mark.parametrize(
+    ("out", "err", "status"),
+    [
+        ("", 'no pull requests found for branch "x"', "no_pr"),
+        ("", "HTTP 502", "gh_error"),
+        ("not json", "", "gh_error"),
+    ],
+)
+def test_gh_error(fake: Callable[[Table], FakeRun], tmp_path: Path, out: str, err: str, status: str) -> None:
     fake({PR_CHECKS: (1, out, err)})
     result, code = fl.collect(None, tmp_path)
     assert code == fl.EXIT_GH_ERROR
-    assert result == {"status": "gh_error", "message": err or out}
+    assert result == {"status": status, "message": err or out}
 
 
 @pytest.mark.parametrize(

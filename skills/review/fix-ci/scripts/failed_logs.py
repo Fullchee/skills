@@ -5,14 +5,16 @@ Usage:
   failed_logs.py [PR] [--out-dir DIR]   # PR: number or URL; default: this branch's PR
 
 Prints one JSON object to stdout:
-  {"status": "no_failures", "skipped": [...]}
+  {"status": "no_failures", "pending": [...], "skipped": [...]}
   {"status": "failures", "checks": [ENTRY, ...], "skipped": [...]}
   {"status": "gcloud_auth_required", "message": "..."}   # exit 3
+  {"status": "no_pr", "message": "..."}                  # exit 2
   {"status": "gh_error", "message": "..."}               # exit 2
 
 ENTRY keys: name, link, kind (cloud_build | github_actions | unknown), failed_step,
 build_status, detail, error_excerpt, log_file, fetch_error. Keys that don't apply are null.
 skipped lists failed checks whose link is a trigger page (/triggers/edit/), not a build.
+pending lists checks that are still running.
 
 Logs are saved to DIR (default ${TMPDIR:-/tmp}) as build-<BUILD_ID>.log, run-<RUN_ID>.log
 or job-<JOB_ID>.log. A gcloud or gh error on one check, such as PERMISSION_DENIED, lands
@@ -39,6 +41,8 @@ EXIT_GH_ERROR = 2
 EXIT_AUTH = 3
 AUTH_MESSAGE = "gcloud is not logged in. Ask the human to run `! gcloud auth login`, then rerun this script."
 FAILED_STATES = {"FAILURE", "ERROR"}
+PENDING_STATES = {"PENDING", "QUEUED", "IN_PROGRESS", "WAITING", "REQUESTED", "EXPECTED"}
+NO_PR_RE = re.compile(r"no pull requests? found", re.IGNORECASE)
 CONTEXT_BEFORE = 5
 CONTEXT_AFTER = 15
 
@@ -202,7 +206,9 @@ def collect(pr: str | None, out_dir: Path) -> tuple[dict[str, Any], int]:
     try:
         checks = json.loads(r.stdout)
     except json.JSONDecodeError:
-        return {"status": "gh_error", "message": (r.stderr or r.stdout).strip()}, EXIT_GH_ERROR
+        message = (r.stderr or r.stdout).strip()
+        status = "no_pr" if NO_PR_RE.search(message) else "gh_error"
+        return {"status": status, "message": message}, EXIT_GH_ERROR
 
     targets, skipped = [], []
     for check in failed_checks(checks):
@@ -212,7 +218,8 @@ def collect(pr: str | None, out_dir: Path) -> tuple[dict[str, Any], int]:
         else:
             targets.append((check, ids))
     if not targets:
-        return {"status": "no_failures", "skipped": skipped}, 0
+        pending = [c.get("name") for c in checks if c.get("state") in PENDING_STATES]
+        return {"status": "no_failures", "pending": pending, "skipped": skipped}, 0
     if any(ids["kind"] == "cloud_build" for _, ids in targets) and not gcloud_logged_in():
         return {"status": "gcloud_auth_required", "message": AUTH_MESSAGE}, EXIT_AUTH
 

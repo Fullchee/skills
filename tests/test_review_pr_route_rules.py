@@ -30,11 +30,36 @@ def test_glob_match(pattern: str, file: str, expected: bool) -> None:
     assert route_rules.glob_match(pattern, file) is expected
 
 
-def route(cwd: Path, *files: str) -> dict[str, route_rules.Bucket]:
-    result = subprocess.run(
-        ["python3", str(REPO / SCRIPT)], input="\n".join(files), capture_output=True, text=True, check=True, cwd=cwd
+def run_route(cwd: Path, *files: str, args: tuple[str, ...] = ()) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["python3", str(REPO / SCRIPT), *args],
+        input="\n".join(files),
+        capture_output=True,
+        text=True,
+        check=False,
+        cwd=cwd,
     )
+
+
+def route(cwd: Path, *files: str, args: tuple[str, ...] = ()) -> dict[str, route_rules.Bucket]:
+    result = run_route(cwd, *files, args=args)
+    assert result.returncode == 0, result.stderr
     return cast("dict[str, route_rules.Bucket]", json.loads(result.stdout))
+
+
+def repo_rules(buckets: dict[str, route_rules.Bucket]) -> dict[str, list[str]]:
+    merged: dict[str, list[str]] = {}
+    for bucket in buckets.values():
+        for rule, files in bucket["rules"].items():
+            if not rule.startswith("rules/"):
+                merged.setdefault(rule, []).extend(files)
+    return merged
+
+
+def git(cwd: Path, *args: str) -> None:
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=cwd, check=True, capture_output=True
+    )
 
 
 def test_routes_each_domain_to_its_own_rules(tmp_path: Path) -> None:
@@ -86,18 +111,82 @@ def test_shell_scripts_get_bash_rules(tmp_path: Path) -> None:
     assert buckets["general"]["rules"]["rules/bash.md"] == ["scripts/deploy.sh", "lib/helpers.bash"]
 
 
-def test_reads_the_current_repos_scoped_rules(tmp_path: Path) -> None:
-    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+def test_reads_the_current_repos_rules(tmp_path: Path) -> None:
+    git(tmp_path, "init", "-q")
     rules = tmp_path / ".claude" / "rules"
     (rules / "local").mkdir(parents=True)
     (rules / "local" / "backend.md").write_text('---\npaths: "app/**/*.py"\n---\n')
     (rules / "block-list.md").write_text('---\npaths:\n  - "docs/**"\n  - "app/**"\n---\n')
+    (rules / "elsewhere.md").write_text('---\npaths: "web/**"\n---\n')
     (rules / "always-on.md").write_text("# Loaded into every session\n")
 
     buckets = route(tmp_path, "app/x.py")
 
-    repo_rules = {rule for rule in buckets["backend"]["rules"] if not rule.startswith("rules/")}
-    assert repo_rules == {str(rules / "block-list.md"), str(rules / "local" / "backend.md")}
+    assert set(repo_rules(buckets)) == {
+        str(rules / "always-on.md"),
+        str(rules / "block-list.md"),
+        str(rules / "local" / "backend.md"),
+    }
+
+
+def test_reads_agent_files_and_copilot_instructions(tmp_path: Path) -> None:
+    git(tmp_path, "init", "-q")
+    for path, text in {
+        "AGENTS.md": "root",
+        "app/REVIEW.md": "review only",
+        "web/CLAUDE.md": "web only",
+        ".github/instructions/ts.instructions.md": '---\napplyTo: "**/*.{ts,tsx},app/**/*.py"\n---\n',
+        ".github/instructions/skip.instructions.md": "---\napplyTo: '**'\nexcludeAgent: code-review\n---\n",
+        ".github/instructions/unscoped.instructions.md": "# no applyTo\n",
+    }.items():
+        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / path).write_text(text)
+
+    rules = repo_rules(route(tmp_path, "app/x.py", "web/y.tsx"))
+
+    assert rules == {
+        str(tmp_path / ".github/instructions/ts.instructions.md"): ["app/x.py", "web/y.tsx"],
+        str(tmp_path / "AGENTS.md"): ["app/x.py", "web/y.tsx"],
+        str(tmp_path / "app/REVIEW.md"): ["app/x.py"],
+        str(tmp_path / "web/CLAUDE.md"): ["web/y.tsx"],
+    }
+
+
+def test_base_reads_rules_from_the_ref_not_the_checkout(tmp_path: Path) -> None:
+    git(tmp_path, "init", "-q")
+    rules = tmp_path / ".claude" / "rules"
+    rules.mkdir(parents=True)
+    (rules / "strict.md").write_text('---\npaths: "app/**"\n---\n')
+    git(tmp_path, "add", ".")
+    git(tmp_path, "commit", "-qm", "rules")
+    git(tmp_path, "branch", "base")
+    (rules / "strict.md").write_text('---\npaths: "nothing/**"\n---\n')
+    (rules / "loose.md").write_text('---\npaths: "app/**"\n---\n')
+
+    assert repo_rules(route(tmp_path, "app/x.py", args=("--base", "base"))) == {
+        "base:.claude/rules/strict.md": ["app/x.py"]
+    }
+
+
+def test_missing_base_is_an_error(tmp_path: Path) -> None:
+    git(tmp_path, "init", "-q")
+
+    result = run_route(tmp_path, "app/x.py", args=("--base", "origin/main"))
+
+    assert result.returncode != 0
+    assert "git ls-tree" in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("value", "globs"),
+    [
+        ("a/**", ["a/**"]),
+        ("**/*.{ts,tsx}, b/**", ["**/*.{ts,tsx}", "b/**"]),
+        ("a,,b", ["a", "b"]),
+    ],
+)
+def test_split_globs(value: str, globs: list[str]) -> None:
+    assert route_rules.split_globs(value) == globs
 
 
 def test_rule_without_paths_fails(tmp_path: Path) -> None:
@@ -112,3 +201,14 @@ def test_empty_domain_is_ignored() -> None:
     rules = [route_rules.Rule("rules/a.md", ("**",), (), ""), route_rules.Rule("rules/b.md", ("**",), (), "backend")]
 
     assert list(route_rules.route(["x.py"], rules)) == ["backend"]
+
+
+@pytest.mark.parametrize(
+    ("text", "fields"),
+    [
+        pytest.param("---\npaths: 'a/**'\n---\n", {"paths": "a/**"}, id="single_quotes"),
+        pytest.param("---\n\nA thematic break, not frontmatter\n", {}, id="unclosed"),
+    ],
+)
+def test_parse_frontmatter(text: str, fields: dict[str, str]) -> None:
+    assert route_rules.parse_frontmatter(text) == fields

@@ -1,55 +1,60 @@
 ---
 name: fix-ci
-description: Fix a red GitHub PR by fetching its failed GCP Cloud Build logs and handing each failure to a fixer agent, from this branch's PR or a PR link. Use when the user asks to fix CI, why CI failed, for build logs, or to debug a red PR check.
+description: "Fix a red PR: fetch the logs of its failed checks (Cloud Build or GitHub Actions), find each root cause, then fix, rerun and push. Use when the user asks to fix CI or why CI failed. Also use for build logs or a red PR check, on this branch's PR or a PR number or link."
 user-invocable: true
-argument-hint: "[github PR url or number (default: this branch's PR)]"
+argument-hint: "[PR number or URL (default: this branch's PR)]"
 ---
 
 # Fix failed CI
 
-Find each failed check of a PR, extract the failing part of its log, then hand each failure to a fixer agent. With no argument the target is this branch's PR.
+If the repo has its own `.claude/skills/fix-ci/SKILL.md`, follow that one instead: this personal skill hides it.
 
-## Steps
+## Repo facts
 
-If the repo has its own `.claude/skills/fix-ci/SKILL.md`, follow that one instead: it knows that repo's CI, and this personal skill hides it.
+Read these in the target repo first. A missing file means its default.
 
-### 1. Fetch the failed logs
+- **Failures command**: `docs/agents/ci.md`. It also says how to read that command's output. Default: `<this skill's base directory>/scripts/failed_logs.py [PR]`, read as step 2 says.
+- **Check command** and **stale state**: `docs/agents/checks.md`. Stale state is the list of local caches to reset before you suspect the code. Default check command: if `make -n check` succeeds, `make check`, else none. Default stale state: none.
 
-```bash
-scripts/failed_logs.py [PR]   # relative to this skill's base directory
-```
+## 1. Fetch the failures
 
-It lists the PR's failed checks, fetches each Cloud Build or GitHub Actions log, and saves it under `${TMPDIR:-/tmp}`. Its header documents the output. It prints one JSON object. Branch on `status`:
+Run the failures command. The default one saves each log under `${TMPDIR:-/tmp}` and prints one JSON object. Branch on `status`:
 
-- **`no_failures`:** report that no check failed and stop.
-- **`gh_error`** (exit 2): report `message` and stop.
-- **`gcloud_auth_required`** (exit 3): **stop and ask the human** to run `! gcloud auth login` in this session. The command opens a browser consent page, so only a human can finish it. Do not run it yourself. Rerun the script after the human confirms.
-- **`failures`:** go to step 2.
+- **`no_failures`**: no log to fetch. Name the checks in `pending`: they are still running. Name the checks in `skipped`: they failed, but their link is a Cloud Build trigger page, not a build. Then stop.
+- **`no_pr`** or **`gh_error`** (exit 2): report `message`. With no PR, ask for the PR number.
+- **`gcloud_auth_required`** (exit 3): ask the human to run `! gcloud auth login` in this session, then rerun. Never run it yourself: only a human can finish its browser consent page.
+- **`failures`**: go to step 2. Name the checks in `skipped` in your report, because their logs were not fetched.
 
-`skipped` lists failed checks whose link is a Cloud Build trigger page, not a build. Mention them; there is no log to fetch.
+A non-zero exit with no JSON is a `gh` or `gcloud` error: report its stderr and stop.
 
-### 2. Read each entry
+## 2. Read each failure
 
-Every entry in `checks` is one failed check:
+With a repo failures command, read its output as `docs/agents/ci.md` says. With the default one, every entry in `checks` is one failed check:
 
-- **`kind`:** `cloud_build`, `github_actions` or `unknown`. An `unknown` link has no log: report its name and link.
-- **`fetch_error`:** set when gcloud or gh failed for this check. `PERMISSION_DENIED` means the account lacks access to the project. Report the error; the other entries are still valid.
-- **`error_excerpt`:** about 20 lines around the first real error. For Vitest and pytest logs it anchors on the failure summary, not on `ERROR` lines or tracebacks that passing tests log. With no error line, it is the log's tail.
-- **`log_file`:** the saved log. Logs are large: read more of it with Grep and Read when the excerpt is not enough.
+- **`kind`**: `cloud_build`, `github_actions` or `unknown`. An `unknown` link has no log: report its name and link.
+- **`failed_step`**, **`detail`**: the failed build step or Actions step, and Cloud Build's failure detail.
+- **`fetch_error`**: set when `gcloud` or `gh` failed for this check. `PERMISSION_DENIED` means the account cannot read that project: report it, and go on with the other failures.
+- **`error_excerpt`**: about 20 lines around the first real error. For Vitest and pytest logs it anchors on the failure summary, not on `ERROR` lines or tracebacks that passing tests log. With no error line, it is the log's tail.
+- **`log_file`**: the saved log. Logs are large: if the excerpt is not enough, Grep and Read it.
 
-Check that the excerpt shows the cause. When it shows a retry or noise, Grep the log for the earlier error and use that instead.
+Make sure that the excerpt shows the cause. If it shows a retry or noise, grep the log file for the earlier error and use that.
 
-### 3. Fix each failure
+## 3. Fix
 
-With one failed check, fix it yourself: find the root cause, fix it, run the failing step locally when possible, then commit and push.
+Get onto the PR branch as `push-fixes` step 1 says, then:
 
-With two or more failed checks, start one `general-purpose` agent per check, all in one message so they run in parallel. A shared cause (one bad commit failing several checks) needs one fix, so group those checks into one agent. Each prompt is self-contained and carries:
+1. **Find the cause.** Suspect state before code. If the failed check fails locally too, reset each item in the stale state list and rerun before you edit anything. A failure that survives the resets is in the code. A failing test can be stale: compare it with recent commits to the code it tests (`git log -5 -- <file>`). If the code change was intended, update the test and add a case for the new behavior. If the test still states the intended behavior, change the code. Fix the root cause. A retry, a skipped test or check, or a guard around the failing value hides it.
+2. **Fix it.** Then grep for the same pattern elsewhere and fix every instance. Rerun the failed check, then run the check command before pushing, because one fix can break another check.
+3. **Commit and push** as the `push-fixes` skill says. The commit subject names the root cause, not the symptom: `fix(chat): reducer dropped the retry state on reconnect`, not `fix: chat test fails`.
 
-- **PR:** number, URL and branch.
-- **Check:** `name`, `link` and `failed_step` from the entry.
-- **Error:** the entry's `error_excerpt` (or the better one you found), verbatim, plus `detail` when set.
-- **Log file:** the entry's `log_file`, for further Grep and Read.
-- **Test failure:** compare the failing test with recent source commits (`git log -5 -- <component>`). A source change that was intended makes the test stale: update the test and add a case for the new behavior. Change the source only when the test still states the intended behavior.
-- **Task:** find the root cause, fix it in this checkout, run the failing step locally when possible, then report the cause, the fix and the verification result. Do not commit or push: the parent commits only fixes reported as verified.
+Fix the failures yourself, one after another, because they usually share one cause. If two or more failures are in unrelated code, start one `general-purpose` agent per failure, all in one message so they run in parallel. Each prompt is self-contained and carries:
 
-Done when every failed check is fixed or reported. Relay each agent's result. Commit and push only the fixes it reports as verified.
+- **PR**: number, URL and branch.
+- **Check**: its name, link and failed step.
+- **Error**: the excerpt (or the better one you found), verbatim. Add `detail` if it is set.
+- **Log file**: for further Grep and Read.
+- **Task**: steps 1 and 2 above, with the stale state list and check command. Report the cause, the fix and the rerun result. Do not commit or push.
+
+Then commit only the fixes whose rerun passed.
+
+At the end, every failure is fixed and pushed, or reported with its cause.

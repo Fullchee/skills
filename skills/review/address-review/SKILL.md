@@ -34,7 +34,7 @@ No URL means this branch's PR. Exit 2 means no PR for this branch or a link it c
 gh pr view $NUMBER -R $OWNER/$REPO --json headRefName,headRepositoryOwner,isCrossRepository,state
 ```
 
-Follow step 1 of [push-fixes](../push-fixes/SKILL.md). A cross-repo PR you can't push to: still triage and reply, but keep fixes local.
+Follow step 1 of the `push-fixes` skill. A cross-repo PR you can't push to: still triage and reply, but keep fixes local.
 
 ### 3. Fetch the threads
 
@@ -65,7 +65,7 @@ Think before acting: state the verdict and one-line reason for each thread, then
 
 ### 5. Fix, commit, push
 
-One commit per fix (or per group of threads sharing one), minimal change, matching surrounding code. Run the repo's tests or linters for the touched code when cheap. Commit and push as [push-fixes](../push-fixes/SKILL.md) steps 2–4 say. Don't reply or resolve a thread whose fix did not reach the remote.
+One commit per fix (or per group of threads sharing one), minimal change, matching surrounding code. Run the repo's tests or linters for the touched code when cheap. Commit and push as the `push-fixes` skill's steps 2–4 say. Don't reply or resolve a thread whose fix did not reach the remote.
 
 ### 6. Reply
 

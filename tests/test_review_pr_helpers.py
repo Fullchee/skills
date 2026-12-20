@@ -105,17 +105,31 @@ def test_classify_paths(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("branch", "title", "ticket"),
-    [("me/DEV-12-x", "[DEV-99] fix: y", "DEV-12"), ("main", "[DEV-99] fix: y", "DEV-99"), ("main", "", "")],
+    ("branch", "body", "expected"),
+    [
+        ("main", "Refs #3.\n\nCloses #12", {"repo": "acme/app", "number": 12}),
+        ("main", "fixed: other/lib#4", {"repo": "other/lib", "number": 4}),
+        ("main", "Resolves https://github.com/other/lib/issues/9", {"repo": "other/lib", "number": 9}),
+        ("main", "Part of #3, see pull/5#issuecomment-6", {"repo": "acme/app", "number": 3}),
+        ("7-fix-x", "", {"repo": "acme/app", "number": 7}),
+        ("me/fix-#8", "No issue here.", {"repo": "acme/app", "number": 8}),
+        ("me/v2-fix", "", {}),
+    ],
 )
-def test_find_ticket(branch: str, title: str, ticket: str) -> None:
-    assert rh.find_ticket(branch, title) == ticket
+def test_linked_issue(branch: str, body: str, expected: dict[str, object]) -> None:
+    assert rh.linked_issue(repo="acme/app", branch=branch, body=body) == expected
 
 
 def test_on_changed_lines_keeps_findings_on_added_lines() -> None:
     findings = json.loads((FIXTURES / "findings.json").read_text())
     kept = rh.on_changed_lines(findings, (FIXTURES / "change.diff").read_text())
     assert [f["id"] for f in kept] == ["B1", "S1", "S4", "S5"]
+
+
+def test_on_changed_lines_keeps_breaks_the_change_causes() -> None:
+    findings = [{"file": "old.py", "line": 1, "caused_by_change": True}, {"file": "old.py", "line": 1}]
+    kept = rh.on_changed_lines(findings, (FIXTURES / "change.diff").read_text())
+    assert kept == findings[:1]
 
 
 @pytest.mark.parametrize(
@@ -140,9 +154,11 @@ def test_main_target(fake_run: FakeRunState, capsys: pytest.CaptureFixture[str],
     assert json.loads(capsys.readouterr().out)["kind"] == ("local" if code == 0 else "unknown")
 
 
-def test_main_ticket(capsys: pytest.CaptureFixture[str]) -> None:
-    assert rh.main(["ticket", "main", "[DEV-5] fix: x"]) == 0
-    assert capsys.readouterr().out == "DEV-5\n"
+def test_main_issue(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    body = tmp_path / "body.md"
+    body.write_text("Fixes #5")
+    assert rh.main(["issue", "acme/app", "main", "--body-file", str(body)]) == 0
+    assert json.loads(capsys.readouterr().out) == {"repo": "acme/app", "number": 5}
 
 
 @pytest.mark.parametrize("source", ["file", "stdin", "git"])
@@ -189,22 +205,34 @@ def test_run_returns_code_and_stripped_stdout(tmp_path: Path) -> None:
 def test_script_entrypoint(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     script = REPO / SCRIPT
     assert os.access(script, os.X_OK)
-    monkeypatch.setattr(sys, "argv", ["review_helpers.py", "ticket", "DEV-1"])
+    monkeypatch.setattr(sys, "argv", ["review_helpers.py", "issue", "acme/app", "1-x"])
     with pytest.raises(SystemExit) as exit_info:
         runpy.run_path(str(script), run_name="__main__")
     assert exit_info.value.code == 0
-    assert capsys.readouterr().out == "DEV-1\n"
+    assert json.loads(capsys.readouterr().out) == {"repo": "acme/app", "number": 1}
 
 
-OWNER_PR = json.dumps(
-    {
-        "author": {"login": "Fullchee"},
-        "headRefOid": "abc123",
-        "headRefName": "feat/x",
-        "url": "https://github.com/Fullchee/app/pull/7",
-    }
-)
-OWNER_FIXED = {"repo": "Fullchee/app", "head": "abc123", "branch": "feat/x"}
+def owner_pr(*, head_repo: str | None = "Fullchee/app", merged: bool = False) -> str:
+    return json.dumps(
+        {
+            "user": {"login": "Fullchee"},
+            "author_association": "OWNER",
+            "state": "closed" if merged else "open",
+            "merged": merged,
+            "head": {"ref": "feat/x", "sha": "abc123", "repo": head_repo and {"full_name": head_repo}},
+            "base": {"ref": "main", "sha": "def456", "repo": {"full_name": "Fullchee/app"}},
+        }
+    )
+
+
+OWNER_FIXED = {
+    "repo": "Fullchee/app",
+    "author": "Fullchee",
+    "author_association": "OWNER",
+    "head": "abc123",
+    "branch": "feat/x",
+    "base": "main",
+}
 
 
 def stub_gh(responses: Responses, *, login: str = "me", comments: str = "[]") -> None:
@@ -220,10 +248,27 @@ def stub_gh(responses: Responses, *, login: str = "me", comments: str = "[]") ->
 )
 def test_pr_owner(fake_run: FakeRunState, repo: str | None, login: str, mine: bool) -> None:
     responses, calls = fake_run
-    responses["gh pr view 7"] = (0, OWNER_PR)
+    responses["gh repo view"] = (0, json.dumps({"nameWithOwner": "Fullchee/app"}))
+    responses["gh api repos/Fullchee/app/pulls/7"] = (0, owner_pr())
     stub_gh(responses, login=login)
-    assert rh.pr_owner(number=7, repo=repo) == OWNER_FIXED | {"mine": mine}
-    assert ("-R" in calls[0]) is (repo is not None)
+    expected = OWNER_FIXED | {"mine": mine, "cross_repo": False, "state": "open"}
+    assert rh.pr_owner(number=7, repo=repo) == expected
+    assert (calls[0][:2] == ["gh", "repo"]) is (repo is None)
+
+
+@pytest.mark.parametrize(
+    ("head_repo", "merged", "cross_repo", "state"),
+    [("fork/app", False, True, "open"), (None, False, True, "open"), ("Fullchee/app", True, False, "merged")],
+    ids=["fork", "deleted-fork", "merged"],
+)
+def test_pr_owner_fork_and_state(
+    fake_run: FakeRunState, head_repo: str | None, merged: bool, cross_repo: bool, state: str
+) -> None:
+    responses, _ = fake_run
+    responses["gh api repos/Fullchee/app/pulls/7"] = (0, owner_pr(head_repo=head_repo, merged=merged))
+    stub_gh(responses)
+    result = rh.pr_owner(number=7, repo="Fullchee/app")
+    assert (result["cross_repo"], result["state"]) == (cross_repo, state)
 
 
 def test_gh_json_fails_loudly(fake_run: FakeRunState) -> None:
@@ -308,9 +353,9 @@ def test_main_ledger_record_needs_head(capsys: pytest.CaptureFixture[str]) -> No
 
 def test_main_pr_owner(fake_run: FakeRunState, capsys: pytest.CaptureFixture[str]) -> None:
     responses, _ = fake_run
-    responses["gh pr view 7"] = (0, OWNER_PR)
+    responses["gh api repos/o/r/pulls/7"] = (0, owner_pr())
     stub_gh(responses, login="Fullchee")
-    assert rh.main(["pr-owner", "7"]) == 0
+    assert rh.main(["pr-owner", "7", "--repo", "o/r"]) == 0
     assert json.loads(capsys.readouterr().out)["mine"] is True
 
 
@@ -320,3 +365,51 @@ def test_main_upsert_comment(fake_run: FakeRunState, tmp_path: Path, capsys: pyt
     body.write_text("Summary")
     assert rh.main(["upsert-comment", "o/r", "7", "--body-file", str(body)]) == 0
     assert capsys.readouterr().out == "https://x/c\n"
+
+
+RISK = ["reach:users", "door:two-way", "complexity:read", "damage:low", "evidence:verified"]
+
+
+@pytest.mark.parametrize(
+    ("labels", "error"),
+    [
+        (["reach:everyone", *RISK[1:]], "unknown risk label reach:everyone"),
+        ([*RISK, "reach:devs"], "two levels for reach: reach:users and reach:devs"),
+        (RISK[:3], "no level for damage, evidence"),
+    ],
+    ids=["unknown", "doubled-axis", "missing-axes"],
+)
+def test_risk_levels_rejects_bad_sets(labels: list[str], error: str) -> None:
+    with pytest.raises(SystemExit, match=error):
+        rh.risk_levels(labels)
+
+
+def test_set_risk_labels_swaps_old_levels_and_keeps_other_labels(fake_run: FakeRunState) -> None:
+    responses, calls = fake_run
+    responses["gh api -X POST repos/o/r/labels -f name=reach:users"] = (0, "{}")
+    responses["gh api -X POST repos/o/r/labels"] = (1, '{"errors": [{"code": "already_exists"}]}')
+    responses["gh api -X PATCH"] = (0, "{}")
+    applied = [{"name": n} for n in [*RISK, "bug", "reach:devs", "damage:high"]]
+    responses["gh api -X POST repos/o/r/issues/7/labels"] = (0, json.dumps(applied))
+    responses["gh api -X DELETE"] = (0, "[]")
+
+    assert rh.set_risk_labels(repo="o/r", number=7, labels=RISK) == [*RISK, "bug"]
+    patched = [c[4] for c in calls if c[3] == "PATCH"]
+    deleted = [c[4] for c in calls if c[3] == "DELETE"]
+    assert patched == [f"repos/o/r/labels/{label}" for label in RISK[1:]]
+    assert deleted == ["repos/o/r/issues/7/labels/reach:devs", "repos/o/r/issues/7/labels/damage:high"]
+
+
+def test_set_risk_labels_stops_on_other_create_errors(fake_run: FakeRunState) -> None:
+    fake_run[0]["gh api -X POST repos/o/r/labels"] = (1, '{"message": "Forbidden"}')
+    with pytest.raises(SystemExit, match="could not create label reach:users"):
+        rh.set_risk_labels(repo="o/r", number=7, labels=RISK)
+    assert not [c for c in fake_run[1] if "issues/7/labels" in c[4]]
+
+
+def test_main_risk_labels(fake_run: FakeRunState, capsys: pytest.CaptureFixture[str]) -> None:
+    responses, _ = fake_run
+    responses["gh api -X POST repos/o/r/labels"] = (0, "{}")
+    responses["gh api -X POST repos/o/r/issues/7/labels"] = (0, json.dumps([{"name": n} for n in RISK]))
+    assert rh.main(["risk-labels", "o/r", "7", *RISK]) == 0
+    assert capsys.readouterr().out.splitlines() == RISK

@@ -15,18 +15,26 @@
         "./skills/plan/jira",
         "./skills/plan/read-devteam-answers",
         "./skills/plan/repro",
-        "./skills/plan/todo"
+        "./skills/plan/todo",
+        "./skills/plan/research",
+        "./skills/plan/domain-modeling",
+        "./skills/plan/triage"
       ]
     },
     {
       "name": "build",
       "source": "./",
-      "description": "Build: hand work to another agent",
+      "description": "Build: hand work to another agent, test-first and design helpers",
       "skills": [
         "./skills/build/handoff",
         "./skills/build/handoff-orca",
         "./skills/build/hex-vocabulary",
-        "./skills/build/wizard"
+        "./skills/build/wizard",
+        "./skills/build/tdd",
+        "./skills/build/diagnosing-bugs",
+        "./skills/build/codebase-design",
+        "./skills/build/improve-codebase-architecture",
+        "./skills/build/ui-copy"
       ]
     },
     {
@@ -56,10 +64,12 @@
     {
       "name": "ship",
       "source": "./",
-      "description": "Ship: PR descriptions and session close",
+      "description": "Ship: PR descriptions, merges and session close",
       "skills": [
-        "./skills/ship/close-orca-tab",
-        "./skills/ship/sync-pr"
+        "./skills/ship/sync-pr",
+        "./skills/ship/create-pr",
+        "./skills/ship/merge-pr",
+        "./skills/ship/close-orca-tab"
       ]
     },
     {
@@ -67,8 +77,15 @@
       "source": "./",
       "description": "Meta: maintain the skills themselves",
       "skills": [
-        "./skills/meta/update-skill"
+        "./skills/meta/update-skill",
+        "./skills/meta/writing-for-agents",
+        "./skills/meta/retro"
       ]
+    },
+    {
+      "name": "hooks",
+      "source": "./plugins/hooks",
+      "description": "Hooks: worktree create and prune, plugin rules, mise toolchain, PR body checks, unfiltered check output"
     }
   ]
 }

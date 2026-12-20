@@ -83,7 +83,7 @@ Base it on the plan TLDR and the diff, not the Jira summary.
 
 The PR is guaranteed to exist (Step 1 exits otherwise). First save the current PR body: `gh pr view --json body -q .body > <tmp>/old.md`.
 
-Then call the Skill tool with `skill: "create-pr"` and `args: "update"`. `create-pr` is a repo skill (`.claude/skills/create-pr` in the project), so never look for it on disk or in `~/.claude/skills`. If the Skill tool reports it unavailable, stop and tell the user; do not hand-write the body. It runs to regenerate the PR body from the current diff and the plan file.
+Then call the Skill tool with `skill: "create-pr"` and `args: "update"`. It regenerates the PR body from the current diff and the plan file, and uses the repo's own `create-pr` if it has one. If the Skill tool reports it unavailable, stop and tell the user; do not hand-write the body.
 
 The Playwright demo section must stay **exactly as it was**. Restore it and set the title line, then write both back:
 

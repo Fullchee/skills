@@ -1,0 +1,8 @@
+{
+  "name": "hooks",
+  "description": "Hooks: worktree create and prune, plugin rules, mise toolchain, PR body checks, unfiltered check output",
+  "author": {
+    "name": "Fullchee Zhang",
+    "url": "https://github.com/Fullchee"
+  }
+}

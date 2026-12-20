@@ -5,17 +5,21 @@ Usage:
   review_helpers.py target [ARG...]         # JSON: {"kind": current|branch|pr|local|paths, ...}
                                             # pr: number, repo, url, source_comment (or null)
                                             # unknown argument: {"kind": "unknown"}, exit 1
-  review_helpers.py ticket <branch> [<title>]
-                                            # first Jira ID in the branch, else the title, else ""
+  review_helpers.py issue <repo> <branch> [--body-file F]
+                                            # JSON: {"repo", "number"} of the linked GitHub issue,
+                                            # {} when none. Order: an issue the PR body closes, any
+                                            # issue it references, then #N or a leading N- in the branch
   review_helpers.py changed-lines --findings F [--diff D | --base B [--head H]]
                                             # JSON: the findings ({"file", "line"}) that sit on
-                                            # added lines of the diff (stdin when no --diff/--base)
+                                            # added lines of the diff (stdin when no --diff/--base),
+                                            # plus those marked "caused_by_change": true
   review_helpers.py verdict [--rows F]      # Not fixed rows JSON ({"severity"}), stdin by default:
                                             # "Changes needed" if any is High, else "Ready to merge"
   review_helpers.py link <path> <line> [--root R]
                                             # [path:line](zed://file/<abs repo root>/<path>:<line>)
   review_helpers.py pr-owner <number> [--repo R]
-                                            # JSON: repo, mine, head, branch
+                                            # JSON: repo, mine, author, author_association, head,
+                                            # branch, base, cross_repo, state
   review_helpers.py upsert-comment <repo> <number> --body-file F
                                             # edits the viewer's review-pr comment, else adds one;
                                             # prints its URL
@@ -24,6 +28,10 @@ Usage:
   review_helpers.py ledger record <repo> <number> --head SHA --findings F
                                             # merges findings ({"file", "line", "type", "summary",
                                             # "severity", "status"}) into the ledger; prints its path
+  review_helpers.py risk-labels <repo> <number> <axis:level>...
+                                            # one level per merge-risk axis: creates missing labels,
+                                            # adds the levels, removes the axes' old levels;
+                                            # prints the PR's labels
 """
 
 from __future__ import annotations
@@ -37,7 +45,14 @@ import sys
 from pathlib import Path
 from typing import Any, TypedDict, cast
 
-TICKET_RE = re.compile(r"[A-Z]+-[0-9]+")
+# An issue reference: `#N`, `owner/repo#N` or a full issue URL.
+ISSUE_REF = (
+    r"(?:https://github\.com/(?P<url_repo>[\w.-]+/[\w.-]+)/issues/(?P<url_number>\d+)"
+    r"|(?<![\w/#])(?P<ref_repo>[\w.-]+/[\w.-]+)?#(?P<ref_number>\d+))\b"
+)
+CLOSING_RE = re.compile(rf"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+{ISSUE_REF}", re.IGNORECASE)
+ISSUE_RE = re.compile(ISSUE_REF)
+BRANCH_ISSUE_RE = re.compile(r"#(\d+)|^(\d+)-")
 PR_URL_RE = re.compile(
     r"^https://github\.com/(?P<owner>[^/]+)/(?P<repo>[^/]+)/pull/(?P<number>\d+)"
     r"(?:/[a-z]*)?/?(?:#(?P<frag>issuecomment-\d+|discussion_r\d+|pullrequestreview-\d+))?$"
@@ -126,9 +141,18 @@ def classify(args: list[str]) -> dict[str, Any]:
     return {"kind": "unknown", "args": args}
 
 
-def find_ticket(branch: str, title: str = "") -> str:
-    match = TICKET_RE.search(branch) or TICKET_RE.search(title)
-    return match.group(0) if match else ""
+def issue_from_match(match: re.Match[str], repo: str) -> dict[str, object]:
+    issue_repo = match["url_repo"] or match["ref_repo"] or repo
+    return {"repo": issue_repo, "number": int(match["url_number"] or match["ref_number"])}
+
+
+def linked_issue(*, repo: str, branch: str, body: str = "") -> dict[str, object]:
+    """Find the issue a PR builds: one its body closes, else one it references, else one its branch names."""
+    if match := CLOSING_RE.search(body) or ISSUE_RE.search(body):
+        return issue_from_match(match, repo)
+    if match := BRANCH_ISSUE_RE.search(branch):
+        return {"repo": repo, "number": int(match[1] or match[2])}
+    return {}
 
 
 def added_lines(diff: str) -> dict[str, set[int]]:
@@ -152,9 +176,13 @@ def added_lines(diff: str) -> dict[str, set[int]]:
 
 
 def on_changed_lines(findings: list[dict[str, Any]], diff: str) -> list[dict[str, Any]]:
-    """Keep findings on added lines; a finding with no line is about the whole change, so it stays."""
+    """Keep findings on added lines, about the whole change (no line), or in code the change breaks."""
     added = added_lines(diff)
-    return [f for f in findings if f.get("line") is None or int(f["line"]) in added.get(f["file"], set())]
+    return [
+        f
+        for f in findings
+        if f.get("line") is None or f.get("caused_by_change") is True or int(f["line"]) in added.get(f["file"], set())
+    ]
 
 
 def verdict(rows: list[dict[str, Any]]) -> str:
@@ -172,11 +200,31 @@ class Login(TypedDict):
     login: str
 
 
+class RepoName(TypedDict):
+    nameWithOwner: str
+
+
+class Label(TypedDict):
+    name: str
+
+
+class Repo(TypedDict):
+    full_name: str
+
+
+class Branch(TypedDict):
+    ref: str
+    sha: str
+    repo: Repo | None
+
+
 class PullRequest(TypedDict):
-    author: Login
-    headRefOid: str
-    headRefName: str
-    url: str
+    user: Login
+    author_association: str
+    state: str
+    merged: bool
+    head: Branch
+    base: Branch
 
 
 class Comment(TypedDict):
@@ -205,25 +253,22 @@ def viewer() -> str:
 
 
 def pr_owner(*, number: int, repo: str | None) -> dict[str, object]:
-    pr = cast(
-        "PullRequest",
-        gh_json(
-            [
-                "pr",
-                "view",
-                str(number),
-                *(["-R", repo] if repo else []),
-                "--json",
-                "author,headRefOid,headRefName,url",
-            ]
-        ),
-    )
-    repo = repo or "/".join(pr["url"].split("/")[3:5])
+    # REST, not `gh pr view`: some cloud sessions get 403 from GraphQL.
+    repo = repo or cast("RepoName", gh_json(["repo", "view", "--json", "nameWithOwner"]))["nameWithOwner"]
+    pr = cast("PullRequest", gh_json(["api", f"repos/{repo}/pulls/{number}"]))
+    head_repo = pr["head"]["repo"]
+    author = pr["user"]["login"]
     return {
         "repo": repo,
-        "mine": pr["author"]["login"].lower() == viewer().lower(),
-        "head": pr["headRefOid"],
-        "branch": pr["headRefName"],
+        "mine": author.lower() == viewer().lower(),
+        "author": author,
+        "author_association": pr["author_association"],
+        "head": pr["head"]["sha"],
+        "branch": pr["head"]["ref"],
+        "base": pr["base"]["ref"],
+        # A deleted fork has no head repo; nobody can push to it either.
+        "cross_repo": head_repo is None or head_repo["full_name"] != repo,
+        "state": "merged" if pr["merged"] else pr["state"],
     }
 
 
@@ -236,6 +281,63 @@ def upsert_comment(*, repo: str, number: int, body: str) -> str:
     endpoint = f"repos/{repo}/issues/comments/{ours[-1]['id']}" if ours else f"repos/{repo}/issues/{number}/comments"
     method = "PATCH" if ours else "POST"
     return cast("Comment", gh_json(["api", "-X", method, endpoint, "-f", f"body={body}"]))["html_url"]
+
+
+RISK_LABELS = {
+    "reach:devs": ("C2E0C6", "A failure reaches only developers: docs, dev tooling, CI, or a build nobody started"),
+    "reach:users": ("B60205", "A failure reaches users, or a contract that other services or clients read"),
+    "door:two-way": ("C2E0C6", "Reverting the PR undoes every effect"),
+    "door:one-way": ("5319E7", "Something survives a revert. The review names it."),
+    "complexity:skim": ("C5DEF5", "Mechanical, generated or small. Reviewers can skim."),
+    "complexity:read": ("1D76DB", "One or two concepts. Read it line by line."),
+    "complexity:deep": ("0B3D91", "Auth, storage, state, async or many concepts. Trace callers."),
+    "damage:low": ("FEF2C0", "Cosmetic or dev only. A revert fixes it in minutes."),
+    "damage:medium": ("F9A825", "One feature down. Rollback and revert within the hour."),
+    "damage:high": ("B60205", "Sign-in, crash, data or secret. Repair takes hours to days."),
+    "evidence:verified": ("0E8A16", "Every claim has evidence that runs the real code"),
+    "evidence:unverified": ("E4E669", "At least one claim rests on reading alone"),
+}
+RISK_AXES = ("reach", "door", "complexity", "damage", "evidence")
+
+
+def risk_levels(labels: list[str]) -> dict[str, str]:
+    """Map each axis to its one level; raise on an unknown label, a doubled axis or a missing axis."""
+    levels: dict[str, str] = {}
+    for label in labels:
+        if label not in RISK_LABELS:
+            raise SystemExit(f"Error: unknown risk label {label}. Known: {', '.join(RISK_LABELS)}")
+        axis = label.partition(":")[0]
+        if axis in levels:
+            raise SystemExit(f"Error: two levels for {axis}: {levels[axis]} and {label}")
+        levels[axis] = label
+    if missing := [axis for axis in RISK_AXES if axis not in levels]:
+        raise SystemExit(f"Error: no level for {', '.join(missing)}")
+    return levels
+
+
+def set_risk_labels(*, repo: str, number: int, labels: list[str]) -> list[str]:
+    levels = risk_levels(labels)
+    for label in labels:
+        color, description = RISK_LABELS[label]
+        fields = ["-f", f"color={color}", "-f", f"description={description}"]
+        code, out = run(["gh", "api", "-X", "POST", f"repos/{repo}/labels", "-f", f"name={label}", *fields])
+        if code != 0 and "already_exists" not in out:
+            raise SystemExit(f"Error: could not create label {label}: {out}")
+        if code != 0:
+            # Keep an existing label's colour and text in step with this table.
+            gh_json(["api", "-X", "PATCH", f"repos/{repo}/labels/{label}", *fields])
+    # POST adds labels; PUT would replace them all and drop labels other tools set.
+    # Adding before removing leaves the old levels in place when the add fails.
+    adds = [arg for label in labels for arg in ("-f", f"labels[]={label}")]
+    applied = cast("list[Label]", gh_json(["api", "-X", "POST", f"repos/{repo}/issues/{number}/labels", *adds]))
+    kept = []
+    for name in (label["name"] for label in applied):
+        axis = name.partition(":")[0]
+        if axis in levels and name != levels[axis]:
+            gh_json(["api", "-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{name}"])
+        else:
+            kept.append(name)
+    return kept
 
 
 def ledger_path(*, repo: str, number: int) -> Path:
@@ -283,8 +385,9 @@ def cmd_target(args: argparse.Namespace) -> int:
     return 1 if result["kind"] == "unknown" else 0
 
 
-def cmd_ticket(args: argparse.Namespace) -> int:
-    print(find_ticket(args.branch, args.title))
+def cmd_issue(args: argparse.Namespace) -> int:
+    body = read(args.body_file) if args.body_file else ""
+    print(json.dumps(linked_issue(repo=args.repo, branch=args.branch, body=body)))
     return 0
 
 
@@ -321,6 +424,11 @@ def cmd_upsert_comment(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_risk_labels(args: argparse.Namespace) -> int:
+    print("\n".join(set_risk_labels(repo=args.repo, number=args.number, labels=args.labels)))
+    return 0
+
+
 def cmd_ledger_show(args: argparse.Namespace) -> int:
     print(json.dumps(load_ledger(repo=args.repo, number=args.number) or {}))
     return 0
@@ -337,10 +445,11 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("target")
     p.add_argument("args", nargs="*")
     p.set_defaults(func=cmd_target)
-    p = sub.add_parser("ticket")
+    p = sub.add_parser("issue")
+    p.add_argument("repo")
     p.add_argument("branch")
-    p.add_argument("title", nargs="?", default="")
-    p.set_defaults(func=cmd_ticket)
+    p.add_argument("--body-file")
+    p.set_defaults(func=cmd_issue)
     p = sub.add_parser("changed-lines")
     p.add_argument("--findings", required=True)
     p.add_argument("--diff")
@@ -364,6 +473,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("number", type=int)
     p.add_argument("--body-file", required=True)
     p.set_defaults(func=cmd_upsert_comment)
+    p = sub.add_parser("risk-labels")
+    p.add_argument("repo")
+    p.add_argument("number", type=int)
+    p.add_argument("labels", nargs="+")
+    p.set_defaults(func=cmd_risk_labels)
     ledger = sub.add_parser("ledger").add_subparsers(dest="action", required=True)
     for action, func in (("show", cmd_ledger_show), ("record", cmd_ledger_record)):
         p = ledger.add_parser(action)

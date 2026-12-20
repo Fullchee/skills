@@ -38,7 +38,8 @@ SENTENCE_RE = re.compile(r"([.!?]) +[A-Z].*", re.DOTALL)
 
 class Plugin(TypedDict):
     name: str
-    skills: list[str]
+    # Absent on plugins that ship no skills, such as hooks-only plugins.
+    skills: NotRequired[list[str]]
     source: NotRequired[str]
     description: NotRequired[str]
 
@@ -189,7 +190,7 @@ def on_disk() -> list[str]:
 
 
 def declared(plugin_data: Marketplace) -> list[str]:
-    skills = [s for p in plugin_data["plugins"] for s in p["skills"]]
+    skills = [s for p in plugin_data["plugins"] for s in p.get("skills", [])]
     return sorted(skills)
 
 
@@ -211,7 +212,7 @@ def plugin_add_group(plugin_data: Marketplace, group: str, desc: str) -> None:
 def plugin_add_skill(plugin_data: Marketplace, path: str) -> None:
     group = group_of(path)
     for p in plugin_data["plugins"]:
-        if p["name"] == group:
+        if p["name"] == group and "skills" in p:
             if path not in p["skills"]:
                 p["skills"].append(path)
                 p["skills"].sort()
@@ -220,11 +221,12 @@ def plugin_add_skill(plugin_data: Marketplace, path: str) -> None:
 
 def plugin_del_skill(plugin_data: Marketplace, path: str) -> None:
     for p in plugin_data["plugins"]:
-        p["skills"] = [s for s in p["skills"] if s != path]
+        if "skills" in p:
+            p["skills"] = [s for s in p["skills"] if s != path]
 
 
 def plugin_empty_groups(plugin_data: Marketplace) -> list[str]:
-    return [p["name"] for p in plugin_data["plugins"] if not p["skills"]]
+    return [p["name"] for p in plugin_data["plugins"] if "skills" in p and not p["skills"]]
 
 
 def plugin_del_group(plugin_data: Marketplace, group: str) -> None:
