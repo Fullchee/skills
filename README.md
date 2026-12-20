@@ -2,6 +2,8 @@
 
 Agent skills, grouped by software development lifecycle phase: plan, build, verify, review, ship, meta.
 
+Browse them, with a map of how they connect, at <https://fullchee.github.io/skills/>. The site source is in [`site/`](./site).
+
 | Skill | Phase | What it does |
 | --- | --- | --- |
 | [`research-before-asking-devteam`](./skills/plan/research-before-asking-devteam/SKILL.md) | plan | Check Jira tickets, epics and Confluence PRDs for an answer, then draft the question in #devteam with that context via Slack CLI. |

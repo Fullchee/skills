@@ -19,5 +19,5 @@ description = "Install the committed workflows into ~/.claude/workflows"
 run = "scripts/install-workflows.sh"
 
 [tasks.test]
-description = "Run the Python and Node test suites"
-run = ["uv run pytest -q", "node --test 'tests/**/*.test.ts'"]
+description = "Run the Python, Node and site test suites"
+run = ["uv run pytest -q", "node --test 'tests/**/*.test.ts'", "cd site && bun test"]

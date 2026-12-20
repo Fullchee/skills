@@ -19,6 +19,11 @@ pre-commit:
         - "skills/**/*.ts"
         - "tests/**/*.ts"
       run: node --test "tests/**/*.test.ts"
+    site-test:
+      glob:
+        - "site/**"
+        - "skills/**/SKILL.md"
+      run: cd site && bun test
     shellcheck:
       glob: "*.{sh,bash}"
       # Upstream copy (THIRD_PARTY.md): a lint fix would fork it.
