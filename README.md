@@ -64,6 +64,14 @@ Claude Code, as a plugin (one per phase):
 
 Or drop any `skills/<group>/<skill>/` folder into your agent's skills directory.
 
+Claude Code workflows, with their helper scripts, from a checkout of this repo:
+
+```bash
+mise run install-workflows   # copies the committed workflows/ into ~/.claude/workflows
+```
+
+The `SessionEnd` hook in this repo runs it again through `mise run update-skills`.
+
 ## Setup
 
 Install the [lefthook](https://github.com/evilmartians/lefthook) pre-commit hook. It keeps `.claude-plugin/marketplace.json` and the table above listing every skill (any directory with a `SKILL.md`).

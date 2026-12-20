@@ -3,9 +3,11 @@
 set -euo pipefail
 
 src="$(chezmoi source-path)"
+here="$(dirname "$0")"
+
+"${here}/install-workflows.sh"
 
 # `skills update` pulls from the remote, so unpushed commits would be missed.
-here="$(dirname "$0")"
 unpushed="$(git -C "${here}" rev-list '@{u}..HEAD' 2>/dev/null || true)"
 if [[ -n "${unpushed}" ]]; then
     echo "update-skills: unpushed commits, skipping" >&2
