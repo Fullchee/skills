@@ -56,8 +56,9 @@
     {
       "name": "ship",
       "source": "./",
-      "description": "Ship: PR descriptions",
+      "description": "Ship: PR descriptions and session close",
       "skills": [
+        "./skills/ship/close-orca-tab",
         "./skills/ship/sync-pr"
       ]
     },
