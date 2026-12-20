@@ -11,5 +11,23 @@
         ]
       }
     ]
+  },
+  "extraKnownMarketplaces": {
+    "fullchee": {
+      "source": {
+        "source": "github",
+        "repo": "Fullchee/skills"
+      },
+      "autoUpdate": true
+    }
+  },
+  "enabledPlugins": {
+    "plan@fullchee": true,
+    "build@fullchee": true,
+    "verify@fullchee": true,
+    "review@fullchee": true,
+    "ship@fullchee": true,
+    "meta@fullchee": true,
+    "hooks@fullchee": true
   }
 }
