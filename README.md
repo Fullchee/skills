@@ -12,7 +12,6 @@ Browse them, with a map of how they connect, at <https://fullchee.github.io/skil
 | [`repro`](./skills/plan/repro/SKILL.md) | plan | Check whether a Jira bug reproduces on the checked-out commit with a throwaway Playwright spec of its expected behaviour, then post the verdict, screenshots, and spec to the ticket. |
 | [`grilling`](./skills/plan/grilling/SKILL.md) | plan | Matt Pocock's `grilling`, asked through clickable choices with a guessed answer for each question, like `interview-me`. |
 | [`todo`](./skills/plan/todo/SKILL.md) | plan | Jot an idea into a GitHub issue that carries the skills to run when it is picked up. |
-| [`research`](./skills/plan/research/SKILL.md) | plan | Investigate a question against primary sources in a background agent, then put the findings on the issue or PR, or in a repo note if the question comes back. |
 | [`domain-modeling`](./skills/plan/domain-modeling/SKILL.md) | plan | Build and sharpen the domain model: `GLOSSARY.md` terms and ADRs. Copy of `mattpocock/skills`. |
 | [`triage`](./skills/plan/triage/SKILL.md) | plan | Move issues through triage roles and labels, verify, and write agent briefs. Copy of `mattpocock/skills`. |
 | [`handoff`](./skills/build/handoff/SKILL.md) | build | Compact the conversation into a handoff doc in the temp directory. Callable by users and agents. Fork of `mattpocock/skills`. |

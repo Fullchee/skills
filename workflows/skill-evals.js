@@ -3,9 +3,9 @@ export const meta = {
   description:
     "Run each skill's task with and without the skill, judge the pairs blind, and report what each arm cost",
   whenToUse:
-    'When a new model ships, or to decide whether a skill earns its context. args: {tag: "2026-12-14", skills?: ["research"], reps?: 1, scriptsDir?: "~/.claude/workflows/scripts"}. Changes nothing outside a temp folder.',
+    'When a new model ships, or to decide whether a skill earns its context. args: {tag: "2026-12-14", skills?: ["grilling"], reps?: 1, scriptsDir?: "~/.claude/workflows/scripts"}. Changes nothing outside a temp folder.',
   phases: [
-    { title: "Setup", detail: "pick the shared inputs once: a merged commit, a question, a plan" },
+    { title: "Setup", detail: "pick the shared inputs once: a merged commit and a plan" },
     { title: "Run", detail: "two agents per skill, one told to load it, one told not to" },
     { title: "Judge", detail: "one blind judge per skill compares the two outputs" },
     { title: "Cost", detail: "scripts/skill_cost.py sums each arm's tokens from its transcripts" },
@@ -30,15 +30,6 @@ Return the deliverable itself as \`output\`, as Markdown, the way a person would
 // Each case names a skill, the task both arms do, and what the judge checks. `{…}` fills from Setup.
 // A skill with `disable-model-invocation`, such as retro, refuses the Skill tool, so it cannot have a case.
 const CASES = [
-  {
-    skill: "research",
-    task: "Answer this question about the repo, citing file:line for every claim: {question}",
-    rubric: [
-      "every claim is correct and cited",
-      "answers the question asked, not a nearby one",
-      "short enough to read in two minutes",
-    ],
-  },
   {
     skill: "create-pr",
     task: "Write the pull request title and body for commit {sha} as if it were a new PR. Read the repo's PR template if it has one. Return the filled body; do not push, and do not open or update a PR.",
@@ -94,6 +85,8 @@ const CASES = [
     ],
   },
 ].filter((c) => !opts.skills || opts.skills.includes(c.skill));
+const missing = (opts.skills ?? []).filter((s) => !CASES.some((c) => c.skill === s));
+if (missing.length) throw new Error(`No eval case for: ${missing.join(", ")}. Add one to CASES.`);
 
 const INPUTS = {
   type: "object",
@@ -102,10 +95,9 @@ const INPUTS = {
       type: "string",
       description: "a recent merged commit on the default branch with a non-trivial diff",
     },
-    question: { type: "string" },
     plan: { type: "string" },
   },
-  required: ["sha", "question", "plan"],
+  required: ["sha", "plan"],
 };
 const OUTPUT = {
   type: "object",
@@ -135,7 +127,6 @@ phase("Setup");
 const inputs = await agent(
   `Pick the shared inputs for a skill eval in this repo. Read only; change nothing.
 - sha: a merged commit on the default branch from the last 30 days that changes code and tests, 50-400 lines.
-- question: one question about how this repo works that takes reading 3+ files to answer.
 - plan: a small, real change this repo could use next (2-4 sentences), taken from open TODOs, docs or recent commits.`,
   { label: "setup:inputs", schema: INPUTS },
 );

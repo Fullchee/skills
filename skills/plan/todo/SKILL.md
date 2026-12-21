@@ -48,7 +48,6 @@ The issue's payload: the run list for the day this gets picked up.
 
 | The idea's shape | Skill |
 | --- | --- |
-| Unknown API, library, or prior art to read up on | `/research` |
 | State model or UI shape in doubt | `/prototype` |
 | Design settled, needs writing down | `/to-spec` |
 | Bigger than one context window | `/to-tickets` |

@@ -16,7 +16,6 @@
         "./skills/plan/read-devteam-answers",
         "./skills/plan/repro",
         "./skills/plan/todo",
-        "./skills/plan/research",
         "./skills/plan/domain-modeling",
         "./skills/plan/triage"
       ]
