@@ -62,11 +62,12 @@ Claude Code, as a plugin (one per phase):
 /plugin install ship@fullchee
 /plugin install meta@fullchee
 /plugin install hooks@fullchee
+/plugin install workflows@fullchee   # implement-tickets
 ```
 
 Or drop any `skills/<group>/<skill>/` folder into your agent's skills directory.
 
-Claude Code workflows, with their helper scripts, from a checkout of this repo:
+The `workflows` plugin ships `implement-tickets`. The other Claude Code workflows, with their helper scripts, install from a checkout of this repo:
 
 ```bash
 mise run install-workflows   # copies the committed workflows/ into ~/.claude/workflows

@@ -86,6 +86,11 @@
       "name": "hooks",
       "source": "./plugins/hooks",
       "description": "Hooks: worktree create and prune, plugin rules, mise toolchain, PR body checks, unfiltered check output"
+    },
+    {
+      "name": "workflows",
+      "source": "./plugins/workflows",
+      "description": "Workflows: multi-agent runs, such as building ready-for-agent issues straight into main"
     }
   ]
 }

@@ -28,6 +28,7 @@
     "review@fullchee": true,
     "ship@fullchee": true,
     "meta@fullchee": true,
-    "hooks@fullchee": true
+    "hooks@fullchee": true,
+    "workflows@fullchee": true
   }
 }

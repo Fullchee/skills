@@ -1,0 +1,8 @@
+{
+  "name": "workflows",
+  "description": "Workflows: multi-agent runs, such as building ready-for-agent issues straight into main",
+  "author": {
+    "name": "Fullchee Zhang",
+    "url": "https://github.com/Fullchee"
+  }
+}
