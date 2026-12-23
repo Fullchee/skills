@@ -1,15 +1,15 @@
 export const meta = {
   name: "deepen-modules",
   description:
-    "Find Strong deepening opportunities, implement each as one commit, repeat until none are left, then open one stacked PR per commit or push to main",
+    "Find Strong deepening opportunities, each backed by feat or fix commits it would have made easier, implement the top 3 as one commit each, then open one stacked PR per commit or push to main",
   whenToUse:
-    'When you want /improve-codebase-architecture run to the end without the grilling. args: {issue?: 123, focus?: "a module or pain point", maxRounds?: 5, ship?: "pr" | "main", dryRun?: true}. A GitHub issue number names the branches, links the PRs and gets a Not done comment. ship "main" (for repos that take direct pushes) reviews the branch and pushes it to main instead of opening PRs. dryRun explores once.',
+    'When you want /improve-codebase-architecture run to the end without the grilling. args: {issue?: 123, focus?: "a module or pain point", since?: "<commit>", maxRounds?: 1, ship?: "pr" | "main", dryRun?: true}. A GitHub issue number names the branches, links the PRs and gets a Not done comment. ship "main" (for repos that take direct pushes) reviews the branch and pushes it to main instead of opening PRs. Only commits after the last merged run count as evidence, so a rerun with no new feat or fix commits does nothing. since sets another start commit; focus without since allows the whole history. dryRun explores once.',
   phases: [
-    { title: "Setup", detail: "one worktree and branch for every round" },
+    { title: "Setup", detail: "the feat and fix commits since the last run, then one worktree and branch" },
     { title: "Explore", detail: "a fresh agent per round lists candidates by strength" },
     {
       title: "Implement",
-      detail: "one agent per Strong candidate, in turn: design, TDD, check, commit",
+      detail: "one agent per Strong candidate, at most 3 a round: design, TDD, check, commit",
     },
     { title: "Issue", detail: "with an issue, comment the dropped and weaker candidates under Not done" },
     { title: "PR", detail: "ship pr: one stacked PR per commit with gh stack, else one PR" },
@@ -22,7 +22,10 @@ export const meta = {
 };
 
 const opts = args ?? {};
-const MAX_ROUNDS = opts.maxRounds ?? 5;
+const MAX_ROUNDS = opts.maxRounds ?? 1;
+const MAX_PER_ROUND = 3;
+if (opts.since !== undefined && !/^[0-9a-f]{7,40}$/.test(opts.since))
+  throw new Error(`args.since must be a commit SHA, got ${JSON.stringify(opts.since)}.`);
 if (opts.issue !== undefined && !(Number.isInteger(opts.issue) && opts.issue > 0))
   throw new Error(`args.issue must be a GitHub issue number, got ${JSON.stringify(opts.issue)}.`);
 const SHIP = opts.ship ?? "pr";
@@ -54,6 +57,14 @@ const CANDIDATES = {
           strength: { enum: ["Strong", "Worth exploring", "Speculative"] },
           ratingReason: { type: "string" },
           adrConflict: { type: "string" },
+          evidence: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: { commit: { type: "string" }, pain: { type: "string" } },
+              required: ["commit", "pain"],
+            },
+          },
         },
         required: [
           "title",
@@ -64,6 +75,7 @@ const CANDIDATES = {
           "strength",
           "ratingReason",
           "adrConflict",
+          "evidence",
         ],
       },
     },
@@ -80,6 +92,23 @@ const IMPLEMENTED = {
     reason: { type: "string" },
   },
   required: ["status", "commit", "summary", "reason"],
+};
+
+const EVIDENCE_WINDOW = {
+  type: "object",
+  properties: {
+    error: { type: "string" },
+    since: { type: "string" },
+    commits: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { sha: { type: "string" }, subject: { type: "string" } },
+        required: ["sha", "subject"],
+      },
+    },
+  },
+  required: ["error", "since", "commits"],
 };
 
 const WORKTREE = {
@@ -119,6 +148,42 @@ const PRS = {
 };
 
 phase("Setup");
+// A squash merge can drop the trailer, so the branch name also identifies an earlier run's PR.
+const FIND_LAST_RUN = `Find the last run of this workflow on main. Look in both places, and take the commit that is newest on FETCH_HEAD as <since>, or "" if there is none:
+- \`git log FETCH_HEAD -1 --grep='^Deepen-Modules: ' --format=%H\`
+- its merged PRs (<repo> is \`gh repo view --json nameWithOwner --jq .nameWithOwner\`; if gh fails, skip this one):
+  \`gh api "repos/<repo>/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=100&page=<1 to 3>" --jq '.[] | select(.merged_at and (.head.ref | test("^([0-9]+-)?deepen-([0-9]+-|modules(-[0-9]+)?$)"))) | [.merged_at, .merge_commit_sha] | @tsv'\``;
+const START = opts.since ? `<since> is ${opts.since}.` : opts.focus ? '<since> is "": use the whole history.' : FIND_LAST_RUN;
+const evidenceWindow = await agent(
+  `Read only: change no files. Run \`git fetch origin main\`.
+${START}
+Then list the feat and fix commits after it, newest first. Drop \`<since>..\` from the command when <since> is "":
+\`git log --no-merges --format='%h %s' <since>..FETCH_HEAD | grep -E '^[0-9a-f]+ (\\[[A-Z]+-[0-9]+\\] )?(feat|fix)(\\([^)]*\\))?!?:' | head -100\`
+Return since, and every line it prints as sha and subject. No output means an empty list.
+Set error to the message if a git or gh command failed, else "": an empty list tells the workflow that there is nothing to do.`,
+  { label: "setup:evidence", phase: "Setup", schema: EVIDENCE_WINDOW, effort: "low" },
+);
+if (!evidenceWindow) throw new Error("The evidence agent returned nothing.");
+if (evidenceWindow.error) throw new Error(`Could not list the evidence commits: ${evidenceWindow.error}`);
+const windowName = evidenceWindow.since ? `since ${evidenceWindow.since}` : "in the history";
+if (evidenceWindow.commits.length === 0) {
+  const stoppedBecause = `no feat or fix commits ${windowName}`;
+  log(`Stopped: ${stoppedBecause}.`);
+  return opts.dryRun
+    ? { strong: [], notStrong: [], stoppedBecause }
+    : { implemented: [], dropped: [], leftOver: [], notStrong: [], stoppedBecause };
+}
+const evidenceList = evidenceWindow.commits.map((c) => `- ${c.sha} ${c.subject}`).join("\n");
+const isInWindow = (sha) =>
+  sha.length >= 7 && evidenceWindow.commits.some((c) => c.sha.startsWith(sha) || sha.startsWith(c.sha));
+// The explorer rates its own finds, so the script checks that a Strong one cites a listed commit.
+const requireEvidence = (c) => {
+  const evidence = c.evidence.filter((e) => isInWindow(e.commit));
+  if (c.strength !== "Strong" || evidence.length > 0) return { ...c, evidence };
+  const ratingReason = `cites no feat or fix commit ${windowName}; ${c.ratingReason}`;
+  return { ...c, evidence, strength: "Worth exploring", ratingReason };
+};
+
 let where = "the current checkout (read only: dryRun)";
 let tree = null;
 if (!opts.dryRun) {
@@ -137,6 +202,7 @@ Run the worktree setup command in it. Return its absolute path, the branch name,
 // Every round explores the refactored branch, so it sees earlier rounds' work.
 const done = [];
 const dropped = [];
+const leftOver = new Map();
 const notStrong = new Map();
 const seen = new Set();
 const keyOf = (c) => c.title.trim().toLowerCase();
@@ -147,6 +213,7 @@ for (let round = 1; round <= MAX_ROUNDS; round++) {
   const history = [
     ...done.map((d) => `- implemented: ${d.title}`),
     ...dropped.map((d) => `- ${d.status}: ${d.title} (${d.reason})`),
+    ...[...notStrong.values()].map((c) => `- judged ${c.strength}: ${c.title} (${c.ratingReason})`),
   ].join("\n");
   const found = await agent(
     `${FACTS}
@@ -154,7 +221,9 @@ for (let round = 1; round <= MAX_ROUNDS; round++) {
 Work read-only in ${where}. Find deepening opportunities: refactors that turn shallow modules into deep ones,
 for testability and AI-navigability. ${VOCAB}
 
-Scope: ${opts.focus ? `the user named this direction, so take it: ${opts.focus}` : "walk back a good stretch of `git log --oneline` and let the hot spots pull your attention first; widen the net when changes are scattered."}
+Scope: ${opts.focus ? `the user named this direction, so take it: ${opts.focus}` : "start from the files that the commits below touch."}
+These are the only commits that count as evidence:
+${evidenceList}
 Explore organically and note friction:
 - one concept that needs bouncing between many small modules
 - shallow modules, whose interface is nearly as complex as the implementation
@@ -163,18 +232,26 @@ Explore organically and note friction:
 - code that is untested, or hard to test through its current interface
 Apply the deletion test to each suspect: would deleting it concentrate complexity, or just move it?
 
-Rate each candidate. Strong: the deletion test concentrates complexity, the change is safe to make without a person's
+Rate each candidate. Strong needs past pain: in evidence, cite commits from that list and say in pain what the current design made
+harder, such as a repeat bug, or a small change spread over many files. Read each commit with \`git show\` before you cite it. A commit
+that only touches the files is not evidence. With no such commit, return an empty evidence list and rate it Worth exploring at most.
+Strong also needs all of these: the deletion test concentrates complexity, the change is safe to make without a person's
 decision, and tests can go through the new interface. Anything that needs a product or ownership decision is at most Worth exploring.
 In ratingReason, say in one sentence why the candidate earns its rating; for a weaker one, name what keeps it from Strong.
 Fill adrConflict with the ADR a candidate contradicts and why it is worth reopening, or "".
 ${history ? `Earlier rounds handled these. Do not propose them again, nor the same change under a new name:\n${history}` : ""}
-Return every candidate you find, Strong or not. Return an empty list when nothing is left.`,
+Return every candidate you find, Strong or not, most painful evidence first. No Strong candidate is a good result: it means the design is not in the way.`,
     { label: `explore:round-${round}`, phase: "Explore", schema: CANDIDATES },
   );
   if (!found) throw new Error(`The round ${round} explore agent returned nothing.`);
 
-  const fresh = found.candidates.filter((c) => !seen.has(keyOf(c)));
-  for (const c of fresh.filter((c) => c.strength !== "Strong")) notStrong.set(keyOf(c), c);
+  const fresh = found.candidates
+    .filter((c) => !seen.has(keyOf(c)) && !notStrong.has(keyOf(c)))
+    .map(requireEvidence);
+  for (const c of fresh.filter((c) => c.strength !== "Strong")) {
+    notStrong.set(keyOf(c), c);
+    leftOver.delete(keyOf(c));
+  }
   const strong = fresh.filter(
     (c, i) => c.strength === "Strong" && fresh.findIndex((o) => keyOf(o) === keyOf(c)) === i,
   );
@@ -188,17 +265,20 @@ Return every candidate you find, Strong or not. Return an empty list when nothin
     break;
   }
 
+  for (const c of strong.slice(MAX_PER_ROUND)) leftOver.set(keyOf(c), c);
   // One worktree, in turn: deepening refactors overlap, and each builds on the last one's commit.
-  for (const c of strong) {
+  for (const c of strong.slice(0, MAX_PER_ROUND)) {
     seen.add(keyOf(c));
     notStrong.delete(keyOf(c));
+    leftOver.delete(keyOf(c));
     const result = await agent(
       `${FACTS}
 
 Work only in ${where}. Implement this deepening opportunity:
 ${JSON.stringify(c, null, 2)}
 
-1. Re-read the files: an earlier refactor in this run may have changed them. If the problem is gone, stop with status stale.
+1. Read each evidence commit with \`git show\`. If none shows that this design made the change harder, stop with status rejected.
+   Re-read the files: an earlier refactor in this run may have changed them. If the problem is gone, stop with status stale.
    If a closer look fails the deletion test, or the change needs a person's decision, stop with status rejected and say why.
 2. Design the deepened module's interface. ${VOCAB}
    A new concept name goes into the glossary that the domain docs name (create it if missing), in the format of the
@@ -206,7 +286,8 @@ ${JSON.stringify(c, null, 2)}
 3. Refactor test-first with the tdd skill. Test through the new interface; delete tests of the old shallow
    modules once the new interface's tests cover that behaviour.
 4. Run the check command until it passes.
-5. Make exactly one conventional \`refactor\` commit for this candidate (squash any TDD commits), staging only your paths. Do not push.
+5. Make exactly one conventional \`refactor\` commit for this candidate (squash any TDD commits), staging only your paths.
+   End its message with the trailer \`Deepen-Modules: <title>\`: the next run reads it to find where this one stopped. Do not push.
 Return the commit SHA ("" if you made none), a one-line summary, and the reason for any status but implemented ("" otherwise).`,
       { label: `implement:${c.title}`, phase: "Implement", schema: IMPLEMENTED },
     );
@@ -231,18 +312,20 @@ Change nothing else. Return "" when done.`,
     );
   }
 }
-if (!stoppedBecause.startsWith("no new"))
-  log(`Stopped: ${stoppedBecause}. To continue, run again${opts.issue ? " with a new issue" : ""}.`);
+if (leftOver.size > 0)
+  log(`${leftOver.size} Strong candidates left. To take one, run again with focus set to its title.`);
 
 const report = {
   implemented: done,
   dropped,
+  leftOver: [...leftOver.values()],
   notStrong: [...notStrong.values()],
   stoppedBecause,
   ...tree,
 };
 const notDone = [
   ...dropped.map((d) => `- ${d.status}: ${d.title} (${d.reason})`),
+  ...report.leftOver.map((c) => `- Strong, not started: ${c.title} (${c.ratingReason})`),
   ...report.notStrong.map((c) => `- ${c.strength}: ${c.title} (${c.ratingReason})`),
 ].join("\n");
 if (notDone && opts.issue) {
@@ -269,7 +352,8 @@ Work only in ${where}. Review the branch since \`git merge-base HEAD FETCH_HEAD\
 with the code-review skill. The commits, oldest first:
 ${layers}
 
-Fix each real finding as its own conventional commit, staging only your paths; dismiss style nits. Run the check command
+Fix each real finding as its own conventional commit, staging only your paths; dismiss style nits. End each message with the
+trailer \`Deepen-Modules: review fix\`, so the next run does not count it as new work. Run the check command
 until it passes. Do not push. Return the fixed, unfixed and dismissed findings as short lists.`,
     { label: "review:branch", phase: "Review" },
   );
