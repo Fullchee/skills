@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pick which of my open PRs in the current repo need a review-pr run.
+"""Pick which of my open PRs in the current repo need a review-and-fix-pr run.
 
 Usage:
   review_queue.py [--quiet-minutes N] [PR_NUMBER ...]   # no numbers: all my open PRs
@@ -8,7 +8,7 @@ Prints one JSON object to stdout:
   {"review": [{"number", "branch", "title", "reason"}, ...], "skipped": [{"number", "reason"}, ...]}
 
 The repo is the one `gh repo view` finds from the current directory. A PR needs review when it was never
-reviewed, or has non-merge commits since the last `Reviewed at <sha>` line in one of my comments. A PR whose
+reviewed, or has non-merge commits since the last `Reviewed <sha> at <time>` line in one of my comments. A PR whose
 head was pushed within the quiet window is skipped: its author may still be pushing.
 """
 
@@ -22,8 +22,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Literal
 
-# review-pr's sha is the head after its own fix pushes.
-REVIEWED_AT = re.compile(r"Reviewed at `?([0-9a-f]{7,40})`?")
+# The sha is the head after the review's own fix pushes. Older comments say "Reviewed at <sha>".
+REVIEWED_AT = re.compile(r"Reviewed (?:at )?`?([0-9a-f]{7,40})\b")
 
 
 @dataclass(frozen=True)
@@ -95,7 +95,7 @@ def decide(
     if not shas:
         return Decision("review", "never reviewed")
 
-    # review-pr edits its comment in place, so trust commit order, not comment order.
+    # A review can edit its comment in place, so trust commit order, not comment order.
     reviewed_index = next(
         (i for i in reversed(range(len(commits))) if any(commits[i].sha.startswith(s) for s in shas)),
         None,

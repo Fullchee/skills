@@ -16,7 +16,7 @@ def commit(sha: str, parent_count: int = 1, committed_at: str = "2026-12-03T10:0
 
 
 def reviewed_at(sha: str, author: str = LOGIN) -> object:
-    return rq.Comment(author, f"Looks fine.\n\nReviewed at {sha}")
+    return rq.Comment(author, f"Looks fine.\n\n_Reviewed {sha} at Mon, Dec 21, 2026 at 5:30 PM EST._")
 
 
 TWO_COMMITS = [commit("aaaaaaa1"), commit("bbbbbbb2")]
@@ -40,7 +40,13 @@ TWO_COMMITS = [commit("aaaaaaa1"), commit("bbbbbbb2")]
             id="someone else's review comment -> review",
         ),
         pytest.param(
-            TWO_COMMITS, [reviewed_at("`bbbbbbb`")], ("skip", "reviewed at bbbbbbb"), id="reviewed at the head -> skip"
+            TWO_COMMITS, [reviewed_at("bbbbbbb")], ("skip", "reviewed at bbbbbbb"), id="reviewed at the head -> skip"
+        ),
+        pytest.param(
+            TWO_COMMITS,
+            [rq.Comment(LOGIN, "Reviewed at `bbbbbbb`")],
+            ("skip", "reviewed at bbbbbbb"),
+            id="older comment format -> skip",
         ),
         pytest.param(
             TWO_COMMITS,
