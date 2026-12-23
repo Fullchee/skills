@@ -24,6 +24,8 @@ from typing import Any, Literal
 
 # The sha is the head after the review's own fix pushes. Older comments say "Reviewed at <sha>".
 REVIEWED_AT = re.compile(r"Reviewed (?:at )?`?([0-9a-f]{7,40})\b")
+# The verdict of a review in which a pass did not run.
+INCOMPLETE = "**Incomplete**"
 
 
 @dataclass(frozen=True)
@@ -78,7 +80,9 @@ def parse_quiet_minutes(value: str) -> float:
 
 
 def _reviewed_shas(comments: list[Comment], login: str) -> list[str]:
-    return [sha for c in comments if c.author == login for sha in REVIEWED_AT.findall(c.body)]
+    return [
+        sha for c in comments if c.author == login and INCOMPLETE not in c.body for sha in REVIEWED_AT.findall(c.body)
+    ]
 
 
 def decide(

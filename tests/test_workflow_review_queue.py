@@ -44,6 +44,12 @@ TWO_COMMITS = [commit("aaaaaaa1"), commit("bbbbbbb2")]
         ),
         pytest.param(
             TWO_COMMITS,
+            [rq.Comment(LOGIN, "**Incomplete**: 0 fixed, 0 open.\n\n_Reviewed bbbbbbb at Mon, Dec 21, 2026._")],
+            ("review", "never reviewed"),
+            id="a pass did not run -> review again",
+        ),
+        pytest.param(
+            TWO_COMMITS,
             [rq.Comment(LOGIN, "Reviewed at `bbbbbbb`")],
             ("skip", "reviewed at bbbbbbb"),
             id="older comment format -> skip",
