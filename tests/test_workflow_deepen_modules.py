@@ -193,7 +193,7 @@ def test_default_run_explores_once(tmp_path: Path) -> None:
     ("args", "expected"),
     [
         pytest.param({}, "Find the last", id="default -> after the last run"),
-        pytest.param({"focus": "parsers"}, "use the whole history", id="focus -> whole history"),
+        pytest.param({"focus": "parsers"}, "older commits count too", id="focus -> older commits too"),
         pytest.param({"focus": "parsers", "since": "abc1234"}, "<since> is abc1234", id="since wins over focus"),
     ],
 )
@@ -214,3 +214,65 @@ def test_ship_main_marks_commits_so_the_next_run_starts_after_them(tmp_path: Pat
     assert "Deepen-Modules: " in prompts_to(run, "implement:")[0]
     assert "Deepen-Modules: " in prompts_to(run, "review:")[0]
     assert "--grep='^Deepen-Modules: '" in prompts_to(run, "setup:evidence")[0]
+
+
+def test_since_must_be_a_commit_sha(tmp_path: Path) -> None:
+    with pytest.raises(AssertionError, match="since must be a commit SHA"):
+        run_workflow(tmp_path, answers_for([], [], IMPLEMENTED), {**DEFAULT_ARGS, "since": "last week"})
+
+
+def test_last_run_search_reads_every_page(tmp_path: Path) -> None:
+    run = run_workflow(tmp_path, answers_for([], [], IMPLEMENTED), DEFAULT_ARGS)
+
+    assert "gh api --paginate" in prompts_to(run, "setup:evidence")[0]
+
+
+def test_evidence_command_lists_only_feat_and_fix_commits(tmp_path: Path) -> None:
+    prompt = prompts_to(run_workflow(tmp_path, answers_for([], [], IMPLEMENTED), DEFAULT_ARGS), "setup:evidence")[0]
+    command = next(line for line in prompt.splitlines() if line.startswith("`git log")).strip("`")
+    log_filter = command.partition(" | ")[2]
+    listed = [
+        "abc1234 feat: add a parser",
+        "abc1234 [DEV-1] fix(cli)!: stop the crash",
+        "abc1234 [DEV-1] Fix crashes in feature flags",
+    ]
+    skipped = ["abc1234 [DEV-1] docs: fix a typo", "abc1234 refactor: fix the seams", "abc1234 Fixtures for the cli"]
+
+    result = subprocess.run(
+        ["bash", "-c", log_filter], input="\n".join(listed + skipped), capture_output=True, text=True, check=True
+    )
+
+    assert result.stdout.splitlines() == listed
+
+
+def test_full_evidence_list_names_its_limit(tmp_path: Path) -> None:
+    commits = [{"sha": f"{n:07x}", "subject": "fix: a crash"} for n in range(100)]
+    answers = {
+        **answers_for([candidate("Merge parsers", "Strong", evidence="")], [], IMPLEMENTED),
+        "setup:evidence": {**EVIDENCE, "commits": commits},
+    }
+
+    run = run_workflow(tmp_path, answers, DEFAULT_ARGS)
+
+    assert "cites no feat or fix commit among the newest 100 in the history" in prompts_to(run, "issue:")[0]
+
+
+def test_left_over_candidate_is_offered_to_the_next_round(tmp_path: Path) -> None:
+    round1 = [candidate(name, "Strong") for name in ("A", "B", "C", "D")]
+    answers = answers_for(round1, [candidate("D", "Strong")], IMPLEMENTED)
+
+    run = run_workflow(tmp_path, answers, DEFAULT_ARGS)
+
+    assert "exactly the same title:\n- D\n" in prompts_to(run, "explore:round-2")[0]
+    assert titles(run["report"]["implemented"]) == ["A", "B", "C", "D"]
+    assert run["report"]["leftOver"] == []
+
+
+def test_left_over_candidate_rerated_weaker_is_listed_once(tmp_path: Path) -> None:
+    round1 = [candidate(name, "Strong") for name in ("A", "B", "C", "D")]
+    answers = answers_for(round1, [candidate("D", "Speculative")], IMPLEMENTED)
+
+    report = run_workflow(tmp_path, answers, DEFAULT_ARGS)["report"]
+
+    assert titles(report["notStrong"]) == ["D"]
+    assert report["leftOver"] == []

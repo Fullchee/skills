@@ -1,9 +1,9 @@
 export const meta = {
   name: "deepen-modules",
   description:
-    "Find Strong deepening opportunities, each backed by feat or fix commits it would have made easier, implement the top 3 as one commit each, then open one stacked PR per commit or push to main",
+    "Find Strong deepening opportunities, each backed by feat or fix commits it would have made easier, implement up to 3 a round as one commit each, then open one stacked PR per commit or push to main",
   whenToUse:
-    'When you want /improve-codebase-architecture run to the end without the grilling. args: {issue?: 123, focus?: "a module or pain point", since?: "<commit>", maxRounds?: 1, ship?: "pr" | "main", dryRun?: true}. A GitHub issue number names the branches, links the PRs and gets a Not done comment. ship "main" (for repos that take direct pushes) reviews the branch and pushes it to main instead of opening PRs. Only commits after the last merged run count as evidence, so a rerun with no new feat or fix commits does nothing. since sets another start commit; focus without since allows the whole history. dryRun explores once.',
+    'When you want /improve-codebase-architecture run to the end without the grilling. args: {issue?: 123, focus?: "a module or pain point", since?: "<commit>", maxRounds?: 1, ship?: "pr" | "main", dryRun?: true}. A GitHub issue number names the branches, links the PRs and gets a Not done comment. ship "main" (for repos that take direct pushes) reviews the branch and pushes it to main instead of opening PRs. Only commits after the last merged run count as evidence, so a rerun with no new feat or fix commits does nothing. since sets another start commit; focus without since also counts older commits. The list holds the newest 100. dryRun explores once.',
   phases: [
     { title: "Setup", detail: "the feat and fix commits since the last run, then one worktree and branch" },
     { title: "Explore", detail: "a fresh agent per round lists candidates by strength" },
@@ -11,7 +11,7 @@ export const meta = {
       title: "Implement",
       detail: "one agent per Strong candidate, at most 3 a round: design, TDD, check, commit",
     },
-    { title: "Issue", detail: "with an issue, comment the dropped and weaker candidates under Not done" },
+    { title: "Issue", detail: "with an issue, comment the dropped, not started and weaker candidates under Not done" },
     { title: "PR", detail: "ship pr: one stacked PR per commit with gh stack, else one PR" },
     {
       title: "Review",
@@ -24,6 +24,7 @@ export const meta = {
 const opts = args ?? {};
 const MAX_ROUNDS = opts.maxRounds ?? 1;
 const MAX_PER_ROUND = 3;
+const MAX_EVIDENCE = 100;
 if (opts.since !== undefined && !/^[0-9a-f]{7,40}$/.test(opts.since))
   throw new Error(`args.since must be a commit SHA, got ${JSON.stringify(opts.since)}.`);
 if (opts.issue !== undefined && !(Number.isInteger(opts.issue) && opts.issue > 0))
@@ -152,20 +153,22 @@ phase("Setup");
 const FIND_LAST_RUN = `Find the last run of this workflow on main. Look in both places, and take the commit that is newest on FETCH_HEAD as <since>, or "" if there is none:
 - \`git log FETCH_HEAD -1 --grep='^Deepen-Modules: ' --format=%H\`
 - its merged PRs (<repo> is \`gh repo view --json nameWithOwner --jq .nameWithOwner\`; if gh fails, skip this one):
-  \`gh api "repos/<repo>/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=100&page=<1 to 3>" --jq '.[] | select(.merged_at and (.head.ref | test("^([0-9]+-)?deepen-([0-9]+-|modules(-[0-9]+)?$)"))) | [.merged_at, .merge_commit_sha] | @tsv'\``;
-const START = opts.since ? `<since> is ${opts.since}.` : opts.focus ? '<since> is "": use the whole history.' : FIND_LAST_RUN;
+  \`gh api --paginate "repos/<repo>/pulls?state=closed&base=main&per_page=100" --jq '.[] | select(.merged_at and (.head.ref | test("^([0-9]+-)?deepen-([0-9]+-|modules(-[0-9]+)?$)"))) | [.merged_at, .merge_commit_sha] | @tsv' | sort | tail -1\``;
+const START = opts.since ? `<since> is ${opts.since}.` : opts.focus ? '<since> is "": older commits count too.' : FIND_LAST_RUN;
 const evidenceWindow = await agent(
   `Read only: change no files. Run \`git fetch origin main\`.
 ${START}
 Then list the feat and fix commits after it, newest first. Drop \`<since>..\` from the command when <since> is "":
-\`git log --no-merges --format='%h %s' <since>..FETCH_HEAD | grep -E '^[0-9a-f]+ (\\[[A-Z]+-[0-9]+\\] )?(feat|fix)(\\([^)]*\\))?!?:' | head -100\`
+\`git log --no-merges --format='%h %s' <since>..FETCH_HEAD | grep -iE '^[0-9a-f]+ (\\[[A-Z]+-[0-9]+\\] )?((feat|fix)(\\([^)]*\\))?!?:|fix )' | head -${MAX_EVIDENCE}\`
 Return since, and every line it prints as sha and subject. No output means an empty list.
 Set error to the message if a git or gh command failed, else "": an empty list tells the workflow that there is nothing to do.`,
   { label: "setup:evidence", phase: "Setup", schema: EVIDENCE_WINDOW, effort: "low" },
 );
 if (!evidenceWindow) throw new Error("The evidence agent returned nothing.");
 if (evidenceWindow.error) throw new Error(`Could not list the evidence commits: ${evidenceWindow.error}`);
-const windowName = evidenceWindow.since ? `since ${evidenceWindow.since}` : "in the history";
+const startName = evidenceWindow.since ? `since ${evidenceWindow.since}` : "in the history";
+const windowName =
+  evidenceWindow.commits.length < MAX_EVIDENCE ? startName : `among the newest ${MAX_EVIDENCE} ${startName}`;
 if (evidenceWindow.commits.length === 0) {
   const stoppedBecause = `no feat or fix commits ${windowName}`;
   log(`Stopped: ${stoppedBecause}.`);
@@ -215,6 +218,7 @@ for (let round = 1; round <= MAX_ROUNDS; round++) {
     ...dropped.map((d) => `- ${d.status}: ${d.title} (${d.reason})`),
     ...[...notStrong.values()].map((c) => `- judged ${c.strength}: ${c.title} (${c.ratingReason})`),
   ].join("\n");
+  const waiting = [...leftOver.values()].map((c) => `- ${c.title}`).join("\n");
   const found = await agent(
     `${FACTS}
 
@@ -240,6 +244,7 @@ decision, and tests can go through the new interface. Anything that needs a prod
 In ratingReason, say in one sentence why the candidate earns its rating; for a weaker one, name what keeps it from Strong.
 Fill adrConflict with the ADR a candidate contradicts and why it is worth reopening, or "".
 ${history ? `Earlier rounds handled these. Do not propose them again, nor the same change under a new name:\n${history}` : ""}
+${waiting ? `These Strong ones wait for a turn. If one still holds, propose it again with exactly the same title:\n${waiting}` : ""}
 Return every candidate you find, Strong or not, most painful evidence first. No Strong candidate is a good result: it means the design is not in the way.`,
     { label: `explore:round-${round}`, phase: "Explore", schema: CANDIDATES },
   );
