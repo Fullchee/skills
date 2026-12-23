@@ -2,11 +2,6 @@
 
 Uses [lefthook.yml](lefthook.yml) for git hooks.
 
-## Workflow
-
-- Push every change straight to `main` (`git push origin HEAD:main`).
-- If a skill such as `create-pr` says to open a PR, skip it. Never push a feature branch.
-
 ## Agent skills
 
 ### Issue tracker
