@@ -74,22 +74,6 @@ mise run install-workflows   # copies the committed workflows/ into ~/.claude/wo
 
 The `SessionEnd` hook in this repo runs it again through `mise run update-skills`.
 
-## Setup
+## Change a skill
 
-Install the [lefthook](https://github.com/evilmartians/lefthook) pre-commit hook. It keeps `.claude-plugin/marketplace.json` and the table above listing every skill (any directory with a `SKILL.md`).
-
-```bash
-brew install lefthook   # or: mise use -g lefthook
-lefthook install        # writes .git/hooks/pre-commit
-```
-
-The hook runs `scripts/check_plugin_skills.py` whenever a skill, `marketplace.json`, or this README is staged. On drift it prompts you in the terminal — add the skill, drop the stale entry, confirm a move — then rewrites both files and stages them into the commit you were already making. A new group also gets a plugin entry and a `/plugin install` line.
-
-Answer `n` to any prompt and the commit fails instead, so nothing is edited behind your back.
-
-```bash
-uv run scripts/check_plugin_skills.py          # same prompts, outside a commit
-uv run scripts/check_plugin_skills.py --check  # report only, never prompts (CI)
-```
-
-Without a terminal it falls back to `--check`, so it still fails loudly in CI rather than hanging.
+Run `brew install lefthook`, then `lefthook install`. The pre-commit hook keeps the table above and the plugin list in sync. [docs/contributing.md](docs/contributing.md) covers what it asks and how to run it by hand.

@@ -16,7 +16,7 @@ Default five canonical labels (`needs-triage`, `needs-info`, `ready-for-agent`, 
 
 Single-context layout (`CONTEXT.md` + `docs/adr/` at root). See `docs/agents/domain.md`.
 
-## Failure log
+## Lessons log
 
 - Source `jira-api.sh` from bash (`bash -c 'source …'`), never zsh: its `local path` overwrites zsh's `$path` and so `PATH`.
 - Keep `!skills/build/` in `.gitignore`: the global gitignore's `build/` otherwise hides new skill files.
