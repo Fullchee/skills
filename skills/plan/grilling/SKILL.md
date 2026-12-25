@@ -3,7 +3,7 @@ name: grilling
 description: Align with the user about a plan, decision or idea until you're 95% sure what they want. Use when the user wants to stress-test their thinking, or says "grill" or "interview".
 ---
 
-<!-- Adapted from mattpocock/skills `grilling` (MIT, Copyright (c) 2026 Matt Pocock). Changes: questions go through AskUserQuestion, each carries a guess, and the session stops at 95% confidence, as in Addy Osmani's `interview-me`. It also loads `domain-modeling`, as Matt's `grill-with-docs` does, and reads the existing ADRs. -->
+<!-- Adapted from mattpocock/skills `grilling` (MIT, Copyright (c) 2026 Matt Pocock). Changes: questions go through AskUserQuestion, each carries a guess, and the session stops at 95% confidence, as in Addy Osmani's `interview-me`. It also loads `domain-modeling`, as Matt's `grill-with-docs` does, and reads the existing ADRs. It also asks why the change is needed. -->
 
 Interview the user until you reach a shared understanding, and no further. Map this as a **design tree**: every decision branches into the decisions that hang off it. The goal is to predict what the user wants, not to visit every branch. Ask every question through `AskUserQuestion`, with your guessed answer as the first option.
 
@@ -17,6 +17,7 @@ Before the first question, privately write your one-sentence read of what the us
 
 - **95% or more**: ask nothing. Go straight to **Done** and restate the plan.
 - **Below 95%**: name what is missing (who, why, success, the binding constraint) and grill only on that.
+- **Why**: if the user, the ticket and the code do not show the problem behind the change, ask it in the first round, however sure you are. Offer 2 or 3 reasons that you guess. The PR description starts with this reason.
 
 ## Rounds
 
@@ -35,4 +36,4 @@ Before each round, guess the user's answer to each frontier decision, with a con
 
 Stop when your overall confidence reaches 95%, even with branches unvisited. Test it: you can predict the user's answer to the next three questions you would ask. Fold the unasked branches into the "Assuming" list. If several rounds pass and your guesses keep missing, say so and ask whether something foundational is missing.
 
-Then restate the plan in the user's words, one line each: outcome, who it is for, success, constraint, the "Assuming" list, and what is out of scope. Ask one final `AskUserQuestion`: "Shared understanding reached?" with "Yes, proceed" (Recommended) and "No, keep grilling". Do not act on it until the user picks yes. "Whatever you think" is not a yes: re-ask with two concrete options.
+Then restate the plan in the user's words, one line each: why, outcome, who it is for, success, constraint, the "Assuming" list, and what is out of scope. Ask one final `AskUserQuestion`: "Shared understanding reached?" with "Yes, proceed" (Recommended) and "No, keep grilling". Do not act on it until the user picks yes. "Whatever you think" is not a yes: re-ask with two concrete options.
