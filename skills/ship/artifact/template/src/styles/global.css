@@ -1,0 +1,53 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+:root {
+  color-scheme: light dark;
+  --surface: light-dark(#fbfbfa, #17191c);
+  --ink: light-dark(#1d2125, #e8eaec);
+  --muted: light-dark(#5c656e, #a0a9b2);
+  --line: light-dark(#dfe2e5, #343a40);
+  --accent: light-dark(#0b6e63, #5cc9ba);
+  --series-1: light-dark(#0b6e63, #5cc9ba);
+  --series-2: light-dark(#b4530a, #f0a35e);
+  --series-3: light-dark(#4b55b8, #a3abf5);
+  --series-4: light-dark(#a3306b, #ee8dbd);
+}
+
+@theme inline {
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+}
+
+body {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.prose {
+  --tw-prose-body: var(--ink);
+  --tw-prose-headings: var(--ink);
+  --tw-prose-bold: var(--ink);
+  --tw-prose-links: var(--accent);
+  --tw-prose-code: var(--ink);
+  --tw-prose-quotes: var(--muted);
+  --tw-prose-quote-borders: var(--line);
+  --tw-prose-bullets: var(--muted);
+  --tw-prose-counters: var(--muted);
+  --tw-prose-hr: var(--line);
+  --tw-prose-th-borders: var(--line);
+  --tw-prose-td-borders: var(--line);
+
+  & :not(pre) > code::before,
+  & :not(pre) > code::after {
+    content: none;
+  }
+
+  & table {
+    display: block;
+    overflow-x: auto;
+  }
+}

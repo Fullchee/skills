@@ -63,8 +63,9 @@
     {
       "name": "ship",
       "source": "./",
-      "description": "Ship: PR descriptions, merges and session close",
+      "description": "Ship: PR descriptions, merges, session close and published pages",
       "skills": [
+        "./skills/ship/artifact",
         "./skills/ship/sync-pr",
         "./skills/ship/create-pr",
         "./skills/ship/merge-pr",

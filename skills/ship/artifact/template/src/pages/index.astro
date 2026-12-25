@@ -1,0 +1,37 @@
+---
+import settings from "../../artifacts.json";
+import Base from "../layouts/Base.astro";
+
+interface Frontmatter {
+  title: string;
+  description?: string;
+  date?: string;
+}
+
+const pages = Object.values(
+  import.meta.glob<{ url: string; frontmatter: Frontmatter }>("./a/**/*.{md,mdx}", { eager: true }),
+).sort((a, b) => (b.frontmatter.date ?? "").localeCompare(a.frontmatter.date ?? ""));
+
+// A public site's pages are readable only by people who were given the link.
+const isListed = settings.visibility === "private";
+---
+
+<Base title="Artifacts">
+  <h1 class="text-3xl font-semibold tracking-tight">Artifacts</h1>
+  {!isListed && <p class="mt-3 text-muted">Open a page with the link you were given.</p>}
+  {isListed && pages.length === 0 && <p class="mt-3 text-muted">No pages yet.</p>}
+  {
+    isListed && pages.length > 0 && (
+      <ul class="mt-8 divide-y divide-line">
+        {pages.map(({ url, frontmatter }) => (
+          <li class="py-4">
+            <a href={url.replace(/\.html$/, "")} class="font-medium text-accent hover:underline">
+              {frontmatter.title}
+            </a>
+            {frontmatter.description && <p class="mt-1 text-muted">{frontmatter.description}</p>}
+          </li>
+        ))}
+      </ul>
+    )
+  }
+</Base>
