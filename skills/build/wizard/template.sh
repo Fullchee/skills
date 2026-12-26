@@ -38,50 +38,54 @@ fi
 TOTAL_STAGES=0
 
 _STAGE_INDEX=0
+_STEP_INDEX=0
+_INDENT="  " # step deepens this, so prompts and results line up under their step
 ENV_FILE="${ENV_FILE:-.env}"
 WRITTEN_ENV=()    # KEYs written to ENV_FILE this run
 WRITTEN_SECRET=() # secret NAMEs set this run
 SKIPPED=()        # things we couldn't do (e.g. gh missing)
 
-# _clear wipes the terminal so only the current step is on screen. No-op when
-# output isn't a terminal, so piped logs stay readable.
-_clear() {
-  [[ -t 1 ]] || return 0
-  if command -v tput >/dev/null 2>&1 && tput clear 2>/dev/null; then return 0; fi
-  printf '\033[2J\033[3J\033[H'
+# _divider COLOR "Title" marks where a new section starts. Finished stages stay
+# on screen above it as proof of what was done.
+_divider() {
+  printf '\n\n%s%s━━━ %s ━━━━━━━━━━━━━━━━%s\n\n' "${BOLD}" "$1" "$2" "${RESET}"
 }
 
 # banner "Title" shows the opening frame: what this wizard does.
 banner() {
-  _clear
-  printf '\n%s%s  %s%s\n' "${BOLD}" "${BLUE}" "$1" "${RESET}"
-  printf '%s  %s stages%s\n\n' "${DIM}" "${TOTAL_STAGES}" "${RESET}"
-  printf '%s  You drive the browser; this wizard tells you exactly what to do and\n' "${DIM}"
-  printf '  captures the values you copy back. Stop any time with Ctrl-C and re-run\n'
-  printf '  later, since it remembers values already saved.%s\n' "${RESET}"
+  _divider "${BLUE}" "$1 · ${TOTAL_STAGES} stages"
+  note "Stop any time with Ctrl-C. Saved values are offered again on the next run."
+  printf '\n'
   pause "Ready to start?"
 }
 
-# stage "Name" clears the screen, then announces a stage and shows progress.
-# Clearing keeps only the current step on screen.
+# stage "Name" prints a divider with progress and restarts step numbering.
 stage() {
-  _clear
   _STAGE_INDEX=$((_STAGE_INDEX + 1))
-  printf '\n%s%s▸ Stage %s/%s · %s%s\n' \
-    "${BOLD}" "${BLUE}" "${_STAGE_INDEX}" "${TOTAL_STAGES}" "$1" "${RESET}"
+  _STEP_INDEX=0
+  _INDENT="  "
+  _divider "${BLUE}" "Stage ${_STAGE_INDEX}/${TOTAL_STAGES} · $1"
 }
 
 # say "..." prints a plain instruction line.
-say() { printf '  %s\n' "$1"; }
-# step "..." is a numbered-feeling action the human takes in the browser.
-step() { printf '  %s•%s %s\n' "${BLUE}" "${RESET}" "$1"; }
-note() { printf '  %s%s%s\n' "${DIM}" "$1" "${RESET}"; }
-warn() { printf '  %s⚠ %s%s\n' "${YELLOW}" "$1" "${RESET}"; }
+say() { printf '%s%s\n' "${_INDENT}" "$1"; }
+# step "..." prints the next numbered action. Whatever prints after it, up to the
+# next step, is indented under it.
+step() {
+  _STEP_INDEX=$((_STEP_INDEX + 1))
+  _INDENT="     "
+  printf '\n%s%s%3s.%s %s\n' "${BOLD}" "${BLUE}" "${_STEP_INDEX}" "${RESET}" "$1"
+}
+# note "..." prints a dim line: the reason for a stage or step.
+note() { printf '%s%s%s%s\n' "${_INDENT}" "${DIM}" "$1" "${RESET}"; }
+warn() { printf '%s%s⚠ %s%s\n' "${_INDENT}" "${YELLOW}" "$1" "${RESET}"; }
+# _done "✓ verb" "detail" prints the proof that an action worked.
+_done() { printf '%s%s%s%s %s\n' "${_INDENT}" "${GREEN}" "$1" "${RESET}" "$2"; }
 
 # open_url URL opens it in the human's browser, cross-platform incl. WSL.
 open_url() {
   local url="$1"
-  printf '  %s↗ opening%s %s\n' "${GREEN}" "${RESET}" "${url}"
+  printf '%s%s↗ opening%s %s\n' "${_INDENT}" "${BLUE}" "${RESET}" "${url}"
   {
     if command -v wslview >/dev/null 2>&1; then
       wslview "${url}"
@@ -97,14 +101,14 @@ open_url() {
 
 # pause "msg" waits for the human to confirm they've done the manual part.
 pause() {
-  printf '  %s%s%s ' "${DIM}" "${1:-Press Enter to continue}" "${RESET}"
+  printf '%s%s%s%s ' "${_INDENT}" "${DIM}" "${1:-Press Enter to continue}" "${RESET}"
   read -r _ || true
 }
 
 # confirm "question" is a y/N gate; returns success on yes.
 confirm() {
   local reply=""
-  printf '  %s? %s [y/N] ' "${YELLOW}" "$1"
+  printf '%s%s? %s [y/N]%s ' "${_INDENT}" "${YELLOW}" "$1" "${RESET}"
   read -r reply || true
   [[ "${reply}" =~ ^[Yy] ]]
 }
@@ -133,7 +137,7 @@ ask() {
   local key="$1" prompt="$2" current input s=$'\001' e=$'\002' p rc=0
   current=$(_existing "${key}")
   # Readline needs the colour codes wrapped in \001..\002 to place the cursor.
-  p="  ${s}${BOLD}${e}${prompt}${s}${RESET}${e} "
+  p="${_INDENT}${s}${BOLD}${e}${prompt}${s}${RESET}${e} "
   [[ -n "${current}" ]] && p+="${s}${DIM}${e}[Enter keeps current]${s}${RESET}${e} "
   read -e -r -p "${p}" input || rc=1
   if ((rc)) && [[ -z "${input}" ]]; then return 1; fi
@@ -146,9 +150,9 @@ ask_secret() {
   local key="$1" prompt="$2" current input rc=0
   current=$(_existing "${key}")
   if [[ -n "${current}" ]]; then
-    printf '  %s%s%s %s[Enter keeps current]%s ' "${BOLD}" "${prompt}" "${RESET}" "${DIM}" "${RESET}"
+    printf '%s%s%s%s %s[Enter keeps current]%s ' "${_INDENT}" "${BOLD}" "${prompt}" "${RESET}" "${DIM}" "${RESET}"
   else
-    printf '  %s%s%s ' "${BOLD}" "${prompt}" "${RESET}"
+    printf '%s%s%s%s ' "${_INDENT}" "${BOLD}" "${prompt}" "${RESET}"
   fi
   read -rs input || rc=1
   printf '\n'
@@ -170,7 +174,7 @@ write_env() {
   rm -f "${tmp}"
   printf -v "${key}" '%s' "${value}"
   WRITTEN_ENV+=("${key}")
-  printf '  %s✓ wrote%s %s → %s\n' "${GREEN}" "${RESET}" "${key}" "${ENV_FILE}"
+  _done "✓ wrote" "${key} → ${ENV_FILE}"
 }
 
 # set_secret NAME VALUE sets a GitHub Actions repo secret via gh. Falls back
@@ -180,7 +184,7 @@ set_secret() {
   if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
     if printf '%s' "${value}" | gh secret set "${name}" >/dev/null 2>&1; then
       WRITTEN_SECRET+=("${name}")
-      printf '  %s✓ set%s GitHub secret %s\n' "${GREEN}" "${RESET}" "${name}"
+      _done "✓ set" "GitHub secret ${name}"
       return
     fi
   fi
@@ -193,7 +197,7 @@ set_var() {
   local name="$1" value="$2"
   if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
     if gh variable set "${name}" --body "${value}" >/dev/null 2>&1; then
-      printf '  %s✓ set%s GitHub variable %s\n' "${GREEN}" "${RESET}" "${name}"
+      _done "✓ set" "GitHub variable ${name}"
       return
     fi
   fi
@@ -201,10 +205,10 @@ set_var() {
   warn "skipped GitHub variable ${name}, gh not ready; set it later"
 }
 
-# finish clears, then shows a closing summary of everything configured.
+# finish shows a closing summary of everything configured.
 finish() {
-  _clear
-  printf '\n%s%s  ✓ Setup complete%s\n' "${BOLD}" "${GREEN}" "${RESET}"
+  _INDENT="  "
+  _divider "${GREEN}" "✓ Setup complete"
   ((${#WRITTEN_ENV[@]})) && note "wrote ${#WRITTEN_ENV[@]} value(s) to ${ENV_FILE}: ${WRITTEN_ENV[*]}"
   ((${#WRITTEN_SECRET[@]})) && note "set ${#WRITTEN_SECRET[@]} GitHub secret(s): ${WRITTEN_SECRET[*]}"
   if ((${#SKIPPED[@]})); then
@@ -230,14 +234,18 @@ run_wizard() {
 
   # ── Example stage: replace with your real steps ───────────────────────────
   stage "Stripe: API keys"
-  say "We'll grab your Stripe test keys and store them for local dev + CI."
+  note "Local dev and CI both need the Stripe test keys."
   open_url "https://dashboard.stripe.com/test/apikeys"
-  step "On the API keys page, copy the Publishable key (starts pk_test_)."
-  ask STRIPE_PUBLISHABLE_KEY "Paste the publishable key:"
-  step "Click 'Reveal test key' on the Secret key row, then copy it."
-  ask_secret STRIPE_SECRET_KEY "Paste the secret key:"
+
+  step "Copy the Publishable key (starts pk_test_)"
+  ask STRIPE_PUBLISHABLE_KEY "Paste it:"
   # shellcheck disable=SC2154 # ask and ask_secret set these with printf -v
   write_env STRIPE_PUBLISHABLE_KEY "${STRIPE_PUBLISHABLE_KEY}"
+
+  step "Click \"Reveal test key\" on the Secret key row"
+
+  step "Copy the Secret key (starts sk_test_)"
+  ask_secret STRIPE_SECRET_KEY "Paste it (stays hidden):"
   # shellcheck disable=SC2154
   write_env STRIPE_SECRET_KEY "${STRIPE_SECRET_KEY}"
   set_secret STRIPE_SECRET_KEY "${STRIPE_SECRET_KEY}" # CI needs this one
