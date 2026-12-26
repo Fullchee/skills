@@ -17,6 +17,7 @@ LOAD_TOOLCHAIN = SCRIPTS / "load-toolchain.sh"
 ECHO_HOOK = '#!/usr/bin/env bash\necho "ran $*"\ncat\n'
 MISE_STUB = """#!/usr/bin/env bash
 case "$1" in
+  ls) echo "shfmt 3.15.0 (missing)" ;;
   install) echo "installed" >&2 ;;
   env) echo 'export PATH="/mise/tools:$PATH"' ;;
 esac
@@ -100,6 +101,19 @@ def test_load_toolchain_puts_mise_tools_on_path(tmp_path: Path, bin_dir: Path) -
     assert result.returncode == 0
     assert env_file.read_text() == 'export PATH="/mise/tools:$PATH"\n'
     assert result.stdout == ""
+    assert result.stderr == "installed\n"
+
+
+def test_load_toolchain_skips_the_install_when_no_tool_is_missing(tmp_path: Path, bin_dir: Path) -> None:
+    _executable(bin_dir / "mise", MISE_STUB.replace('echo "shfmt 3.15.0 (missing)"', ":"))
+    (tmp_path / "mise.toml").write_text("[tools]\n")
+    env_file = tmp_path / "env"
+
+    result = _load_toolchain(tmp_path, bin_dir, env_file)
+
+    assert result.returncode == 0
+    assert result.stderr == ""
+    assert env_file.read_text() == 'export PATH="/mise/tools:$PATH"\n'
 
 
 @pytest.mark.parametrize(
@@ -122,7 +136,7 @@ def test_load_toolchain_does_nothing_without_mise_or_mise_toml(
 
 
 def test_load_toolchain_reports_a_failed_install(tmp_path: Path, bin_dir: Path) -> None:
-    _executable(bin_dir / "mise", "#!/usr/bin/env bash\n[[ $1 == install ]] && exit 1\necho env\n")
+    _executable(bin_dir / "mise", "#!/usr/bin/env bash\n[[ $1 == install ]] && exit 1\necho missing\n")
     (tmp_path / "mise.toml").write_text("[tools]\n")
     env_file = tmp_path / "env"
 
