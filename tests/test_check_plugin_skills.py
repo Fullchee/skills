@@ -361,9 +361,9 @@ def test_documented_dedupes_and_ignores_other_links() -> None:
 
 def _marketplace() -> Marketplace:
     return {
-        "name": "fullchee",
+        "name": "fz",
         "owner": {"name": "Fullchee Zhang"},
-        "plugins": [{"name": "fullchee", "skills": ["./skills/plan/b", "./skills/plan/d"]}],
+        "plugins": [{"name": "fz", "skills": ["./skills/plan/b", "./skills/plan/d"]}],
     }
 
 
@@ -412,7 +412,7 @@ TABLE = (
     "\n"
     "## Install\n"
     "\n"
-    "/plugin install fullchee@m\n"
+    "/plugin install fz@m\n"
 )
 SORTED_ROWS = [
     "| [`jira`](./skills/plan/jira/SKILL.md) | plan | Tickets. |",
@@ -465,7 +465,7 @@ def test_readme_put_rows_sorts_and_keeps_surrounding_text() -> None:
     head, _, _ = TABLE.partition("| [`todo`")
     assert out.startswith(head)
     assert "\n".join(SORTED_ROWS) + "\n\n## Install" in out
-    assert out.endswith("/plugin install fullchee@m\n")
+    assert out.endswith("/plugin install fz@m\n")
 
 
 @pytest.mark.parametrize(

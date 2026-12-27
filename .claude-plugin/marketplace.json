@@ -1,12 +1,12 @@
 {
-  "name": "fullchee",
+  "name": "fz",
   "owner": {
     "name": "Fullchee Zhang",
     "url": "https://github.com/Fullchee"
   },
   "plugins": [
     {
-      "name": "fullchee",
+      "name": "fz",
       "source": "./",
       "description": "Skills for each phase (plan, build, verify, review, ship, meta), multi-agent workflows, and hooks for worktrees, rules, mise and PR bodies",
       "skills": [

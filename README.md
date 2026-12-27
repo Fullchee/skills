@@ -55,12 +55,12 @@ Claude Code, as one plugin with every skill, workflow and hook:
 
 ```
 /plugin marketplace add Fullchee/skills
-/plugin install fullchee@fullchee
+/plugin install fz@fz
 ```
 
 Or drop any `skills/<group>/<skill>/` folder into your agent's skills directory.
 
-Commands carry the plugin's name, such as `/fullchee:grilling`. `review-my-prs` and `skill-evals` also need their helper scripts, which install from a checkout of this repo:
+Commands carry the plugin's name, such as `/fz:grilling`. `review-my-prs` and `skill-evals` also need their helper scripts, which install from a checkout of this repo:
 
 ```bash
 mise run install-workflows   # copies the committed workflows/ into ~/.claude/workflows
