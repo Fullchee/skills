@@ -6,7 +6,7 @@ Browse them, with a map of how they connect, at <https://fullchee.github.io/skil
 
 | Skill | Phase | What it does |
 | --- | --- | --- |
-| [`grilling`](./skills/plan/grilling/SKILL.md) | plan | Matt Pocock's `grilling`, asked through clickable choices with a guessed answer for each question, like `interview-me`. |
+| [`grilling`](./skills/plan/grilling/SKILL.md) | plan | Matt Pocock's `grilling`, asked through clickable choices with a guessed answer for each question, like `interview-me`. Ends with a `/goal` line to paste when a command can prove the work is done. |
 | [`todo`](./skills/plan/todo/SKILL.md) | plan | Jot an idea into a Backlog.md task that carries the skills to run when it is picked up. |
 | [`domain-modeling`](./skills/plan/domain-modeling/SKILL.md) | plan | Build and sharpen the domain model: `GLOSSARY.md` terms and ADRs. Copy of `mattpocock/skills`. |
 | [`triage`](./skills/plan/triage/SKILL.md) | plan | Move issues through triage roles and labels, verify, and write agent briefs. Copy of `mattpocock/skills`. |
