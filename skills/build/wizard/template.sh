@@ -117,12 +117,12 @@ confirm() {
 # or a plain dotenv double-quoted value undone. Prints nothing when it has none.
 _existing() {
   [[ -f "${ENV_FILE}" ]] || return 0
-  local line value sq="'\\''"
+  local line value quote="'" sq="'\\''"
   line=$(grep -E "^${1}=" "${ENV_FILE}" | tail -n1) || return 0
   value="${line#*=}"
   if [[ "${value}" == \'*\' ]]; then
     value="${value:1:${#value}-2}"
-    value="${value//"${sq}"/\'}"
+    value="${value//"${sq}"/${quote}}" # bash 3.2 keeps the backslash of an inline \'
   elif [[ "${value}" == \"*\" ]]; then
     value="${value:1:${#value}-2}"
     [[ "${value}" == *[\\\$\"]* ]] && return 0 # escapes, $ or ": can't decode safely; ask again
@@ -135,7 +135,7 @@ _existing() {
 # with Readline. Fails at EOF with no input.
 ask() {
   local key="$1" prompt="$2" current input s=$'\001' e=$'\002' p rc=0
-  current=$(_existing "${key}")
+  current=$(set -e && _existing "${key}")
   # Readline needs the colour codes wrapped in \001..\002 to place the cursor.
   p="${_INDENT}${s}${BOLD}${e}${prompt}${s}${RESET}${e} "
   [[ -n "${current}" ]] && p+="${s}${DIM}${e}[Enter keeps current]${s}${RESET}${e} "
@@ -148,7 +148,7 @@ ask() {
 # ask_secret KEY "Prompt" is like ask, but input is hidden.
 ask_secret() {
   local key="$1" prompt="$2" current input rc=0
-  current=$(_existing "${key}")
+  current=$(set -e && _existing "${key}")
   if [[ -n "${current}" ]]; then
     printf '%s%s%s%s %s[Enter keeps current]%s ' "${_INDENT}" "${BOLD}" "${prompt}" "${RESET}" "${DIM}" "${RESET}"
   else

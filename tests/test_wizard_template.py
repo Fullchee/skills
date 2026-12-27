@@ -68,6 +68,15 @@ def test_results_print_under_the_step_that_produced_them(
     assert positions == sorted(positions), output
 
 
+# /bin/bash is 3.2 on macOS, where the quote used to come back with a backslash.
+@pytest.mark.parametrize("bash", ["bash", "/bin/bash"])
+def test_rerun_offers_a_saved_value_with_a_quote_unchanged(wizard_env: dict[str, str], bash: str) -> None:
+    library = TEMPLATE.read_text().split("\nrun_wizard() {")[0]
+    rerun = '\nwrite_env NAME "it\'s"\nNAME=\nask NAME Name:\nprintf \'kept=%s\\n\' "$NAME"\n'
+    run = subprocess.run([bash, "-c", library + rerun], input=b"\n", env=wizard_env, capture_output=True, check=True)
+    assert run.stdout.decode().endswith("kept=it's\n")
+
+
 def test_step_numbers_restart_in_each_stage(wizard_env: dict[str, str]) -> None:
     library = TEMPLATE.read_text().split("\nrun_wizard() {")[0]
     stages = "\nTOTAL_STAGES=2\nstage One\nstep a\nstep b\nstage Two\nnote why\nstep c\n"

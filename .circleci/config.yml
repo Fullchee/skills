@@ -6,6 +6,7 @@ jobs:
       - image: ghcr.io/astral-sh/uv:bookworm
     environment:
       UV_CACHE_DIR: /tmp/uv-cache
+      UV_TOOL_BIN_DIR: /usr/local/bin
     steps:
       - checkout
       - restore_cache:
@@ -16,9 +17,11 @@ jobs:
           key: uv-v1-{{ checksum "uv.lock" }}
           paths:
             - /tmp/uv-cache
-      - run: apt-get update -qq && apt-get install -y -qq shellcheck
+      # Debian's shellcheck is 0.9, which flags the wizard template's unused helpers.
+      - run: uv tool install shellcheck-py==0.12.0.1 && uv tool install shfmt-py==4.3.0
       - run: uv run --frozen pytest -q
-      - run: git ls-files '*.sh' '*.bash' | xargs shellcheck
+      # Skips an upstream copy (THIRD_PARTY.md): a lint fix would fork it.
+      - run: git ls-files '*.sh' '*.bash' ':!skills/build/diagnosing-bugs' | xargs shellcheck
 
 workflows:
   ci:
