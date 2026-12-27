@@ -34,6 +34,11 @@
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/unless-dev-tools.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/block-filtered-check-output.sh\"",
             "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/strip-claude-attribution.sh\"",
+            "timeout": 30
           }
         ]
       }
