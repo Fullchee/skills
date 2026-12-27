@@ -11,6 +11,7 @@ Browse them, with a map of how they connect, at <https://fullchee.github.io/skil
 | [`domain-modeling`](./skills/plan/domain-modeling/SKILL.md) | plan | Build and sharpen the domain model: `GLOSSARY.md` terms and ADRs. Copy of `mattpocock/skills`. |
 | [`triage`](./skills/plan/triage/SKILL.md) | plan | Move issues through triage roles and labels, verify, and write agent briefs. Copy of `mattpocock/skills`. |
 | [`handoff`](./skills/build/handoff/SKILL.md) | build | Compact the conversation into a handoff doc in the temp directory. Callable by users and agents. Fork of `mattpocock/skills`. |
+| [`handoff-chrome`](./skills/build/handoff-chrome/SKILL.md) | build | Like `handoff-orca`, always on Opus, with Claude in Chrome turned on in the new chat. Needs `/chrome` → "Enabled by default" once. |
 | [`handoff-orca`](./skills/build/handoff-orca/SKILL.md) | build | Run `/handoff` to write a handoff doc to the temp directory, then launch a new Claude chat (Opus by default, Sonnet on request, bypass permissions) in Orca's chat UI that reads it. |
 | [`hex-vocabulary`](./skills/build/hex-vocabulary/SKILL.md) | build | Add a "replace work tree with worktree" rule to Hex's dictation vocabulary file in the chezmoi repo, commit it, apply it, and report what changed. |
 | [`wizard`](./skills/build/wizard/SKILL.md) | build | Generate an interactive bash wizard that walks a human through steps only they can do, from a shfmt- and shellcheck-clean template. Fork of `mattpocock/skills`. |
