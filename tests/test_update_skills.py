@@ -1,5 +1,4 @@
 import json
-import os
 import shutil
 import subprocess
 lazy from pathlib import Path
@@ -45,7 +44,8 @@ def test_saves_the_lock_only_when_no_third_party_skill_would_be_lost(
 
     subprocess.run(
         [scripts / "update-skills.sh"],
-        env={"HOME": str(home), "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"},
+        # System folders only: mise's `jq` shim refuses its config under a fake HOME.
+        env={"HOME": str(home), "PATH": f"{bin_dir}:/usr/bin:/bin"},
         check=True,
         capture_output=True,
     )
