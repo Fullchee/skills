@@ -7,7 +7,7 @@ brew install lefthook   # or: mise use -g lefthook
 lefthook install        # writes .git/hooks/pre-commit
 ```
 
-The hook runs `scripts/check_plugin_skills.py` whenever a skill, `marketplace.json`, or the README is staged. On drift it prompts you in the terminal — add the skill, drop the stale entry, confirm a move — then rewrites both files and stages them into the commit you were already making. A new group also gets a plugin entry and a `/plugin install` line.
+The hook runs `scripts/check_plugin_skills.py` whenever a skill, `marketplace.json`, or the README is staged. On drift it prompts you in the terminal — add the skill, drop the stale entry, confirm a move — then rewrites both files and stages them into the commit you were already making.
 
 Answer `n` to any prompt and the commit fails instead, so nothing is edited behind your back.
 

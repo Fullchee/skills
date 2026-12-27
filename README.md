@@ -51,23 +51,16 @@ npx skills@latest add Fullchee/skills                                    # all o
 npx skills@latest add https://github.com/Fullchee/skills/tree/main/skills/review   # one phase
 ```
 
-Claude Code, as a plugin (one per phase):
+Claude Code, as one plugin with every skill, workflow and hook:
 
 ```
 /plugin marketplace add Fullchee/skills
-/plugin install plan@fullchee
-/plugin install build@fullchee
-/plugin install verify@fullchee
-/plugin install review@fullchee
-/plugin install ship@fullchee
-/plugin install meta@fullchee
-/plugin install hooks@fullchee
-/plugin install workflows@fullchee   # implement-tickets
+/plugin install fullchee@fullchee
 ```
 
 Or drop any `skills/<group>/<skill>/` folder into your agent's skills directory.
 
-The `workflows` plugin ships `implement-tickets`. The other Claude Code workflows, with their helper scripts, install from a checkout of this repo:
+Commands carry the plugin's name, such as `/fullchee:grilling`. `review-my-prs` and `skill-evals` also need their helper scripts, which install from a checkout of this repo:
 
 ```bash
 mise run install-workflows   # copies the committed workflows/ into ~/.claude/workflows
@@ -77,4 +70,4 @@ The `SessionEnd` hook in this repo runs it again through `mise run update-skills
 
 ## Change a skill
 
-Run `brew install lefthook`, then `lefthook install`. The pre-commit hook keeps the table above and the plugin list in sync. [docs/contributing.md](docs/contributing.md) covers what it asks and how to run it by hand.
+Run `brew install lefthook`, then `lefthook install`. The pre-commit hook keeps the table above and the plugin's skill list in sync. [docs/contributing.md](docs/contributing.md) covers what it asks and how to run it by hand.

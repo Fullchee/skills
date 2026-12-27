@@ -38,8 +38,7 @@ SENTENCE_RE = re.compile(r"([.!?]) +[A-Z].*", re.DOTALL)
 
 class Plugin(TypedDict):
     name: str
-    # Absent on plugins that ship no skills, such as hooks-only plugins.
-    skills: NotRequired[list[str]]
+    skills: list[str]
     source: NotRequired[str]
     description: NotRequired[str]
 
@@ -96,9 +95,6 @@ class Tty:
 
     def confirm(self, question: str) -> bool:
         return self._ask(f"{question} [y/N] ")[:1].lower() == "y"
-
-    def ask_with_default(self, label: str, default: str) -> str:
-        return self._ask(f"  {label}\n  [{default}]\n  > ") or default
 
 
 # ------------------------------------------------------------------ reading --
@@ -162,10 +158,6 @@ def generate_blurb(path: str, readme_text: str) -> str:
     return blurb
 
 
-def default_plugin_desc(group: str, owner_name: str) -> str:
-    return f"{group[:1].upper()}{group[1:]} skills for {owner_name}"
-
-
 def group_of(path: str) -> str:
     return path.removeprefix("./skills/").split("/")[0]
 
@@ -190,8 +182,12 @@ def on_disk() -> list[str]:
 
 
 def declared(plugin_data: Marketplace) -> list[str]:
-    skills = [s for p in plugin_data["plugins"] for s in p.get("skills", [])]
-    return sorted(skills)
+    return sorted(_only_plugin(plugin_data)["skills"])
+
+
+def _only_plugin(plugin_data: Marketplace) -> Plugin:
+    (plugin,) = plugin_data["plugins"]
+    return plugin
 
 
 def documented(readme_text: str) -> list[str]:
@@ -201,36 +197,14 @@ def documented(readme_text: str) -> list[str]:
 # ------------------------------------------------------- marketplace writes --
 
 
-def plugin_has_group(plugin_data: Marketplace, group: str) -> bool:
-    return any(p["name"] == group for p in plugin_data["plugins"])
-
-
-def plugin_add_group(plugin_data: Marketplace, group: str, desc: str) -> None:
-    plugin_data["plugins"].append({"name": group, "source": "./", "description": desc, "skills": []})
-
-
 def plugin_add_skill(plugin_data: Marketplace, path: str) -> None:
-    group = group_of(path)
-    for p in plugin_data["plugins"]:
-        if p["name"] == group and "skills" in p:
-            if path not in p["skills"]:
-                p["skills"].append(path)
-                p["skills"].sort()
-            break
+    plugin = _only_plugin(plugin_data)
+    plugin["skills"] = sorted({*plugin["skills"], path})
 
 
 def plugin_del_skill(plugin_data: Marketplace, path: str) -> None:
-    for p in plugin_data["plugins"]:
-        if "skills" in p:
-            p["skills"] = [s for s in p["skills"] if s != path]
-
-
-def plugin_empty_groups(plugin_data: Marketplace) -> list[str]:
-    return [p["name"] for p in plugin_data["plugins"] if "skills" in p and not p["skills"]]
-
-
-def plugin_del_group(plugin_data: Marketplace, group: str) -> None:
-    plugin_data["plugins"] = [p for p in plugin_data["plugins"] if p["name"] != group]
+    plugin = _only_plugin(plugin_data)
+    plugin["skills"] = [s for s in plugin["skills"] if s != path]
 
 
 def write_plugin(plugin_data: Marketplace) -> None:
@@ -299,26 +273,6 @@ def readme_del_row(readme_text: str, path: str) -> str:
     needle = f"]({path}/SKILL.md)"
     rows = [r for r in readme_rows(readme_text) if needle not in r]
     return readme_put_rows(readme_text, rows)
-
-
-def readme_add_install(readme_text: str, group: str, market: str) -> str:
-    line = f"/plugin install {group}@{market}"
-    if line in readme_text.splitlines():
-        return readme_text
-    lines = readme_text.splitlines(keepends=True)
-    last_idx = None
-    for i, line_text in enumerate(lines):
-        if line_text.startswith("/plugin install "):
-            last_idx = i
-    if last_idx is None:
-        return readme_text
-    lines.insert(last_idx + 1, line + "\n")
-    return "".join(lines)
-
-
-def readme_del_install(readme_text: str, group: str, market: str) -> str:
-    target = f"/plugin install {group}@{market}"
-    return "".join(line for line in readme_text.splitlines(keepends=True) if target not in line)
 
 
 # --------------------------------------------------------------- diff state --
@@ -395,19 +349,8 @@ class _Sync:
         self.tty = tty
         self.plugin_data = plugin_data
         self.readme_text = readme_text
-        self.market: str = plugin_data["name"]
-        self.owner_name: str = plugin_data["owner"]["name"]
         self.changed = False
         self.declined = False
-
-    def _ensure_group(self, group: str, label: str, *, announce: bool = False) -> None:
-        if plugin_has_group(self.plugin_data, group):
-            return
-        if announce:
-            self.tty.say(f'   "{group}" is a new plugin group.')
-        desc = self.tty.ask_with_default(label, default_plugin_desc(group, self.owner_name))
-        plugin_add_group(self.plugin_data, group, desc)
-        self.readme_text = readme_add_install(self.readme_text, group, self.market)
 
     def move_renamed(self, renames: list[tuple[str, str]]) -> None:
         for old, new in renames:
@@ -415,8 +358,6 @@ class _Sync:
                 self.declined = True
                 continue
             blurb = readme_blurb_of(self.readme_text, old)
-            group = group_of(new)
-            self._ensure_group(group, f'Description for the new "{group}" plugin:')
             plugin_del_skill(self.plugin_data, old)
             plugin_add_skill(self.plugin_data, new)
             self.readme_text = readme_del_row(self.readme_text, old)
@@ -427,14 +368,12 @@ class _Sync:
 
     def add_missing(self, drift: _Drift) -> None:
         for path in drift.adds:
-            group = group_of(path)
             self.tty.say("")
             self.tty.say(f"➕ {path}")
             self.tty.say(f"   {skill_field(path, 'description')}")
             if not self.tty.confirm("   Add it to marketplace.json and README.md?"):
                 self.declined = True
                 continue
-            self._ensure_group(group, f'Description for the "{group}" plugin:', announce=True)
             if path in drift.missing_plugin:
                 plugin_add_skill(self.plugin_data, path)
             if path in drift.missing_readme:
@@ -454,16 +393,6 @@ class _Sync:
             plugin_del_skill(self.plugin_data, path)
             self.readme_text = readme_del_row(self.readme_text, path)
             self.changed = True
-
-    def drop_empty_groups(self) -> None:
-        for group in plugin_empty_groups(self.plugin_data):
-            self.tty.say("")
-            if not self.tty.confirm(f'Plugin "{group}" has no skills left. Drop the plugin entry too?'):
-                self.declined = True
-                continue
-            plugin_del_group(self.plugin_data, group)
-            self.changed = True
-            self.readme_text = readme_del_install(self.readme_text, group, self.market)
 
     def write_and_stage(self) -> None:
         if not self.changed:
@@ -512,7 +441,6 @@ def main(
     sync.move_renamed(drift.renames)
     sync.add_missing(drift)
     sync.remove_stale(drift.dels)
-    sync.drop_empty_groups()
     sync.write_and_stage()
     tty.close()
 

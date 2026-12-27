@@ -6,91 +6,46 @@
   },
   "plugins": [
     {
-      "name": "plan",
+      "name": "fullchee",
       "source": "./",
-      "description": "Plan: tickets, questions, bug repro",
+      "description": "Skills for each phase (plan, build, verify, review, ship, meta), multi-agent workflows, and hooks for worktrees, rules, mise and PR bodies",
       "skills": [
-        "./skills/plan/research-before-asking-devteam",
+        "./skills/build/codebase-design",
+        "./skills/build/diagnosing-bugs",
+        "./skills/build/handoff",
+        "./skills/build/handoff-orca",
+        "./skills/build/hex-vocabulary",
+        "./skills/build/improve-codebase-architecture",
+        "./skills/build/tdd",
+        "./skills/build/ui-copy",
+        "./skills/build/wizard",
+        "./skills/meta/retro",
+        "./skills/meta/update-skill",
+        "./skills/meta/writing-for-agents",
+        "./skills/plan/domain-modeling",
         "./skills/plan/grilling",
         "./skills/plan/jira",
         "./skills/plan/read-devteam-answers",
         "./skills/plan/repro",
+        "./skills/plan/research-before-asking-devteam",
         "./skills/plan/todo",
-        "./skills/plan/domain-modeling",
-        "./skills/plan/triage"
-      ]
-    },
-    {
-      "name": "build",
-      "source": "./",
-      "description": "Build: hand work to another agent, test-first and design helpers",
-      "skills": [
-        "./skills/build/handoff",
-        "./skills/build/handoff-orca",
-        "./skills/build/hex-vocabulary",
-        "./skills/build/wizard",
-        "./skills/build/tdd",
-        "./skills/build/diagnosing-bugs",
-        "./skills/build/codebase-design",
-        "./skills/build/improve-codebase-architecture",
-        "./skills/build/ui-copy"
-      ]
-    },
-    {
-      "name": "verify",
-      "source": "./",
-      "description": "Verify: Playwright evidence for a change",
-      "skills": [
+        "./skills/plan/triage",
+        "./skills/review/address-review",
+        "./skills/review/eli5-diff",
+        "./skills/review/explain-change",
+        "./skills/review/explain-diff",
+        "./skills/review/fix-ci",
+        "./skills/review/push-fixes",
+        "./skills/review/review-pr",
+        "./skills/ship/artifact",
+        "./skills/ship/close-orca-tab",
+        "./skills/ship/create-pr",
+        "./skills/ship/merge-pr",
+        "./skills/ship/sync-pr",
         "./skills/verify/playwright",
         "./skills/verify/playwright-harness",
         "./skills/verify/url"
       ]
-    },
-    {
-      "name": "review",
-      "source": "./",
-      "description": "Review: PR review, feedback, CI fixes",
-      "skills": [
-        "./skills/review/address-review",
-        "./skills/review/explain-change",
-        "./skills/review/eli5-diff",
-        "./skills/review/explain-diff",
-        "./skills/review/fix-ci",
-        "./skills/review/push-fixes",
-        "./skills/review/review-pr"
-      ]
-    },
-    {
-      "name": "ship",
-      "source": "./",
-      "description": "Ship: PR descriptions, merges, session close and published pages",
-      "skills": [
-        "./skills/ship/artifact",
-        "./skills/ship/sync-pr",
-        "./skills/ship/create-pr",
-        "./skills/ship/merge-pr",
-        "./skills/ship/close-orca-tab"
-      ]
-    },
-    {
-      "name": "meta",
-      "source": "./",
-      "description": "Meta: maintain the skills themselves",
-      "skills": [
-        "./skills/meta/update-skill",
-        "./skills/meta/writing-for-agents",
-        "./skills/meta/retro"
-      ]
-    },
-    {
-      "name": "hooks",
-      "source": "./plugins/hooks",
-      "description": "Hooks: worktree create and prune, plugin rules, mise toolchain, PR body checks, unfiltered check output"
-    },
-    {
-      "name": "workflows",
-      "source": "./plugins/workflows",
-      "description": "Workflows: multi-agent runs, such as building ready-for-agent issues straight into main"
     }
   ]
 }

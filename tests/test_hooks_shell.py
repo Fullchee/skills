@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import subprocess
 from typing import TYPE_CHECKING
 
@@ -10,7 +11,7 @@ from tests.script_loader import REPO
 if TYPE_CHECKING:
     from pathlib import Path
 
-SCRIPTS = REPO / "plugins" / "hooks" / "scripts"
+SCRIPTS = REPO / "hooks" / "scripts"
 UNLESS_DEV_TOOLS = SCRIPTS / "unless-dev-tools.sh"
 LOAD_TOOLCHAIN = SCRIPTS / "load-toolchain.sh"
 # Records its arguments and prints its stdin, so a test sees whether the wrapped hook ran and what it got.
@@ -145,3 +146,10 @@ def test_load_toolchain_reports_a_failed_install(tmp_path: Path, bin_dir: Path) 
     assert result.returncode == 1
     assert "mise install failed" in result.stderr
     assert not env_file.exists()
+
+
+def test_every_script_hooks_json_runs_exists() -> None:
+    commands = (REPO / "hooks" / "hooks.json").read_text()
+    scripts = set(re.findall(r"\$\{CLAUDE_PLUGIN_ROOT\}/([^\\\"]+)", commands))
+    assert scripts
+    assert [script for script in scripts if not (REPO / script).is_file()] == []

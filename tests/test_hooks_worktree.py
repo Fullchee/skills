@@ -10,7 +10,7 @@ from tests.script_loader import load_script
 if TYPE_CHECKING:
     from pathlib import Path
 
-worktree_hook = load_script("plugins/hooks/scripts/worktree.py")
+worktree_hook = load_script("hooks/scripts/worktree.py")
 SETUP_SCRIPT = worktree_hook.SETUP_SCRIPT
 create = worktree_hook.create
 

@@ -6,19 +6,12 @@
   },
   "plugins": [
     {
-      "name": "plan",
+      "name": "fullchee",
       "source": "./",
-      "description": "Plan: tickets, questions, bug repro",
+      "description": "Skills for each phase",
       "skills": [
         "./skills/plan/jira",
-        "./skills/plan/todo"
-      ]
-    },
-    {
-      "name": "review",
-      "source": "./",
-      "description": "Review: PR review, feedback, CI fixes",
-      "skills": [
+        "./skills/plan/todo",
         "./skills/review/fix-ci"
       ]
     }

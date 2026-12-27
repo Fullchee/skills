@@ -11,6 +11,8 @@ pre-commit:
     pytest:
       glob:
         - "skills/**"
+        - "hooks/**"
+        - "workflows/**"
         - "scripts/**"
         - "tests/**"
       run: uv run pytest -q

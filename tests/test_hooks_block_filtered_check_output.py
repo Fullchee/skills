@@ -8,7 +8,7 @@ import pytest
 
 from tests.script_loader import REPO
 
-HOOK = REPO / "plugins" / "hooks" / "scripts" / "block-filtered-check-output.sh"
+HOOK = REPO / "hooks" / "scripts" / "block-filtered-check-output.sh"
 
 
 def real_binary(tool: str) -> str | None:

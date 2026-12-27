@@ -12,6 +12,5 @@ Agent skills, grouped by software development lifecycle phase.
 
 ```
 /plugin marketplace add Fullchee/skills
-/plugin install plan@fullchee
-/plugin install review@fullchee
+/plugin install fullchee@fullchee
 ```

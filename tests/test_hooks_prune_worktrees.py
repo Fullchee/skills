@@ -14,7 +14,7 @@ from tests.script_loader import load_script
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-prune_worktrees = load_script("plugins/hooks/scripts/prune_worktrees.py")
+prune_worktrees = load_script("hooks/scripts/prune_worktrees.py")
 
 THIRTY_DAYS_AGO = f"@{int(time.time()) - 30 * 86_400} +0000"
 

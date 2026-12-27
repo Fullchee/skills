@@ -131,7 +131,7 @@ def _prompt(repo: str, pull: dict[str, object], cwd: str, changes: str, head: st
 
 def _stamp_command(pr_url: str, head: str) -> str:
     # The same interpreter hooks.json runs this script with, so the command works from any repo.
-    script = shlex.quote(os.environ["CLAUDE_PLUGIN_ROOT"] + "/scripts/pr_body.py")
+    script = shlex.quote(os.environ["CLAUDE_PLUGIN_ROOT"] + "/hooks/scripts/pr_body.py")
     return f"uv run --no-project --python 3.15 --quiet {script} stamp {pr_url} {head}"
 
 

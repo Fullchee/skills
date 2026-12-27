@@ -22,13 +22,6 @@
     }
   },
   "enabledPlugins": {
-    "plan@fullchee": true,
-    "build@fullchee": true,
-    "verify@fullchee": true,
-    "review@fullchee": true,
-    "ship@fullchee": true,
-    "meta@fullchee": true,
-    "hooks@fullchee": true,
-    "workflows@fullchee": true
+    "fullchee@fullchee": true
   }
 }

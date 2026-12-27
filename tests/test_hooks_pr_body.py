@@ -8,7 +8,7 @@ import pytest
 
 from tests.script_loader import load_script
 
-pr_body = load_script("plugins/hooks/scripts/pr_body.py")
+pr_body = load_script("hooks/scripts/pr_body.py")
 
 # Answers the REST repo lookup, `gh api user` and the pulls query from files, and records the body a PATCH sends.
 GH_STUB = """#!/usr/bin/env bash
@@ -94,7 +94,7 @@ def test_push_to_my_open_pr_asks_to_check_the_title_and_body(repo: Repo) -> None
     assert "PR #7 (https://github.com/owner/x/pull/7)" in reason
     assert "git diff origin/main...HEAD" in reason
     assert "gh api -X PATCH repos/owner/x/pulls/7 -F body=@<file>`" in reason
-    stamp = "uv run --no-project --python 3.15 --quiet /plugin/scripts/pr_body.py"
+    stamp = "uv run --no-project --python 3.15 --quiet /plugin/hooks/scripts/pr_body.py"
     assert f"`{stamp} stamp https://github.com/owner/x/pull/7 {repo.head()}`" in reason
 
 

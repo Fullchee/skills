@@ -45,7 +45,7 @@ class Rule:
 def main(argv: list[str]) -> None:
     (action,) = argv
     hook = cast("dict[str, object]", json.load(sys.stdin))
-    rules_dir = Path(os.environ["CLAUDE_PLUGIN_ROOT"]) / "rules"
+    rules_dir = Path(os.environ["CLAUDE_PLUGIN_ROOT"]) / "hooks" / "rules"
     project = Path(os.environ.get("CLAUDE_PROJECT_DIR") or str(hook["cwd"]))
     shown_dir = Path(os.environ["CLAUDE_PLUGIN_DATA"]) / "plugin-rules"
     if output := HANDLERS[action](hook, rules_dir, project, shown_dir):

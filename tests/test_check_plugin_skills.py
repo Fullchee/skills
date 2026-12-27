@@ -15,7 +15,7 @@ from tests.script_loader import load_script
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from scripts.check_plugin_skills import Marketplace, Plugin
+    from scripts.check_plugin_skills import Marketplace
 
 mod = load_script("scripts/check_plugin_skills.py")
 
@@ -62,7 +62,6 @@ class FakeTty:
         self.available = available
         self.said: list[str] = []
         self.questions: list[str] = []
-        self.asked: list[tuple[str, str]] = []
         self.closed = False
 
     def close(self) -> None:
@@ -74,10 +73,6 @@ class FakeTty:
     def confirm(self, question: str) -> bool:
         self.questions.append(question)
         return self.answers.pop(0)
-
-    def ask_with_default(self, label: str, default: str) -> str:
-        self.asked.append((label, default))
-        return default
 
 
 class Repo:
@@ -95,11 +90,10 @@ class Repo:
     def readme(self) -> str:
         return self.readme_path.read_text()
 
-    def skills_of(self, group: str) -> list[str] | None:
-        for p in self.plugin["plugins"]:
-            if p["name"] == group:
-                return p["skills"]
-        return None
+    @property
+    def skills(self) -> list[str]:
+        (plugin,) = self.plugin["plugins"]
+        return plugin["skills"]
 
     def edit_readme(self, old: str, new: str) -> None:
         text = self.readme
@@ -189,15 +183,6 @@ def test_tty_confirm(dev_tty: dict[str, FakeDevTty], reply: str, expected: bool)
     assert tty.available
     assert tty.confirm("Go?") is expected
     assert dev_tty["w"].getvalue() == "Go? [y/N] "
-
-
-@pytest.mark.parametrize(("reply", "expected"), [("custom\n", "custom"), ("\n", "dflt"), ("", "dflt")])
-def test_tty_ask_with_default(dev_tty: dict[str, FakeDevTty], reply: str, expected: str) -> None:
-    dev_tty["r"].write(reply)
-    dev_tty["r"].seek(0)
-    tty = mod.Tty()
-    assert tty.ask_with_default("Label:", "dflt") == expected
-    assert dev_tty["w"].getvalue() == "  Label:\n  [dflt]\n  > "
 
 
 def test_tty_say_and_close(dev_tty: dict[str, FakeDevTty]) -> None:
@@ -317,14 +302,6 @@ def test_generate_blurb_without_skill_md_skips_claude(tmp_path: Path, monkeypatc
 
 
 @pytest.mark.parametrize(
-    ("group", "expected"),
-    [("ship", "Ship skills for Owner"), ("Meta", "Meta skills for Owner"), ("", " skills for Owner")],
-)
-def test_default_plugin_desc(group: str, expected: str) -> None:
-    assert mod.default_plugin_desc(group, "Owner") == expected
-
-
-@pytest.mark.parametrize(
     ("path", "expected"),
     [("./skills/plan/jira", "plan"), ("./skills/plan", "plan"), ("skills/plan/jira", "skills"), ("", "")],
 )
@@ -364,8 +341,8 @@ def test_on_disk_finds_nested_skills_and_skips_ignored(tmp_path: Path, monkeypat
     assert mod.on_disk() == ["./skills/a/x", "./skills/a/x/sub", "./skills/b/y"]
 
 
-def test_declared_flattens_and_sorts() -> None:
-    data = {"plugins": [{"skills": ["./skills/b/z", "./skills/b/a"]}, {"skills": []}, {"skills": ["./skills/a/m"]}]}
+def test_declared_sorts() -> None:
+    data = {"plugins": [{"skills": ["./skills/b/z", "./skills/a/m", "./skills/b/a"]}]}
     assert mod.declared(data) == ["./skills/a/m", "./skills/b/a", "./skills/b/z"]
 
 
@@ -382,76 +359,37 @@ def test_documented_dedupes_and_ignores_other_links() -> None:
 # ------------------------------------------------------- marketplace writes --
 
 
-def _plugins() -> Marketplace:
+def _marketplace() -> Marketplace:
     return {
         "name": "fullchee",
         "owner": {"name": "Fullchee Zhang"},
-        "plugins": [
-            {"name": "plan", "skills": ["./skills/plan/b", "./skills/plan/d"]},
-            {"name": "ship", "skills": []},
-        ],
+        "plugins": [{"name": "fullchee", "skills": ["./skills/plan/b", "./skills/plan/d"]}],
     }
 
 
-@pytest.mark.parametrize(("group", "expected"), [("plan", True), ("ship", True), ("meta", False)])
-def test_plugin_has_group(group: str, expected: bool) -> None:
-    assert mod.plugin_has_group(_plugins(), group) is expected
-
-
-def test_plugin_add_group() -> None:
-    data = _plugins()
-    mod.plugin_add_group(data, "meta", "Meta desc")
-    assert data["plugins"][-1] == {"name": "meta", "source": "./", "description": "Meta desc", "skills": []}
-
-
 @pytest.mark.parametrize(
-    ("path", "plan", "ship"),
+    ("path", "expected"),
     [
-        ("./skills/plan/c", ["./skills/plan/b", "./skills/plan/c", "./skills/plan/d"], []),
-        ("./skills/plan/b", ["./skills/plan/b", "./skills/plan/d"], []),
-        ("./skills/ship/a", ["./skills/plan/b", "./skills/plan/d"], ["./skills/ship/a"]),
-        ("./skills/meta/a", ["./skills/plan/b", "./skills/plan/d"], []),
+        ("./skills/plan/c", ["./skills/plan/b", "./skills/plan/c", "./skills/plan/d"]),
+        ("./skills/plan/b", ["./skills/plan/b", "./skills/plan/d"]),
+        ("./skills/new-phase/a", ["./skills/new-phase/a", "./skills/plan/b", "./skills/plan/d"]),
     ],
-    ids=["insert-sorted", "already-present", "empty-group", "unknown-group"],
+    ids=["insert-sorted", "already-present", "new-phase"],
 )
-def test_plugin_add_skill(path: str, plan: list[str], ship: list[str]) -> None:
-    data = _plugins()
+def test_plugin_add_skill(path: str, expected: list[str]) -> None:
+    data = _marketplace()
     mod.plugin_add_skill(data, path)
-    assert [p["skills"] for p in data["plugins"]] == [plan, ship]
+    assert data["plugins"][0]["skills"] == expected
 
 
 @pytest.mark.parametrize(
-    ("path", "plan"),
+    ("path", "expected"),
     [("./skills/plan/b", ["./skills/plan/d"]), ("./skills/plan/zz", ["./skills/plan/b", "./skills/plan/d"])],
 )
-def test_plugin_del_skill(path: str, plan: list[str]) -> None:
-    data = _plugins()
+def test_plugin_del_skill(path: str, expected: list[str]) -> None:
+    data = _marketplace()
     mod.plugin_del_skill(data, path)
-    assert data["plugins"][0]["skills"] == plan
-
-
-def test_plugin_empty_groups() -> None:
-    assert mod.plugin_empty_groups(_plugins()) == ["ship"]
-
-
-HOOKS_PLUGIN: Plugin = {"name": "hooks", "source": "./plugins/hooks", "description": "Hooks: worktree create and prune"}
-
-
-def test_skill_list_helpers_leave_skill_less_plugin_alone() -> None:
-    data = _plugins()
-    data["plugins"].append(HOOKS_PLUGIN.copy())
-    assert mod.declared(data) == ["./skills/plan/b", "./skills/plan/d"]
-    assert mod.plugin_empty_groups(data) == ["ship"]
-    mod.plugin_del_skill(data, "./skills/plan/b")
-    mod.plugin_add_skill(data, "./skills/hooks/x")
-    assert data["plugins"][-1] == HOOKS_PLUGIN
-
-
-@pytest.mark.parametrize(("group", "left"), [("ship", ["plan"]), ("meta", ["plan", "ship"])])
-def test_plugin_del_group(group: str, left: list[str]) -> None:
-    data = _plugins()
-    mod.plugin_del_group(data, group)
-    assert [p["name"] for p in data["plugins"]] == left
+    assert data["plugins"][0]["skills"] == expected
 
 
 def test_write_plugin_keeps_unicode_and_trailing_newline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -474,8 +412,7 @@ TABLE = (
     "\n"
     "## Install\n"
     "\n"
-    "/plugin install plan@m\n"
-    "/plugin install review@m\n"
+    "/plugin install fullchee@m\n"
 )
 SORTED_ROWS = [
     "| [`jira`](./skills/plan/jira/SKILL.md) | plan | Tickets. |",
@@ -528,7 +465,7 @@ def test_readme_put_rows_sorts_and_keeps_surrounding_text() -> None:
     head, _, _ = TABLE.partition("| [`todo`")
     assert out.startswith(head)
     assert "\n".join(SORTED_ROWS) + "\n\n## Install" in out
-    assert out.endswith("/plugin install review@m\n")
+    assert out.endswith("/plugin install fullchee@m\n")
 
 
 @pytest.mark.parametrize(
@@ -556,32 +493,6 @@ def test_readme_del_row(path: str, count: int) -> None:
     rows = mod.readme_rows(mod.readme_del_row(TABLE, path))
     assert len(rows) == count
     assert all(f"]({path}/SKILL.md)" not in r for r in rows)
-
-
-@pytest.mark.parametrize(
-    ("text", "group", "expected"),
-    [
-        (TABLE, "plan", TABLE),
-        (TABLE, "ship", TABLE + "/plugin install ship@m\n"),
-        ("no installs\n", "ship", "no installs\n"),
-        (
-            "/plugin install a@m\nafter\n",
-            "b",
-            "/plugin install a@m\n/plugin install b@m\nafter\n",
-        ),
-    ],
-    ids=["already-present", "append-after-last", "no-install-lines", "insert-mid-file"],
-)
-def test_readme_add_install(text: str, group: str, expected: str) -> None:
-    assert mod.readme_add_install(text, group, "m") == expected
-
-
-@pytest.mark.parametrize(
-    ("group", "expected"),
-    [("plan", TABLE.replace("/plugin install plan@m\n", "")), ("ship", TABLE)],
-)
-def test_readme_del_install(group: str, expected: str) -> None:
-    assert mod.readme_del_install(TABLE, group, "m") == expected
 
 
 # --------------------------------------------------------------- diff state --
@@ -646,15 +557,6 @@ def _add_repro(r: Repo) -> None:
     write_skill(r.root, "./skills/plan/repro")
 
 
-def _hooks_only_plugin(r: Repo) -> None:
-    data = r.plugin
-    data["plugins"].append(HOOKS_PLUGIN.copy())
-    r.set_plugin(data)
-    for folder in ("plugins/hooks/hooks", "workflows/scripts"):
-        (r.root / folder).mkdir(parents=True)
-        (r.root / folder / "run.py").write_text("")
-
-
 def _ignored_skill(r: Repo) -> None:
     write_skill(r.root, "./skills/plan/scratch")
     r.git.ignored = {"skills/plan/scratch"}
@@ -665,7 +567,6 @@ def _ignored_skill(r: Repo) -> None:
     [
         (lambda r: None, 0, IN_SYNC),
         (_ignored_skill, 0, IN_SYNC),
-        (_hooks_only_plugin, 0, IN_SYNC),
         (_add_repro, 1, "➕ On disk but not listed:\n   ./skills/plan/repro\n\n" + HINT),
         (
             lambda r: r.remove("./skills/review/fix-ci"),
@@ -685,7 +586,7 @@ def _ignored_skill(r: Repo) -> None:
             "➕ On disk but not listed:\n   ./skills/plan/todo\n\n" + HINT,
         ),
     ],
-    ids=["in-sync", "ignored-skill", "hooks-only-plugin", "missing", "stale", "renamed", "missing-readme-row"],
+    ids=["in-sync", "ignored-skill", "missing", "stale", "renamed", "missing-readme-row"],
 )
 def test_check_mode(repo: Repo, setup: Callable[[Repo], None], code: int, expected: str) -> None:
     setup(repo)
@@ -738,9 +639,7 @@ def test_interactive_in_sync_does_not_prompt(
     [({}, False), ({"LEFTHOOK": "1"}, True), ({"GIT_INDEX_FILE": ".git/index"}, True)],
     ids=["no-hook", "lefthook", "git-index-file"],
 )
-def test_interactive_add_to_existing_group(
-    repo: Repo, monkeypatch: pytest.MonkeyPatch, env: dict[str, str], staged: bool
-) -> None:
+def test_interactive_add(repo: Repo, monkeypatch: pytest.MonkeyPatch, env: dict[str, str], staged: bool) -> None:
     for k, v in env.items():
         monkeypatch.setenv(k, v)
     _add_repro(repo)
@@ -751,32 +650,28 @@ def test_interactive_add_to_existing_group(
 
     assert result.exit_code == 0, result.output
     assert result.output.strip() == IN_SYNC
-    assert repo.skills_of("plan") == ["./skills/plan/jira", "./skills/plan/repro", "./skills/plan/todo"]
+    assert repo.skills == [
+        "./skills/plan/jira",
+        "./skills/plan/repro",
+        "./skills/plan/todo",
+        "./skills/review/fix-ci",
+    ]
     assert mod.readme_rows(repo.readme)[1] == "| [`repro`](./skills/plan/repro/SKILL.md) | plan | Reproduce / a bug. |"
     assert repo.git.ran(["claude"])
     assert repo.git.ran(["git", "add"]) is staged
     assert (any("Staged" in s for s in tty.said)) is staged
-    assert tty.asked == []
     assert tty.closed
     assert tty.answers == []
 
 
-def test_interactive_add_new_group(repo: Repo, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_interactive_add_in_a_new_phase_joins_the_one_plugin(repo: Repo, monkeypatch: pytest.MonkeyPatch) -> None:
     write_skill(repo.root, "./skills/ship/sync-pr")
-    tty = use_tty(monkeypatch, FakeTty([True]))
+    use_tty(monkeypatch, FakeTty([True]))
 
     result = invoke()
 
     assert result.exit_code == 0, result.output
-    assert repo.plugin["plugins"][-1] == {
-        "name": "ship",
-        "source": "./",
-        "description": "Ship skills for Fullchee Zhang",
-        "skills": ["./skills/ship/sync-pr"],
-    }
-    assert '   "ship" is a new plugin group.' in tty.said
-    assert tty.asked == [('Description for the "ship" plugin:', "Ship skills for Fullchee Zhang")]
-    assert "/plugin install review@fullchee\n/plugin install ship@fullchee\n" in repo.readme
+    assert repo.skills[-1] == "./skills/ship/sync-pr"
     assert mod.readme_rows(repo.readme)[-1].startswith("| [`sync-pr`](./skills/ship/sync-pr/SKILL.md) | ship |")
 
 
@@ -805,7 +700,7 @@ def test_interactive_add_fills_only_the_missing_side(
     result = invoke()
 
     assert result.exit_code == 0, result.output
-    assert repo.skills_of("plan") == ["./skills/plan/jira", "./skills/plan/todo"]
+    assert repo.skills == ["./skills/plan/jira", "./skills/plan/todo", "./skills/review/fix-ci"]
     assert mod.documented(repo.readme) == ["./skills/plan/jira", "./skills/plan/todo", "./skills/review/fix-ci"]
     assert repo.git.ran(["claude"]) is claude_runs
     if not claude_runs:
@@ -837,81 +732,29 @@ def test_interactive_decline_fails_without_writing(
     assert tty.closed
 
 
-@pytest.mark.parametrize(
-    ("answers", "code", "review_left"),
-    [([True, True], 0, None), ([True, False], 1, [])],
-    ids=["drop-group", "keep-empty-group"],
-)
-def test_interactive_delete_last_skill_in_group(
-    repo: Repo, monkeypatch: pytest.MonkeyPatch, answers: list[bool], code: int, review_left: list[str] | None
-) -> None:
+def test_interactive_delete(repo: Repo, monkeypatch: pytest.MonkeyPatch) -> None:
     repo.remove("./skills/review/fix-ci")
-    tty = use_tty(monkeypatch, FakeTty(answers))
-
-    result = invoke()
-
-    assert result.exit_code == code, result.output
-    assert repo.skills_of("review") == review_left
-    assert ("/plugin install review@fullchee" in repo.readme) is (review_left is not None)
-    assert "fix-ci" not in repo.readme
-    assert tty.questions[-1] == 'Plugin "review" has no skills left. Drop the plugin entry too?'
-    assert tty.answers == []
-
-
-def test_interactive_never_offers_to_drop_skill_less_plugin(repo: Repo, monkeypatch: pytest.MonkeyPatch) -> None:
-    _hooks_only_plugin(repo)
-    repo.remove("./skills/review/fix-ci")
-    tty = use_tty(monkeypatch, FakeTty([True, True]))
-
-    result = invoke()
-
-    assert result.exit_code == 0, result.output
-    assert not any("hooks" in q for q in tty.questions)
-    assert repo.plugin["plugins"][-1] == HOOKS_PLUGIN
-
-
-def test_interactive_drop_empty_group_is_saved(repo: Repo, monkeypatch: pytest.MonkeyPatch) -> None:
-    data = repo.plugin
-    data["plugins"].append({"name": "ship", "skills": []})
-    repo.set_plugin(data)
-    _add_repro(repo)
-    use_tty(monkeypatch, FakeTty([False, True]))
-
-    invoke()
-
-    assert repo.skills_of("ship") is None
-
-
-@pytest.mark.parametrize(
-    ("new", "asked", "install_added"),
-    [
-        ("./skills/review/todo", [], False),
-        (
-            "./skills/build/todo",
-            [('Description for the new "build" plugin:', "Build skills for Fullchee Zhang")],
-            True,
-        ),
-    ],
-    ids=["existing-group", "new-group"],
-)
-def test_interactive_rename_keeps_blurb(
-    repo: Repo, monkeypatch: pytest.MonkeyPatch, new: str, asked: list[tuple[str, str]], install_added: bool
-) -> None:
-    repo.move("./skills/plan/todo", new)
     tty = use_tty(monkeypatch, FakeTty([True]))
 
     result = invoke()
 
     assert result.exit_code == 0, result.output
-    group = mod.group_of(new)
-    assert repo.skills_of("plan") == ["./skills/plan/jira"]
-    group_skills = repo.skills_of(group)
-    assert group_skills is not None
-    assert new in group_skills
+    assert repo.skills == ["./skills/plan/jira", "./skills/plan/todo"]
+    assert "fix-ci" not in repo.readme
+    assert tty.answers == []
+
+
+@pytest.mark.parametrize("new", ["./skills/review/todo", "./skills/build/todo"], ids=["existing-phase", "new-phase"])
+def test_interactive_rename_keeps_blurb(repo: Repo, monkeypatch: pytest.MonkeyPatch, new: str) -> None:
+    repo.move("./skills/plan/todo", new)
+    use_tty(monkeypatch, FakeTty([True]))
+
+    result = invoke()
+
+    assert result.exit_code == 0, result.output
+    assert repo.skills == sorted(["./skills/plan/jira", "./skills/review/fix-ci", new])
     assert mod.readme_blurb_of(repo.readme, new) == "Jot an idea into a GitHub issue."
     assert mod.readme_row_for(repo.readme, "./skills/plan/todo") == ""
-    assert tty.asked == asked
-    assert (f"/plugin install {group}@fullchee" in repo.readme) is (install_added or group == "review")
     assert not repo.git.ran(["claude"])
 
 
@@ -950,4 +793,4 @@ def test_interactive_rename_when_readme_already_moved(repo: Repo, monkeypatch: p
     assert result.exit_code == 0, result.output
     rows = [r for r in mod.readme_rows(repo.readme) if "/todo/" in r]
     assert rows == ["| [`todo`](./skills/review/todo/SKILL.md) | review | Jot an idea into a GitHub issue. |"]
-    assert repo.skills_of("review") == ["./skills/review/fix-ci", "./skills/review/todo"]
+    assert repo.skills == ["./skills/plan/jira", "./skills/review/fix-ci", "./skills/review/todo"]

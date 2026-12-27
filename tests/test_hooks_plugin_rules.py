@@ -13,7 +13,7 @@ from tests.script_loader import load_script
 if TYPE_CHECKING:
     from pathlib import Path
 
-plugin_rules = load_script("plugins/hooks/scripts/plugin_rules.py")
+plugin_rules = load_script("hooks/scripts/plugin_rules.py")
 STALE_SECONDS = plugin_rules.STALE_SECONDS
 load_rules = plugin_rules.load_rules
 parse_rule = plugin_rules.parse_rule
@@ -26,7 +26,7 @@ ALWAYS = "# Always\n\nAlways body.\n"
 
 @pytest.fixture
 def dirs(tmp_path: Path) -> tuple[Path, Path, Path]:
-    rules, project, shown = tmp_path / "rules", tmp_path / "project", tmp_path / "shown"
+    rules, project, shown = tmp_path / "hooks" / "rules", tmp_path / "project", tmp_path / "shown"
     (rules / "html").mkdir(parents=True)
     project.mkdir()
     (rules / "html" / "scoped.md").write_text(SCOPED)
@@ -155,7 +155,7 @@ def test_main_prints_session_start_context(
     dirs: tuple[Path, Path, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     rules, project, _ = dirs
-    monkeypatch.setenv("CLAUDE_PLUGIN_ROOT", str(rules.parent))
+    monkeypatch.setenv("CLAUDE_PLUGIN_ROOT", str(rules.parent.parent))
     monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(project))
     monkeypatch.setenv("CLAUDE_PLUGIN_DATA", str(project.parent / "data"))
     monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps({"session_id": "s1", "source": "startup"})))
