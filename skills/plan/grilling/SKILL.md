@@ -3,7 +3,7 @@ name: grilling
 description: Align with the user about a plan, decision or idea until you're 95% sure what they want. Use when the user wants to stress-test their thinking, or says "grill" or "interview".
 ---
 
-<!-- Adapted from mattpocock/skills `grilling` (MIT, Copyright (c) 2026 Matt Pocock). Changes: questions go through AskUserQuestion, each carries a guess, and the session stops at 95% confidence, as in Addy Osmani's `interview-me`. It also loads `domain-modeling`, as Matt's `grill-with-docs` does, and reads the existing ADRs. It also asks why the change is needed. -->
+<!-- Adapted from mattpocock/skills `grilling` (MIT, Copyright (c) 2026 Matt Pocock). Changes: questions go through AskUserQuestion, each carries a guess, and the session stops at 95% confidence, as in Addy Osmani's `interview-me`. It also loads `domain-modeling`, as Matt's `grill-with-docs` does, and reads the existing ADRs. It also asks why the change is needed and attacks the premise. -->
 
 Interview the user until you reach a shared understanding, and no further. Map this as a **design tree**: every decision branches into the decisions that hang off it. The goal is to predict what the user wants, not to visit every branch. Ask every question through `AskUserQuestion`, with your guessed answer as the first option.
 
@@ -15,7 +15,8 @@ Before the first question, call the Skill tool for `domain-modeling` and follow 
 
 Before the first question, privately write your one-sentence read of what the user wants and an overall confidence from 0 to 100%. Ground it in the request, the code and the docs. Do not print the numbers.
 
-- **95% or more**: ask nothing. Go straight to **Done** and restate the plan.
+- **Attack the premise first**, however sure you are of what the user wants. Look for evidence in the code, docs and history that the problem is not real, that something already solves it, or that doing nothing or a smaller change is enough. If you find some, make it the first question: state the evidence and offer the smaller option, or dropping the idea, against the original plan. If you find none, say so in one line and move on. Once the user has answered, do not raise it again.
+- **95% or more, and the premise holds**: ask nothing. Go straight to **Done** and restate the plan.
 - **Below 95%**: name what is missing (who, why, success, the binding constraint) and grill only on that.
 - **Why**: if the user, the ticket and the code do not show the problem behind the change, ask it in the first round, however sure you are. Offer 2 or 3 reasons that you guess. The PR description starts with this reason.
 
