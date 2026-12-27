@@ -16,8 +16,6 @@ fi
 
 # `add` installs skills created since the last run; `update` only refreshes installed ones.
 bunx skills add Fullchee/skills --global --skill '*' --agent '*' --yes
-# rex-mobile ships its own jira skill, and a global copy would hide it there.
-bunx skills remove jira --global --yes
 # review-pr's maintained copy, with the scheduled-review scripts, lives in the home plugin.
 bunx skills add WatrHub/home --global --skill review-pr --agent '*' --yes
 bunx skills update --global

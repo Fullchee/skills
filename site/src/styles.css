@@ -10,7 +10,6 @@
   --focus: light-dark(#2f63d0, #7aa5ff);
   --plan: light-dark(#b88a00, #ffd84a);
   --build: light-dark(#2f63d0, #7aa5ff);
-  --verify: light-dark(#0e8f80, #3cc8b4);
   --review: light-dark(#d4501c, #ff8a5c);
   --ship: light-dark(#2f8a3a, #6fcf7c);
   --meta: light-dark(#8a4f9e, #c99be0);
@@ -87,7 +86,7 @@ main { padding: 28px max(4vw, 16px) 80px; max-width: 1240px; width: 100%; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; border-radius: 99px; padding: 3px 10px; background: color-mix(in srgb, var(--c) 18%, var(--bg)); }
 .chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
-.phases { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin: 18px 0; }
+.phases { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin: 18px 0; }
 .phases div { font-size: 13px; font-weight: 700; color: var(--mute); border-top: 5px solid var(--line); padding-top: 6px; }
 .phases div.on { color: var(--ink); border-color: var(--c); }
 .hood { display: flex; flex-direction: column; align-items: center; gap: 14px; }

@@ -18,7 +18,6 @@ Single-context layout (`CONTEXT.md` + `docs/adr/` at root). See `docs/agents/dom
 
 ## Lessons log
 
-- Source `jira-api.sh` from bash (`bash -c 'source …'`), never zsh: its `local path` overwrites zsh's `$path` and so `PATH`.
 - Keep `!skills/build/` in `.gitignore`: the global gitignore's `build/` otherwise hides new skill files.
 - Put each skill's scripts in its own `scripts/` folder (stdlib-only Python or bash) and their tests in root `tests/`, loaded with `tests/script_loader.py`; run `mise run test`.
 - In a new worktree, run `mise exec bun@1.4.5 -- bun install --frozen-lockfile` in `site/` before `mise run test`: bun 1.3 cannot read its `bun.lock` (2026-12-26).

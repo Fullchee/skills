@@ -16,11 +16,6 @@ pre-commit:
         - "scripts/**"
         - "tests/**"
       run: uv run pytest -q
-    node-test:
-      glob:
-        - "skills/**/*.ts"
-        - "tests/**/*.ts"
-      run: node --test "tests/**/*.test.ts"
     site-test:
       glob:
         - "site/**"

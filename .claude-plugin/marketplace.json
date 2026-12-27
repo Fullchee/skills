@@ -8,7 +8,7 @@
     {
       "name": "fz",
       "source": "./",
-      "description": "Skills for each phase (plan, build, verify, review, ship, meta), multi-agent workflows, and hooks for worktrees, rules, mise and PR bodies",
+      "description": "Skills for each phase (plan, build, review, ship, meta), multi-agent workflows, and hooks for worktrees, rules, mise and PR bodies",
       "skills": [
         "./skills/build/codebase-design",
         "./skills/build/diagnosing-bugs",
@@ -24,10 +24,6 @@
         "./skills/meta/writing-for-agents",
         "./skills/plan/domain-modeling",
         "./skills/plan/grilling",
-        "./skills/plan/jira",
-        "./skills/plan/read-devteam-answers",
-        "./skills/plan/repro",
-        "./skills/plan/research-before-asking-devteam",
         "./skills/plan/todo",
         "./skills/plan/triage",
         "./skills/review/address-review",
@@ -41,10 +37,7 @@
         "./skills/ship/close-orca-tab",
         "./skills/ship/create-pr",
         "./skills/ship/merge-pr",
-        "./skills/ship/sync-pr",
-        "./skills/verify/playwright",
-        "./skills/verify/playwright-harness",
-        "./skills/verify/url"
+        "./skills/ship/sync-pr"
       ]
     }
   ]

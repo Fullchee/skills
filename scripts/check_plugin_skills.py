@@ -28,7 +28,7 @@ README_PATH = Path("README.md")
 DEV_TTY = Path("/dev/tty")
 
 # Lifecycle order for README rows; unknown groups sort last.
-PHASE_ORDER = ["plan", "build", "verify", "review", "ship", "meta"]
+PHASE_ORDER = ["plan", "build", "review", "ship", "meta"]
 
 SEPARATOR_LINE = "| --- | --- | --- |"
 BLURB_CELL = 2  # README columns: skill link, group, "What it does"

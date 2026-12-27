@@ -6,10 +6,6 @@ Browse them, with a map of how they connect, at <https://fullchee.github.io/skil
 
 | Skill | Phase | What it does |
 | --- | --- | --- |
-| [`research-before-asking-devteam`](./skills/plan/research-before-asking-devteam/SKILL.md) | plan | Check Jira tickets, epics and Confluence PRDs for an answer, then draft the question in #devteam with that context via Slack CLI. |
-| [`jira`](./skills/plan/jira/SKILL.md) | plan | Create and update Jira tickets. |
-| [`read-devteam-answers`](./skills/plan/read-devteam-answers/SKILL.md) | plan | Read only the new replies to a #devteam thread, update the PRD and Jira, and draft a thread reply. Safe to rerun. |
-| [`repro`](./skills/plan/repro/SKILL.md) | plan | Check whether a Jira bug reproduces on the checked-out commit with a throwaway Playwright spec of its expected behaviour, then post the verdict, screenshots, and spec to the ticket. |
 | [`grilling`](./skills/plan/grilling/SKILL.md) | plan | Matt Pocock's `grilling`, asked through clickable choices with a guessed answer for each question, like `interview-me`. |
 | [`todo`](./skills/plan/todo/SKILL.md) | plan | Jot an idea into a GitHub issue that carries the skills to run when it is picked up. |
 | [`domain-modeling`](./skills/plan/domain-modeling/SKILL.md) | plan | Build and sharpen the domain model: `GLOSSARY.md` terms and ADRs. Copy of `mattpocock/skills`. |
@@ -23,9 +19,6 @@ Browse them, with a map of how they connect, at <https://fullchee.github.io/skil
 | [`codebase-design`](./skills/build/codebase-design/SKILL.md) | build | Shared vocabulary for designing deep modules. Copy of `mattpocock/skills`. |
 | [`improve-codebase-architecture`](./skills/build/improve-codebase-architecture/SKILL.md) | build | Scan for deepening opportunities, report them as HTML, then grill through the chosen one. Copy of `mattpocock/skills`. |
 | [`ui-copy`](./skills/build/ui-copy/SKILL.md) | build | Write or change user-visible strings: titles, labels, errors, empty states and accessibility labels. |
-| [`playwright`](./skills/verify/playwright/SKILL.md) | verify | Generate and run Playwright specs for the current PR's Jira scenarios, capturing screenshots, a trace, and annotated before/after side-by-sides, or a before/after table of DB or API evidence when nothing visible changes (never video). |
-| [`playwright-harness`](./skills/verify/playwright-harness/SKILL.md) | verify | Shared Playwright harness, spec rules and gotchas for the citylitics local stack, read by `playwright` and `repro`. |
-| [`url`](./skills/verify/url/SKILL.md) | verify | Give the localhost:3000 URL where a component, modal or feature is visible, and open it in a browser signed in as a local user. |
 | [`address-review`](./skills/review/address-review/SKILL.md) | review | Triage the review comments of this branch's PR, or of a PR or review link: judge each comment, fix the valid ones, commit and push, reply, and resolve the threads. |
 | [`explain-change`](./skills/review/explain-change/SKILL.md) | review | Answer a question about changed lines and post the answer as an inline comment on this branch's PR. |
 | [`eli5-diff`](./skills/review/eli5-diff/SKILL.md) | review | Explain a diff, branch, or PR like I'm five in an 8-line chat overview, then dig deeper one layer at a time on request. |

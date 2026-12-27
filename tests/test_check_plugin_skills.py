@@ -451,9 +451,9 @@ def test_readme_blurb_of(text: str, path: str, expected: str) -> None:
     ("row", "expected"),
     [
         ("| [`jira`](./skills/plan/jira/SKILL.md) | plan | x |", ("00plan", "jira")),
-        ("| [`u`](./skills/meta/u/SKILL.md) | meta | x |", ("05meta", "u")),
-        ("| [`z`](./skills/zzz/z/SKILL.md) | zzz | x |", ("06zzz", "z")),
-        ("| no link |", ("06", "")),
+        ("| [`u`](./skills/meta/u/SKILL.md) | meta | x |", ("04meta", "u")),
+        ("| [`z`](./skills/zzz/z/SKILL.md) | zzz | x |", ("05zzz", "z")),
+        ("| no link |", ("05", "")),
     ],
 )
 def test_row_sort_key(row: str, expected: tuple[str, str]) -> None:

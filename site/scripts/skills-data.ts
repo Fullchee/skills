@@ -1,6 +1,6 @@
 import { Marked, type Token } from "marked";
 
-export const PHASES = ["plan", "build", "verify", "review", "ship", "meta"] as const;
+export const PHASES = ["plan", "build", "review", "ship", "meta"] as const;
 export type Phase = (typeof PHASES)[number];
 
 export const REPO_URL = "https://github.com/Fullchee/skills";

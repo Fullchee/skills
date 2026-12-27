@@ -26,5 +26,5 @@ tools = { bun = "1.4.5" }
 run = ["bun install --frozen-lockfile", "bun run dev"]
 
 [tasks.test]
-description = "Run the Python, Node and site test suites"
-run = ["uv run pytest -q", "node --test 'tests/**/*.test.ts'", "cd site && bun test"]
+description = "Run the Python and site test suites"
+run = ["uv run pytest -q", "cd site && bun test"]
