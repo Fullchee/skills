@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import IO, TypedDict, cast, override
 from urllib.parse import urlsplit
 
-TEMPLATE = Path(__file__).resolve().parent.parent / "template"
+TEMPLATE = Path(__file__).resolve().parent.parent / "renderer"
 SETTINGS = "artifacts.json"
 WORKER_NAME = re.compile(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
 WORKERS_DEV_URL = re.compile(r"https://[\w.-]+\.workers\.dev")

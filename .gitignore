@@ -222,7 +222,7 @@ __marimo__/
 
 !skills/build/
 
-# Left behind by working on the artifact site template in place.
-skills/ship/artifact/template/node_modules/
-skills/ship/artifact/template/.astro/
-skills/ship/artifact/template/dist/
+# Left behind by working on the artifact renderer in place.
+skills/ship/artifact/renderer/node_modules/
+skills/ship/artifact/renderer/.astro/
+skills/ship/artifact/renderer/dist/
