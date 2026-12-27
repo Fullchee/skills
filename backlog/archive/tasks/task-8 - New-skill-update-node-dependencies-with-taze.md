@@ -4,8 +4,12 @@ title: 'New skill: update node dependencies with taze'
 status: To Do
 assignee: []
 created_date: '2026-12-27T01:48:44Z'
+updated_date: '2026-12-27T02:48:44Z'
+field_updated_at:
+  labels: '2026-12-27T02:48:44.284Z'
+  content: '2026-12-27T02:48:44.284Z'
 labels:
-  - ready-for-agent
+  - wontfix
 dependencies: []
 references:
   - https://github.com/Fullchee/skills/issues/8
@@ -61,3 +65,16 @@ Create a new user-invocable skill that wraps taze to check and apply node depend
 - taze reference: https://github.com/antfu-collective/taze
 - The requester explicitly deferred grilling; the grilling session is therefore part of the implementation work, not a prerequisite of this ticket.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: @claude
+created: 2026-12-27T02:48:44Z
+
+---
+
+Rejected after a grilling session: Renovate already automerges minor and patch updates across the owner's Node repos. A second updater would duplicate its grouping, pinning and release-age rules.
+
+---
+<!-- COMMENTS:END -->
