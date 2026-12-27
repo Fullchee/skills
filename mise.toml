@@ -13,7 +13,7 @@ _.python.venv = { path = ".venv", create = true }
 enter = "uv sync --quiet"
 
 [tasks.update-skills]
-description = "Update the fz plugin and third-party skills, and commit the chezmoi lock file"
+description = "Update third-party skills and commit the chezmoi lock file"
 run = "scripts/update-skills.sh"
 
 [tasks.install-workflows]

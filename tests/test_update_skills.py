@@ -34,7 +34,7 @@ def test_saves_the_lock_only_when_no_third_party_skill_would_be_lost(
     calls.touch()
     stubs = {
         scripts / "install-workflows.sh": "",
-        bin_dir / "claude": "",
+        bin_dir / "claude": f'echo "claude $*" >>"{calls}"',
         bin_dir / "bunx": "",
         bin_dir / "git": "",
         bin_dir / "chezmoi": f'if [[ $1 == source-path ]]; then echo "{source}"; else echo "$*" >>"{calls}"; fi',
@@ -51,3 +51,4 @@ def test_saves_the_lock_only_when_no_third_party_skill_would_be_lost(
     )
 
     assert ("add" in calls.read_text()) == saved
+    assert "claude" not in calls.read_text(), "`claude plugin update` fires SessionEnd, which runs this script again"
