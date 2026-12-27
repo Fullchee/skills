@@ -38,7 +38,8 @@
         "./skills/ship/close-orca-tab",
         "./skills/ship/create-pr",
         "./skills/ship/merge-pr",
-        "./skills/ship/sync-pr"
+        "./skills/ship/sync-pr",
+        "./skills/ship/update-dependencies"
       ]
     }
   ]

@@ -32,6 +32,7 @@ Browse them, with a map of how they connect, at <https://fullchee.github.io/skil
 | [`sync-pr`](./skills/ship/sync-pr/SKILL.md) | ship | Ensure a `.plans/` file exists for the branch, then create/update the PR description. |
 | [`create-pr`](./skills/ship/create-pr/SKILL.md) | ship | Open or update a PR from the branch: fill the repo's PR template (or a default), link the GitHub issue, and publish it with `scripts/pr_body.py`. |
 | [`merge-pr`](./skills/ship/merge-pr/SKILL.md) | ship | Wait for CI, update a branch that falls behind its base, then squash-merge each PR and report why any stopped. |
+| [`update-dependencies`](./skills/ship/update-dependencies/SKILL.md) | ship | Land the Renovate updates that automerge leaves behind: fix each major or stuck PR, rate and test its merge risk, then merge it or say what blocks it. |
 | [`update-skill`](./skills/meta/update-skill/SKILL.md) | meta | Apply a described change to a skill: `/update-skill <skill_name> <change>`. Turns review lessons into `review-pr` rules and mirrors them into write-time rules. |
 | [`writing-for-agents`](./skills/meta/writing-for-agents/SKILL.md) | meta | Style guide for skills, `AGENTS.md` and `CLAUDE.md`. Copy of `mattpocock/skills`. |
 | [`retro`](./skills/meta/retro/SKILL.md) | meta | Retrospective on a coding session: suggest changes to the agent's environment. Copy of `mattpocock/skills`. |
