@@ -7,7 +7,8 @@ paths: "**"
 Apply to every file.
 
 ## Coverage
-- Require 100% test coverage of added and changed lines. Flag any new branch, function or component that no test runs (`pytest --cov` or `vitest --coverage` shows it). Fix by adding the smallest test, preferably a new case in an existing parametrized test.
+- Flag an added or changed behaviour, or a fixed bug, that no test would catch if it broke. Fix by adding the smallest test, preferably a new case in an existing parametrized test.
+- Never flag missing tests for logging, wiring, trivial code or branches the types rule out, and never ask for a test only to raise coverage.
 
 ## Comments (Strictly Enforced)
 - Write code that reads like a sentence. Flag a comment that restates the check or outcome of the lines below it (`# only members own a list, so others are denied` above a guard that raises `PermissionDenied`). Fix by renaming the function, variable or error message (`member_team_id` → `team_id_if_member`), then delete the comment.
