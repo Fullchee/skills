@@ -57,7 +57,7 @@ Or drop any `skills/<group>/<skill>/` folder into your agent's skills directory.
 Commands carry the plugin's name, such as `/fz:grilling`. `review-my-prs` and `skill-evals` also need their helper scripts, which install from a checkout of this repo:
 
 ```bash
-mise run install-workflows   # copies the committed workflows/ into ~/.claude/workflows
+mise run install-workflows   # copies workflows/scripts/ into ~/.claude/workflows/scripts
 ```
 
 The `SessionEnd` hook in this repo runs it again through `mise run update-skills`.

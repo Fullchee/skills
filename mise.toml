@@ -19,7 +19,7 @@ description = "Update third-party skills and commit the chezmoi lock file"
 run = "scripts/update-skills.sh"
 
 [tasks.install-workflows]
-description = "Install the committed workflows into ~/.claude/workflows"
+description = "Install the workflows' helper scripts into ~/.claude/workflows/scripts"
 run = "scripts/install-workflows.sh"
 
 [tasks.dev]
