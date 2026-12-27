@@ -25,13 +25,13 @@ osascript -e 'quit app "Hex"'
 
 `$ARGUMENTS` reads `replace <misheard> with <term>`. `replace work tree with worktree` gives the rule `work tree -> worktree`: Hex types `worktree` when it hears "work tree". Join several rules with `and`: `replace claw.md with CLAUDE.md and agents.md with AGENTS.md`.
 
-Pass `$ARGUMENTS` through unchanged, as one quoted argument:
+`$SKILL_DIR` is this skill's base directory. Pass `$ARGUMENTS` through unchanged, as one quoted argument:
 
 ```bash
 src="$(chezmoi source-path)"
 vocab="$src/private_Library/private_Application Support/hex/vocabulary.json"
 live="$HOME/Library/Application Support/hex/settings.json"
-python3 ~/.agents/skills/hex-vocabulary/scripts/add_vocabulary.py "$vocab" "$ARGUMENTS"
+python3 $SKILL_DIR/scripts/add_vocabulary.py "$vocab" "$ARGUMENTS"
 python3 "$src/tools/hex_vocabulary.py" pull "$vocab" "$live"
 ```
 
