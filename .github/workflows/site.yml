@@ -3,7 +3,7 @@ name: Site
 on:
   push:
     branches: [main]
-    paths: ["skills/**", "site/**", ".github/workflows/site.yml"]
+    paths: ["skills/**", "site/**", "docs/artifacts/**", ".github/workflows/site.yml"]
   workflow_dispatch:
 
 permissions:
@@ -27,6 +27,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun test
       - run: bun run build
+      - run: python3 ../skills/ship/artifact/scripts/artifact.py build --out dist --base /skills
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site/dist

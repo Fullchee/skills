@@ -14,7 +14,7 @@ import {
 const COLORS = ["var(--series-1)", "var(--series-2)", "var(--series-3)", "var(--series-4)"] as const;
 const AXIS = { stroke: "var(--line)", tick: { fill: "var(--muted)", fontSize: 13 }, tickLine: false };
 
-interface ChartProps {
+export interface ChartProps {
   label: string;
   data: Record<string, string | number>[];
   x: string;
@@ -22,7 +22,7 @@ interface ChartProps {
   kind?: "line" | "bar";
 }
 
-export default function Chart({ label, data, x, series, kind = "line" }: ChartProps) {
+export default function ChartIsland({ label, data, x, series, kind = "line" }: ChartProps) {
   const Plot = kind === "bar" ? BarChart : LineChart;
   return (
     <figure className="not-prose my-8">

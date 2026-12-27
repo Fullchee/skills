@@ -1,6 +1,5 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "artifacts",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   // Cloudflare Access guards only the main URL, so preview URLs would skip the login.

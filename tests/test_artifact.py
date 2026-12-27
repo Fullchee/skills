@@ -1,4 +1,4 @@
-import json
+import subprocess
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import TYPE_CHECKING, override
@@ -13,119 +13,169 @@ if TYPE_CHECKING:
 
 artifact = load_script("skills/ship/artifact/scripts/artifact.py")
 
-LIVE_URL = "https://demo.someone.workers.dev"
+
+def git(folder: Path, *args: str) -> None:
+    identity = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "core.hooksPath=/dev/null"]
+    subprocess.run(["git", *identity, *args], cwd=folder, check=True, capture_output=True)
 
 
-class Site:
-    """A site on disk, with bun, wrangler and the login check faked."""
+class FakeHosts:
+    """A git repo on disk, with GitHub, Cloudflare and the site build faked."""
 
-    def __init__(self, folder: Path) -> None:
-        self.folder = folder
-        self.is_deployed = False
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        self.visibility = "private"
         self.has_login = True
+        self.has_pages_site = False
+        self.deployed: list[Path | None] = []
 
-    def configure(self, visibility: str, url: str | None) -> None:
-        self.folder.mkdir(exist_ok=True)
-        (self.folder / "artifacts.json").write_text(json.dumps({"visibility": visibility, "url": url}))
-        artifact.save_pointer(self.folder)
-
-    def add_page(self, path: str) -> None:
-        page = self.folder / path
+    def add_page(self, name: str = "sleep.mdx") -> None:
+        page = self.root / "docs/artifacts" / name
         page.parent.mkdir(parents=True, exist_ok=True)
         page.write_text("# Hello\n")
 
-    def deploy(self, _folder: Path) -> str:
-        self.is_deployed = True
-        return f"Deployed demo triggers\n  {LIVE_URL}\n"
+    def gh_api(self, _owner: str, *args: str) -> subprocess.CompletedProcess[str]:
+        if args[-1] == ".visibility":
+            is_known = self.visibility != "unknown"
+            return subprocess.CompletedProcess(args, 0 if is_known else 1, f"{self.visibility}\n", "Not Found")
+        is_found = "POST" in args or self.has_pages_site
+        return subprocess.CompletedProcess(args, 0 if is_found else 1, "", "")
+
+    def deploy(self, _repo: object, *, pages: Path | None) -> None:
+        self.deployed.append(pages)
 
 
 @pytest.fixture
-def site(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Site:
-    fake = Site(tmp_path / "site")
-    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
-    monkeypatch.setattr(artifact, "run", lambda _cmd, *, cwd: None)
+def hosts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FakeHosts:
+    root = tmp_path / "checkout"
+    root.mkdir()
+    git(root, "init", "--quiet", "--initial-branch=main")
+    git(root, "remote", "add", "origin", "git@github.com:Someone/My.Notes.git")
+    fake = FakeHosts(root.resolve())
+    monkeypatch.chdir(root)
+    monkeypatch.setattr(artifact, "gh_api", fake.gh_api)
     monkeypatch.setattr(artifact, "deploy", fake.deploy)
+    monkeypatch.setattr(artifact, "require_latest_main", lambda _repo: None)
     monkeypatch.setattr(artifact, "asks_for_login", lambda _url: fake.has_login)
     return fake
 
 
-def test_setup_creates_a_private_site_that_where_finds(site: Site, capsys: pytest.CaptureFixture[str]) -> None:
-    assert artifact.main(["setup", str(site.folder), "--name", "my-pages"]) == 0
+@pytest.mark.parametrize(
+    ("visibility", "expected"),
+    [
+        ("public", "HOST=github-pages\nURL=https://someone.github.io/My.Notes/a/\n"),
+        ("private", "HOST=cloudflare\nURL=https://my-notes-artifacts.fullchee.workers.dev/a/\n"),
+        ("internal", "HOST=cloudflare\nURL=https://my-notes-artifacts.fullchee.workers.dev/a/\n"),
+    ],
+)
+def test_visibility_picks_the_host(
+    hosts: FakeHosts, capsys: pytest.CaptureFixture[str], visibility: str, expected: str
+) -> None:
+    hosts.visibility = visibility
+
     assert artifact.main(["where"]) == 0
-
-    assert f"SITE={site.folder}\nVISIBILITY=private\nURL=not deployed yet\n" in capsys.readouterr().out
-    assert '"name": "my-pages"' in (site.folder / "wrangler.jsonc").read_text()
-    assert "node_modules/" in (site.folder / ".gitignore").read_text()
+    assert capsys.readouterr().out.endswith(expected)
 
 
-@pytest.mark.parametrize(
-    ("name", "existing_file", "error"),
-    [
-        pytest.param("My Pages", None, "is not a Worker name", id="bad worker name"),
-        pytest.param("my-pages", "notes.txt", "is not empty", id="folder already in use"),
-    ],
-)
-def test_setup_refuses(
-    site: Site, capsys: pytest.CaptureFixture[str], name: str, existing_file: str | None, error: str
-) -> None:
-    if existing_file:
-        site.add_page(existing_file)
+def test_repo_without_a_github_remote_is_private(hosts: FakeHosts, capsys: pytest.CaptureFixture[str]) -> None:
+    git(hosts.root, "remote", "remove", "origin")
 
-    assert artifact.main(["setup", str(site.folder), "--name", name]) == 1
-    assert error in capsys.readouterr().err
+    assert artifact.main(["where"]) == 0
+    assert "HOST=cloudflare\nURL=https://checkout-artifacts." in capsys.readouterr().out
 
 
-def test_first_publish_saves_the_url(site: Site, capsys: pytest.CaptureFixture[str]) -> None:
-    site.configure("private", None)
+def test_unknown_visibility_publishes_nothing(hosts: FakeHosts, capsys: pytest.CaptureFixture[str]) -> None:
+    hosts.visibility = "unknown"
+    hosts.add_page()
 
-    assert artifact.main(["publish"]) == 0
-    assert capsys.readouterr().out == f"URL={LIVE_URL}/\n"
-    assert artifact.read_settings(site.folder)["url"] == LIVE_URL
+    assert artifact.main(["publish", "sleep"]) == 1
+    assert "Could not read the visibility" in capsys.readouterr().err
+    assert hosts.deployed == []
 
 
-@pytest.mark.parametrize("page", ["src/pages/a/sleep.mdx", "public/a/sleep.html"])
-def test_publish_prints_the_page_url(site: Site, capsys: pytest.CaptureFixture[str], page: str) -> None:
-    site.configure("private", LIVE_URL)
-    site.add_page(page)
+@pytest.mark.parametrize("page", ["sleep.mdx", "sleep.html"])
+def test_private_publish_uploads_the_pages(hosts: FakeHosts, capsys: pytest.CaptureFixture[str], page: str) -> None:
+    hosts.add_page(page)
 
     assert artifact.main(["publish", "sleep"]) == 0
-    assert capsys.readouterr().out == f"URL={LIVE_URL}/a/sleep\n"
+    assert hosts.deployed == [hosts.root / "docs/artifacts"]
+    assert capsys.readouterr().out == "URL=https://my-notes-artifacts.fullchee.workers.dev/a/sleep\n"
 
 
-@pytest.mark.parametrize(
-    ("url", "slug", "error"),
-    [
-        pytest.param(LIVE_URL, "sleep", "does not ask for a login", id="login is off"),
-        pytest.param(None, "sleep", "was never deployed", id="first deploy would expose the page"),
-        pytest.param(LIVE_URL, "slep", "No page 'slep'", id="misspelled page"),
-    ],
-)
-def test_private_publish_deploys_nothing(
-    site: Site, capsys: pytest.CaptureFixture[str], url: str | None, slug: str, error: str
+def test_private_publish_without_a_login_uploads_only_an_empty_site(
+    hosts: FakeHosts, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    site.configure("private", url)
-    site.add_page("src/pages/a/sleep.mdx")
-    site.has_login = False
+    hosts.add_page()
+    hosts.has_login = False
 
-    assert artifact.main(["publish", slug]) == 1
-    assert error in capsys.readouterr().err
-    assert not site.is_deployed
+    assert artifact.main(["publish", "sleep"]) == 1
+    assert hosts.deployed == [None]
+    assert "does not ask for a login yet" in capsys.readouterr().err
 
 
-def test_public_publish_needs_no_login(site: Site) -> None:
-    site.configure("public", LIVE_URL)
-    site.add_page("src/pages/a/sleep.mdx")
-    site.has_login = False
+def test_misspelled_page_publishes_nothing(hosts: FakeHosts, capsys: pytest.CaptureFixture[str]) -> None:
+    hosts.add_page()
+
+    assert artifact.main(["publish", "slep"]) == 1
+    assert "No page 'slep'" in capsys.readouterr().err
+    assert hosts.deployed == []
+
+
+def test_first_public_publish_adds_the_workflow_once(hosts: FakeHosts, capsys: pytest.CaptureFixture[str]) -> None:
+    hosts.visibility = "public"
+    hosts.add_page()
 
     assert artifact.main(["publish", "sleep"]) == 0
-    assert site.is_deployed
+    assert "CREATED=.github/workflows/artifacts.yml\n" in capsys.readouterr().out
+    hosts.has_pages_site = True
+    assert artifact.main(["publish", "sleep"]) == 0
+    assert capsys.readouterr().out == "URL=https://someone.github.io/My.Notes/a/sleep\n"
+    assert hosts.deployed == []
 
 
-def test_use_refuses_a_folder_that_is_not_a_site(
-    site: Site, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+def test_public_publish_keeps_an_existing_pages_site(hosts: FakeHosts, capsys: pytest.CaptureFixture[str]) -> None:
+    hosts.visibility = "public"
+    hosts.has_pages_site = True
+    hosts.add_page()
+
+    assert artifact.main(["publish", "sleep"]) == 1
+    assert "already has a GitHub Pages site" in capsys.readouterr().err
+    assert not (hosts.root / ".github").exists()
+
+
+def test_checkout_missing_newer_pages_is_refused(tmp_path: Path) -> None:
+    upstream, clone = tmp_path / "upstream", tmp_path / "clone"
+    upstream.mkdir()
+    git(upstream, "init", "--quiet", "--initial-branch=main")
+    git(upstream, "commit", "--quiet", "--allow-empty", "-m", "start")
+    git(tmp_path, "clone", "--quiet", str(upstream), str(clone))
+    repo = artifact.Repo(clone, "notes", "Someone", is_public=False)
+    artifact.require_latest_main(repo)
+
+    (upstream / "docs/artifacts").mkdir(parents=True)
+    (upstream / "docs/artifacts/new.mdx").write_text("# New\n")
+    git(upstream, "add", ".")
+    git(upstream, "commit", "--quiet", "-m", "add a page")
+
+    with pytest.raises(artifact.ArtifactError, match="missing pages"):
+        artifact.require_latest_main(repo)
+
+
+def test_build_keeps_the_home_page_of_an_existing_site(
+    hosts: FakeHosts, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    assert artifact.main(["use", str(tmp_path)]) == 1
-    assert "is not an artifacts site" in capsys.readouterr().err
+    dist, out = tmp_path / "dist", tmp_path / "out"
+    (dist / "a").mkdir(parents=True)
+    (dist / "index.html").write_text("artifacts")
+    (dist / "a/sleep.html").write_text("sleep")
+    out.mkdir()
+    (out / "index.html").write_text("skill map")
+    monkeypatch.setattr(artifact, "prepare_site", lambda _key, _pages: tmp_path)
+    monkeypatch.setattr(artifact, "build_site", lambda _site, *, base: dist)
+
+    assert artifact.main(["build", "--out", str(out)]) == 0
+    assert (out / "index.html").read_text() == "skill map"
+    assert (out / "a/sleep.html").read_text() == "sleep"
 
 
 @pytest.fixture

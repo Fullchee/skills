@@ -1,8 +1,9 @@
 ---
+import type { Frontmatter } from "../artifacts.ts";
 import Base from "./Base.astro";
 
 interface Props {
-  frontmatter: { title: string; description?: string; date?: string };
+  frontmatter: Frontmatter;
 }
 
 const { title, description, date } = Astro.props.frontmatter;

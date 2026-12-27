@@ -1,0 +1,16 @@
+---
+import { artifacts } from "../../artifacts.ts";
+import Callout from "../../components/Callout.astro";
+import Chart from "../../components/Chart.astro";
+import Artifact from "../../layouts/Artifact.astro";
+
+export function getStaticPaths() {
+  return artifacts.map((artifact) => ({ params: { slug: artifact.slug }, props: artifact }));
+}
+
+const { Content, frontmatter } = Astro.props;
+---
+
+<Artifact frontmatter={frontmatter}>
+  <Content components={{ Callout, Chart }} />
+</Artifact>
