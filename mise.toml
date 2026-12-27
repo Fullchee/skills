@@ -3,6 +3,8 @@ experimental = true
 
 [tools]
 uv = "latest"
+# bun 1.3 cannot read site/bun.lock.
+bun = "1.4.5"
 
 [env]
 _.python.venv = { path = ".venv", create = true }
@@ -21,8 +23,6 @@ run = "scripts/install-workflows.sh"
 [tasks.dev]
 description = "Start the skills site locally; edits to site/ and skills/ show up without a refresh"
 dir = "site"
-# bun 1.3 cannot read site/bun.lock.
-tools = { bun = "1.4.5" }
 run = ["bun install --frozen-lockfile", "bun run dev"]
 
 [tasks.test]

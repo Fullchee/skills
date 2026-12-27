@@ -63,4 +63,4 @@ The `SessionEnd` hook in this repo runs it again through `mise run update-skills
 
 ## Change a skill
 
-Run `brew install lefthook`, then `lefthook install`. The pre-commit hook keeps the table above and the plugin's skill list in sync. [docs/contributing.md](docs/contributing.md) covers what it asks and how to run it by hand.
+Run `scripts/setup.sh` once per clone or worktree: it installs the tools, dependencies and git hooks. The pre-commit hook keeps the table above and the plugin's skill list in sync. [docs/contributing.md](docs/contributing.md) covers what it asks and how to run it by hand.

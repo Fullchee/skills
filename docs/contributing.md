@@ -1,11 +1,12 @@
 # Contributing
 
-Install the [lefthook](https://github.com/evilmartians/lefthook) pre-commit hook. It keeps `.claude-plugin/marketplace.json` and the README table listing every skill (any directory with a `SKILL.md`).
+Run the setup script once per clone or worktree. It installs missing tools with Homebrew, the Python and site dependencies, and the [lefthook](https://github.com/evilmartians/lefthook) pre-commit hook.
 
 ```bash
-brew install lefthook   # or: mise use -g lefthook
-lefthook install        # writes .git/hooks/pre-commit
+scripts/setup.sh
 ```
+
+The hook keeps `.claude-plugin/marketplace.json` and the README table listing every skill (any directory with a `SKILL.md`).
 
 The hook runs `scripts/check_plugin_skills.py` whenever a skill, `marketplace.json`, or the README is staged. On drift it prompts you in the terminal — add the skill, drop the stale entry, confirm a move — then rewrites both files and stages them into the commit you were already making.
 
