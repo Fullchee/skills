@@ -1,30 +1,14 @@
-import json
 import subprocess
 from pathlib import Path
 from typing import TypedDict, cast
 
 import pytest
 
+from tests.workflow_harness import run_script
+
 SCRIPT = Path(__file__).parent.parent / "workflows" / "deepen-modules.js"
 
 DEFAULT_ARGS: dict[str, object] = {"issue": 1, "maxRounds": 2}
-
-# Replays canned agent answers by the longest matching label prefix, then prints the workflow's return value.
-HARNESS = """
-const answers = __ANSWERS__;
-const calls = [];
-const agent = async (prompt, { label }) => {
-  calls.push({ label, prompt });
-  const key = Object.keys(answers).sort((a, b) => b.length - a.length).find((k) => label.startsWith(k));
-  return answers[key];
-};
-const phase = () => {};
-const log = () => {};
-const args = __ARGS__;
-(async () => {
-__BODY__
-})().then((report) => console.log(JSON.stringify({ report, calls })));
-"""
 
 
 class Call(TypedDict):
@@ -51,18 +35,7 @@ class Run(TypedDict):
 
 
 def run_workflow(tmp_path: Path, answers: dict[str, object], args: dict[str, object]) -> Run:
-    body = SCRIPT.read_text().replace("export const meta", "const meta", 1)
-    harness = tmp_path / "harness.js"
-    harness.write_text(
-        HARNESS.replace("__ANSWERS__", json.dumps(answers))
-        .replace("__ARGS__", json.dumps(args))
-        .replace("__BODY__", body)
-    )
-
-    result = subprocess.run(["node", harness], capture_output=True, text=True, check=False)
-
-    assert result.returncode == 0, result.stderr
-    return cast("Run", json.loads(result.stdout))
+    return cast("Run", run_script(SCRIPT, tmp_path, answers, args))
 
 
 def calls_to(run: Run, label: str) -> list[Call]:
