@@ -18,6 +18,13 @@ run = "scripts/update-skills.sh"
 description = "Install the committed workflows into ~/.claude/workflows"
 run = "scripts/install-workflows.sh"
 
+[tasks.dev]
+description = "Start the skills site locally with Vite"
+dir = "site"
+# bun 1.3 cannot read site/bun.lock.
+tools = { bun = "1.4.5" }
+run = ["bun install --frozen-lockfile", "bun run dev"]
+
 [tasks.test]
 description = "Run the Python, Node and site test suites"
 run = ["uv run pytest -q", "node --test 'tests/**/*.test.ts'", "cd site && bun test"]
