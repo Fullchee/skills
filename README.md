@@ -64,3 +64,7 @@ The `SessionEnd` hook in this repo runs it again through `mise run update-skills
 ## Change a skill
 
 Run `scripts/setup.sh` once per clone or worktree: it installs the tools, dependencies and git hooks. The pre-commit hook keeps the table above and the plugin's skill list in sync. [docs/contributing.md](docs/contributing.md) covers what it asks and how to run it by hand.
+
+## Tasks
+
+Open work lives in `backlog/tasks/`. Run `mise exec -- backlog browser` to see the board. Commands: [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md).

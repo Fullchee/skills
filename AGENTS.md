@@ -8,7 +8,7 @@ When you add a dependency or tool to this repo, update [scripts/setup.sh](script
 
 ### Issue tracker
 
-Issues live in GitHub Issues (Fullchee/skills). See `docs/agents/issue-tracker.md`.
+Backlog.md tasks in `backlog/`, through `mise exec -- backlog`. Read `docs/agents/issue-tracker.md` before you create, claim or close a task.
 
 ### Triage labels
 
