@@ -1,3 +1,5 @@
+import fcntl
+import json
 import os
 import re
 import shutil
@@ -365,6 +367,77 @@ def test_opted_in_session_start_prunes(
     prune_worktrees.main()
 
     assert not worktree.exists()
+    output = json.loads(capsys.readouterr().out)["hookSpecificOutput"]
+    assert output["hookEventName"] == "SessionStart"
+    assert "b22-opted-in" in output["additionalContext"]
+
+
+@pytest.fixture
+def prune_runs(repo: Repo, monkeypatch: pytest.MonkeyPatch) -> list[Path]:
+    """Opt the repo in and record where each prune runs instead of pruning."""
+    runs: list[Path] = []
+    monkeypatch.chdir(repo.checkout)
+    monkeypatch.setenv(prune_worktrees.OPT_IN_ENV, "1")
+    monkeypatch.setattr(prune_worktrees, "prune", runs.append)
+    return runs
+
+
+def test_prunes_once_a_day_for_every_worktree_of_a_repo(
+    repo: Repo, prune_runs: list[Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    linked = repo.start_worktree("b23-linked")
+
+    prune_worktrees.main()
+    monkeypatch.chdir(linked)
+    prune_worktrees.main()
+    assert prune_runs == [repo.checkout]
+
+    (repo.checkout / ".git" / "prune-worktrees.stamp").write_text(str(time.time() - 25 * 3600))
+    prune_worktrees.main()
+    prune_worktrees.main()
+    assert prune_runs == [repo.checkout, linked]
+
+
+def test_a_prune_that_did_not_finish_runs_again(
+    repo: Repo, prune_runs: list[Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def fail(_: Path) -> None:
+        print("pruned: b24-done")
+        raise FileNotFoundError
+
+    with monkeypatch.context() as patch:
+        patch.setattr(prune_worktrees, "prune", fail)
+        with pytest.raises(FileNotFoundError):
+            prune_worktrees.main()
+    assert "pruned: b24-done" in capsys.readouterr().out
+
+    prune_worktrees.main()
+    assert prune_runs == [repo.checkout]
+
+
+def test_skips_while_another_session_prunes(repo: Repo, prune_runs: list[Path]) -> None:
+    with (repo.checkout / ".git" / "prune-worktrees.stamp").open("a+") as stamp:
+        fcntl.flock(stamp, fcntl.LOCK_EX)
+        prune_worktrees.main()
+    assert prune_runs == []
+
+
+def test_work_started_during_the_prune_keeps_the_worktree(
+    repo: Repo, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    worktree = repo.start_worktree("b25-live")
+    repo.squash_merge("b25-live")
+    real_check = prune_worktrees.Pruner.is_worktree_old_enough
+
+    def edited_meanwhile(self: prune_worktrees.Pruner, path: str) -> bool:
+        (worktree / "notes.txt").write_text("wip")
+        return bool(real_check(self, path))
+
+    monkeypatch.setattr(prune_worktrees.Pruner, "is_worktree_old_enough", edited_meanwhile)
+
+    prune(repo, capsys)
+
+    assert worktree.exists()
 
 
 # Reports abandoned branches

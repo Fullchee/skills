@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
 """Remove merged worktrees and branches, then list unmerged branches that look abandoned.
 
-Merged means in the default branch, or at the head of a merged PR. The plugin's `SessionStart` hook runs this on
-startup. It deletes worktrees and branches, so it does nothing unless the repo opts in with
-`"env": {"PRUNE_WORKTREES": "1"}` in `.claude/settings.json`. What it prints lands in Claude's context.
+Merged means in the default branch, or at the head of a merged PR. The plugin's async `SessionStart` hook runs this on
+startup, and it prunes at most once a day per repo. It deletes worktrees and branches, so it does nothing unless the
+repo opts in with `"env": {"PRUNE_WORKTREES": "1"}` in `.claude/settings.json`. Claude sees its report on the next turn.
 """
 
+import fcntl
+import io
+import json
 import os
 import subprocess
 import sys
 import tempfile
 import time
+from contextlib import redirect_stdout
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -33,7 +37,36 @@ class Worktree:
 def main() -> None:
     if os.environ.get(OPT_IN_ENV) != "1":
         return
-    prune(Path.cwd())
+    cwd = Path.cwd()
+    common_dir = _git(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    if common_dir.returncode != 0:
+        return
+    with (Path(common_dir.stdout.strip()) / "prune-worktrees.stamp").open("a+") as stamp:
+        try:
+            fcntl.flock(stamp, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return
+        stamp.seek(0)
+        last = stamp.read()
+        if last and time.time() - float(last) < DAY_SECONDS:
+            return
+        _prune_and_report(cwd)
+        # `claude -p` kills an async hook when it exits, so only a finished prune counts as the day's run.
+        stamp.truncate(0)
+        stamp.write(str(time.time()))
+
+
+def _prune_and_report(cwd: Path) -> None:
+    printed = io.StringIO()
+    try:
+        with redirect_stdout(printed):
+            prune(cwd)
+    finally:
+        # A prune that fails partway has already deleted what it printed.
+        if report := printed.getvalue().strip():
+            context = f"prune-worktrees report for the repo of {cwd}:\n{report}"
+            # An async hook's output reaches Claude only as JSON.
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context}}))
 
 
 def prune(cwd: Path, *, min_age_days: int = MIN_AGE_DAYS, idle_days: int = IDLE_DAYS) -> None:
@@ -112,7 +145,7 @@ class Pruner:
             return False
         if self.git("worktree", "lock", "--reason", LOCK_REASON, str(self.top)).returncode == 0:
             return True
-        # A run killed by the hook timeout skips its unlock, so a lock with this reason is a leftover to reclaim.
+        # A killed run skips its unlock, so a lock with this reason is a leftover to reclaim.
         git_dir = Path(self.git("rev-parse", "--absolute-git-dir").stdout.strip())
         try:
             return (git_dir / "locked").read_text().rstrip("\n") == LOCK_REASON
@@ -142,11 +175,13 @@ class Pruner:
                 continue
             # A merged PR whose head is the worktree's HEAD proves the branch holds no new work, so it skips the
             # age guard.
-            if (worktree.branch, worktree.head) in merged_heads or (
+            finished = (worktree.branch, worktree.head) in merged_heads or (
                 self.is_integrated(worktree.branch)
                 and self.is_old_enough(worktree.branch)
                 and self.is_worktree_old_enough(worktree.path)
-            ):
+            )
+            # A live session can edit, commit, switch branches or lock the worktree while the prune runs, so look again.
+            if finished and worktree in self.linked_worktrees() and not self.has_uncommitted_changes(worktree.path):
                 self.remove_worktree(worktree)
 
     def prune_branches(self) -> None:
@@ -209,8 +244,8 @@ class Pruner:
         status = self.git("status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none", cwd=path)
         return status.returncode != 0 or bool(status.stdout.strip())
 
-    # Deleting node_modules takes seconds per worktree, longer than the hook timeout allows for a backlog, so the
-    # delete runs detached.
+    # Deleting node_modules takes seconds per worktree, so the delete runs detached: a backlog of them never delays
+    # the unlock of the session's own worktree.
     def remove_worktree(self, worktree: Worktree) -> None:
         path = Path(worktree.path)
         try:
