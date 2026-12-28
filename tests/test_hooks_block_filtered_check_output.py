@@ -46,6 +46,10 @@ def hook_exit_code(command: str) -> int:
         "make test-backend 2>&1 | grep FAILED",
         "uv run --locked pytest -q | tail",
         "pytest | grep FAIL",
+        "time pytest | tail",
+        "cd /x\npytest | tail",
+        "bash scripts/check.sh | tail",
+        "bash -x scripts/check.sh | tail",
     ],
 )
 def test_refuses_filtered_check(command: str) -> None:
@@ -63,6 +67,7 @@ def test_refuses_filtered_check(command: str) -> None:
         "mise run check",
         "make check",
         "make help | grep check",
+        "grep -n foo scripts/check.sh | head",
     ],
 )
 def test_allows(command: str) -> None:
