@@ -45,4 +45,6 @@ If the launch fails, say so, print the doc path and stop. If the reply is lost, 
 
 ### 4. Hand back
 
+If a `/goal` is active in this session, its Stop hook restarts you each time you end a turn, although the new chat now owns the work. Give the reply below, then call `AskUserQuestion` in the same turn: ask the user to press Esc and run `/goal clear`, and include the `/goal` line to paste in the new chat if they want to keep the goal.
+
 Reply with the absolute path on the first line. Then give the agent handle from `outcome.handle` and the model, and say the new Claude chat is running in Orca's chat UI in bypass permissions mode.
