@@ -37,14 +37,14 @@ Practices for any new personal project, whatever its stack. Harvested from portf
 
 - **Lefthook for every hook**: manage hooks with lefthook so one file lists them all. Tools: lefthook (all stacks, proven in portfolio, prices, skills, pomodoro, cronbar, orca-open-pr). Setup: `"prepare": "lefthook install"` in `package.json`.
 - **Time budget**: keep pre-commit under 3 seconds. Run slower checks in pre-push or CI. Setup: format, secrets scan and typecheck in pre-commit. Lint, Fallow and tests in pre-push on `{push_files}` only.
-- **Block commits and pushes to main**: a pre-commit script refuses commits on `main` and a pre-push script refuses pushes to `refs/heads/main`. Use `scripts:`, not `commands:`, since lefthook skips commands when no files match. Tools: `no-commit-to-main.sh` and `no-push-to-main.sh` (all stacks, proven in cronbar at `cronbar/.lefthook/`).
+- **Block commits and pushes to main**: a pre-commit script refuses commits on `main` and a pre-push script refuses pushes to `refs/heads/main`. Use `scripts:`, not `commands:`, since lefthook skips commands when no files match. Tools: `no-commit-to-main.sh` and `no-push-to-main.sh` (all stacks, proven in android-webpage-wrapper at `android-webpage-wrapper/.lefthook/`).
 - **Lint commit messages**: run commitlint in the `commit-msg` hook. Lefthook ignores unknown hook names, so a misspelled hook never runs. Source: `portfolio/AGENTS.md`. Tools: commitlint with `@commitlint/config-conventional` (proven in portfolio at `portfolio/commitlint.config.mjs`, prices). Setup: `commit-msg: commands: commitlint: run: bunx commitlint --edit {1}`.
 - **Reinstall when the lock changes**: `post-checkout`, `post-merge` and `post-rewrite` hooks reinstall packages when the lockfile hash changes, since parallel sessions add dependencies. Tools: `install-if-lock-changed.sh` (bun, proven in portfolio, prices). Setup: store the lock hash in `node_modules/.installed-bun-lock-hash`.
 - **Skip the install for docs-only worktrees**: create them with `LEFTHOOK=0 git worktree add …`, then format changed files before pushing with `--no-verify`.
 
 ## Secrets
 
-- **Scan on commit and in CI**: scan staged files in pre-commit, and scan each pushed commit's patch in CI, since `--no-verify` skips the hook. Run a weekly full-history scan too. Tools: detect-secrets with `.secrets.baseline` (pre-commit, proven in portfolio, prices), Betterleaks (CI, proven in pomodoro, questrade-cash-overlay). Setup: add a `secrets.yml` workflow and a `.gitleaks.toml`.
+- **Scan on commit and in CI**: scan staged files in pre-commit, and scan each pushed commit's patch in CI, since `--no-verify` skips the hook. Run a weekly full-history scan too. Tools: detect-secrets with `.secrets.baseline` (pre-commit, proven in portfolio, prices), Betterleaks (CI, proven in pomodoro, questrade-cash-overlay). Setup: add a `secrets.yml` workflow and a `.gitleaks.toml`, and pass it with `-c`, since Betterleaks v2 does not load it on its own.
 - **Accept false positives in the baseline**: run the scan and mark the hit `is_secret: false`. Setup: `bun run secrets:scan`.
 - **Public repos hold no personal data**: write docs, tests and seed rows with invented examples.
 
@@ -63,7 +63,7 @@ Practices for any new personal project, whatever its stack. Harvested from portf
 - **Release-age delay**: skip package versions younger than the delay. Most malicious releases are pulled within days. Set the same value in the package manager and Renovate. Source: `renovate-config/default.json`. Tools: bun `minimumReleaseAge` (TypeScript, proven in portfolio), Renovate `minimumReleaseAge` (all stacks, proven in renovate-config at `renovate-config/default.json`), uv `exclude-newer` (Python, global config, untried per repo). Setup: `[install] minimumReleaseAge = 432000` in `bunfig.toml`.
 - **Shared Renovate preset**: extend the shared preset (Monday before 9am Toronto time, 5 open PRs, `dependencies` label, pinned dashboard). Override only what differs. Tools: Renovate (proven in renovate-config at `renovate-config/default.json`, used by every repo). Setup: `{ "extends": ["github>Fullchee/renovate-config"] }`.
 - **Group updates that move together**: group dev-dependency minor and patch bumps, the linter toolchain, and GitHub Actions. Disable Renovate for packages another tool pins (Expo SDK, TypeScript aliases). Tools: Renovate `packageRules` (proven in portfolio, prices). Setup: copy `portfolio/renovate.json5`.
-- **Leave action bumps to `gh actions-lock`**: Renovate can't rewrite `actions.lock`, so drop `github-actions` from `enabledManagers` where the lock exists. Source: `orca-open-pr/renovate.json5`.
+- **Leave action bumps to `gh actions-lock`**: Renovate can't rewrite `actions.lock`, so drop `github-actions` from `enabledManagers` where the lock exists. Source: `renovate-config/orca-plugin.json`.
 - **Pin the package manager**: set `packageManager` and `engines`, and block other package managers in `preinstall`. Tools: bun (proven). Setup: `"preinstall": "node -e \"if(!(process.env.npm_config_user_agent||'').startsWith('bun/')){…exit(1)}\""`.
 - **Trust install scripts explicitly**: bun runs only the install scripts in `trustedDependencies`. After adding a dependency, run `bun pm untrusted`.
 - **Update vendored skills weekly**: a scheduled workflow runs `skills update`, pushes a rolling branch and keeps one issue open, since skills are agent instructions a person must read. Tools: `skills` CLI with `skills-lock.json` (proven).
@@ -81,9 +81,9 @@ Practices for any new personal project, whatever its stack. Harvested from portf
 
 ## Issue tracking and domain docs
 
-- **Agent-skill docs folder**: each repo has `docs/agents/issue-tracker.md` (GitHub Issues via `gh`), `docs/agents/triage-labels.md` (the five labels `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`) and `docs/agents/domain.md`. AGENTS.md links each with one line. Source: `prices/AGENTS.md`, `pomodoro/AGENTS.md`. Setup: copy `skills/docs/agents/`.
+- **Agent-skill docs folder**: each repo has `docs/agents/issue-tracker.md` (GitHub Issues via `gh`), `docs/agents/triage-labels.md` (the five labels `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`) and `docs/agents/domain.md`. AGENTS.md links each with one line. Source: `prices/AGENTS.md`, `pomodoro/AGENTS.md`. Setup: copy `prices/docs/agents/`.
 - **Glossary and ADRs**: keep domain terms in a root `GLOSSARY.md` and decisions in numbered `docs/adr/NNNN-<slug>.md` files. Create them lazily when a term or decision is settled. Tools: `/domain-modeling` skill (proven).
-- **Product and design docs**: UI projects keep `PRODUCT.md` and `DESIGN.md` at the root. Proven in portfolio.
+- **Product and design docs**: UI projects keep `PRODUCT.md` and `DESIGN.md` at the root. `PRODUCT.md` proven in portfolio, `DESIGN.md` untried.
 - **Research before deciding**: record findings under `docs/research/` and cite them in decisions. Proven in portfolio, pomodoro, cronbar.
 
 ## Agent files
@@ -98,7 +98,7 @@ Practices for any new personal project, whatever its stack. Harvested from portf
 
 ## Worktrees
 
-- **Worktrunk with a setup script**: create worktrees with `wt switch --create <branch>`. A blocking `pre-start` hook copies untracked local files (`mise.local.toml`, `CLAUDE.local.md`, `.dev.vars`) and installs packages. Source: `portfolio/AGENTS.md`. Tools: Worktrunk (proven in portfolio, prices). Setup: copy `.config/wt.toml` and `scripts/setup-worktree.sh`.
+- **Worktrunk with a setup script**: create worktrees with `wt switch --create <branch>`. A blocking `pre-start` hook copies untracked local files (`mise.local.toml`, `CLAUDE.local.md`, `.dev.vars`) and installs packages. Source: `prices/.config/wt.toml`. Tools: Worktrunk (proven in prices). Setup: copy `.config/wt.toml` and `scripts/setup-worktree.sh`.
 - **Prune merged worktrees on session start**: a `SessionStart` hook and a `wt cleanup` alias remove worktrees already merged. Tools: `prune-worktrees.sh` (proven in portfolio).
 - **One source for shared setup files**: one repo owns the setup scripts that the others copy. Edit them there, then sync them out with a script.
 - **Name one owner per shared file**: when fanning work out to parallel worktree agents, merge shared setup first and name one owner per shared file in each brief.

@@ -12,7 +12,7 @@ This page covers an installable single-page web app with its own API. It comes f
 ## Offline behaviour
 
 - **Precache the app shell with a service worker**: generate `sw.js` with Workbox `generateSW` over the built client folder, with `navigateFallback: "/index.html"`. The app then opens with weak or no signal. Tools: workbox-build (TypeScript, proven in prices at `scripts/build-sw.ts`), vite-plugin-pwa (Vite, untried: prices rejected it, see Gotchas). Setup: `"build": "vp build && node scripts/build-sw.ts"`.
-- **Keep API routes out of the navigation fallback**: add the API prefix to `navigateFallbackDenylist`. Otherwise the service worker answers an API call with the HTML shell. Tools: Workbox (proven in prices at `scripts/build-sw.ts:9-10`). Setup: `navigateFallbackDenylist: [/^\/_serverFn\//u]`.
+- **Keep API routes out of the navigation fallback**: add the API prefix to `navigateFallbackDenylist`. Otherwise the service worker answers an API call with the HTML shell. Tools: Workbox (proven in prices at `scripts/build-sw.ts:10-11`). Setup: `navigateFallbackDenylist: [/^\/_serverFn\//u]`.
 - **Register the service worker only in production builds**: guard `navigator.serviceWorker.register("/sw.js")` with `import.meta.env.PROD`. The dev server builds no service worker. Tools: Vite env flags (proven in prices at `src/routes/__root.tsx:25-28`). Setup: `if (import.meta.env.PROD) void navigator.serviceWorker.register("/sw.js");`.
 - **Persist the query cache for offline reads**: wrap the app in `PersistQueryClientProvider`, set `networkMode: "offlineFirst"`, and persist only queries that opt in through `meta.persist`. Screens show cached data first. They refetch once the network is back. Tools: TanStack Query persist client (Expo web, proven). Setup: `createQueryClient()` in `src/lib/data/query-client.ts`.
 - **Version the persisted cache**: key it on the app version plus the deployed update id, and drop it after a max age. An over-the-air update keeps the version number. Without the update id, a new API field meets an old cache. Tools: custom persister with zod checks (proven).
@@ -69,7 +69,7 @@ This page covers an installable single-page web app with its own API. It comes f
 
 - **Write the service worker after the shell exists**: TanStack Start writes `index.html` after Vite's build hooks finish, so vite-plugin-pwa cannot precache it. Run Workbox as a separate step after the build. Source: prices/docs/adr/0003-tanstack-start-spa-mode.md:16.
 - **Set the shell flag as a Worker var**: Start's prerender sets `TSS_SHELL` in Node, which the Cloudflare preview Worker cannot see. Set `"TSS_SHELL": "true"` in `wrangler.jsonc` `vars`. Source: prices/docs/adr/0003-tanstack-start-spa-mode.md:17.
-- **Turn off Worker preview URLs behind Access**: set `"preview_urls": false`, or preview URLs bypass the Access guard. Source: prices/wrangler.jsonc.
+- **Turn off Worker preview URLs behind Access**: set `"preview_urls": false`, or preview URLs bypass a hostname-based Access guard. Source: prices/wrangler.jsonc.
 - **Expect loaders to fail offline**: in SPA mode loaders run in the browser and call the network. Show an error state, or queue writes. Source: prices/docs/adr/0003-tanstack-start-spa-mode.md:21.
 - **Add COOP and COEP headers before using expo-sqlite on web**: its wasm build needs them.
 

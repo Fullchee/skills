@@ -49,12 +49,12 @@ Practices for a SwiftPM-only macOS app (menu-bar app, daemon and CLI companion),
 
 ## Signing and install
 
-- **Stable signing identity for apps with privacy grants**: macOS ties Accessibility, Device Control and Calendar grants to the code signature. An ad-hoc signature changes every build and silently drops the grant. Use a self-signed "Code Signing" certificate or a free Personal Team identity. Tools: codesign (Swift, proven in pomodoro at `Justfile` `signing` variable and `README.md` "Signing identity"). Setup: `codesign --force --options runtime --timestamp=none --sign "<Name> Local Signing"`, then `codesign --verify --strict`.
+- **Stable signing identity for apps with privacy grants**: macOS ties Accessibility, Device Control and Calendar grants to the code signature. An ad-hoc signature changes every build and silently drops the grant. Use a self-signed "Code Signing" certificate or a free Personal Team identity. Tools: codesign (Swift, proven in pomodoro at `Justfile` `signing` variable and `docs/install.md` "Signing identity"). Setup: `codesign --force --options runtime --timestamp=none --sign "<Name> Local Signing"`, then `codesign --verify --strict`.
 - **Ad-hoc signing for apps with no grants**: Apple silicon refuses unsigned code, so sign with `-` at least. Tools: codesign (Swift, proven in cronbar at `scripts/build-app.sh`). Setup: `codesign --force --sign - --timestamp=none "$app"`.
 - **Pick the identity with a just variable**: `just signing=local|apple|release build` maps to one identity name and errors on any other value. Tools: just (proven in pomodoro at `Justfile`).
 - **Entitlements in the repo**: keep `App/<Name>.entitlements` and `App/Info.plist` as files and copy them into the bundle at build time. Tools: codesign `--entitlements` (proven in pomodoro at `App/Pomodoro.entitlements`, `Justfile` `app`).
 - **Install script runs as root, build runs as you**: `just install` builds first, then runs only the copy step with sudo, so `.build` stays user-owned. The script refuses to run outside sudo or during a critical state. Tools: bash (proven in pomodoro at `scripts/install.sh`, `Justfile` `install`).
-- **Wizard for permission panes**: a generated install wizard checks each privacy grant. If a grant is off, it opens that System Settings pane. Tools: `/wizard` skill (bash, proven in pomodoro at `scripts/install-wizard.sh`).
+- **Wizard for permission panes**: a generated install wizard checks each privacy grant. If a grant is off, it opens that System Settings pane. Tools: `/wizard` skill (bash, proven in pomodoro at `setup.sh`).
 - **Document the Gatekeeper bypass**: the app is not notarized, so the README gives the "Open Anyway" steps per macOS version and an `xattr -dr com.apple.quarantine` one-liner. Tools: README (proven in cronbar at `README.md` "Install").
 - **Open at Login on first run only**: register with `SMAppService.mainApp` once, record that in UserDefaults, then let the menu toggle decide. Tools: ServiceManagement (Swift, proven in cronbar at `Sources/CronbarCore/OpenAtLoginDefault.swift`).
 
@@ -62,9 +62,9 @@ Practices for a SwiftPM-only macOS app (menu-bar app, daemon and CLI companion),
 
 - **Daemon and relauncher as launchd jobs**: a root `LaunchDaemon` with `KeepAlive` and a `MachServices` entry owns state. A `LaunchAgent` with `KeepAlive`, `LimitLoadToSessionType: Aqua` and `ThrottleInterval: 2` restarts a killed app. Tools: launchd plists (proven in pomodoro at `launchd/local.pomodoro.daemon.plist`, `launchd/local.pomodoro.app.plist`).
 - **Enable before bootstrap**: a job disabled earlier stays disabled across `bootstrap`. Run `launchctl enable` on both jobs first, and `bootout` old copies before an upgrade. Source: pomodoro/scripts/install.sh.
-- **Use the modern launchctl verbs**: `bootstrap`, `bootout`, `kickstart` and `print` against `gui/$UID/<label>` or `system/<label>`. Parse `launchctl print` output from fixtures. Tools: launchctl (proven in cronbar at `README.md` "The menu", `Sources/CronbarCore/JobLoader.swift`).
+- **Use the modern launchctl verbs**: `bootstrap`, `bootout`, `kickstart` and `print` against `gui/$UID/<label>` or `system/<label>`. Parse `launchctl print` output from fixtures. Tools: launchctl (proven in cronbar at `docs/menu.md`, `Sources/CronbarCore/JobLoader.swift`).
 - **Root-owned files for anything tamper-sensitive**: install helpers under `/Library/PrivilegedHelperTools`, plists under `/Library/Launch*` with `install -o root -g wheel`, and state under `/Library/Application Support/<Name>`. Source: pomodoro/scripts/install.sh.
-- **Time with `mach_continuous_time`**: it keeps counting through sleep. Compare it to `mach_absolute_time` to detect sleep. Source: pomodoro/README.md "How it behaves".
+- **Time with `mach_continuous_time`**: it keeps counting through sleep. Compare it to `mach_absolute_time` to detect sleep. Source: pomodoro/docs/behavior.md "Sleep".
 
 ## CLI companion
 
@@ -76,8 +76,8 @@ Practices for a SwiftPM-only macOS app (menu-bar app, daemon and CLI companion),
 
 ## Release
 
-- **Bump the version in each app PR**: `feat` bumps the minor `CFBundleShortVersionString`, `fix` and `perf` bump the patch, `!` bumps major. Add 1 to `CFBundleVersion` whenever the short version changes. Skip for docs, chore, test, ci and style. Source: pomodoro/AGENTS.md.
-- **Release on tag push**: a `v*` tag runs a workflow that tests, builds and publishes a zip with `gh release create --generate-notes`. Use the same runner and Xcode as CI, so the shipped binary is the one CI tested. Tools: GitHub Actions (proven in pomodoro at `.github/workflows/release.yml`, cronbar at `.github/workflows/release.yml`).
+- **Bump the version in a workflow, not in app PRs**: after merges to `main`, it opens one bump PR. `feat` bumps the minor `CFBundleShortVersionString`, `fix` and `perf` bump the patch, `!` bumps major. Add 1 to `CFBundleVersion` whenever the short version changes. Skip for docs, chore, test, ci and style. Source: pomodoro/AGENTS.md.
+- **Release on tag push**: a `v*` tag runs a workflow that tests, builds and publishes a zip with `gh release create --generate-notes`. Use the same runner and Xcode as CI, so the shipped binary is the one CI tested. Tools: GitHub Actions (proven in cronbar at `.github/workflows/release.yml`).
 - **Tag must match Info.plist**: the package script refuses a tag that differs from `CFBundleShortVersionString`. Source: pomodoro/scripts/package-release.sh.
 - **Checksums and attestation**: ship `SHA256SUMS` and attest it with `actions/attest`. Users check the zip with `shasum -a 256 -c` and `gh attestation verify`. Tools: actions/attest (proven in pomodoro at `.github/workflows/release.yml`).
 - **Draft, then publish**: with immutable releases on, you cannot add assets after publishing. Create the release as a draft with `--verify-tag`, then flip `--draft=false`. Source: pomodoro/.github/workflows/release.yml.
@@ -97,5 +97,4 @@ Each conflict defaults to the newer repo's choice. The older choice stays in the
 
 - **How CI picks Xcode**: pomodoro runs `macos-26` and selects the newest `/Applications/Xcode_*.app` with `xcode-select`, keying the cache on its build number. cronbar runs `xcode-27` with `DEVELOPER_DIR` pinned to Xcode 27.2. pomodoro's `ci.yml` is newer (2026-12-02 vs 2026-11-30). Default: pomodoro's newest-Xcode selection.
 - **swift-format indent**: pomodoro uses 2 spaces (default). cronbar uses 4. pomodoro's `.swift-format` is newer (2026-12-02 vs 2026-11-30). Default: 2 spaces.
-- **Renovate preset**: pomodoro writes `config:recommended` plus `minimumReleaseAge: "5 days"` inline. cronbar extends the shared `local>Fullchee/renovate-config` preset. pomodoro is newer (2026-12-02 vs 2026-11-29). Default: pomodoro's inline settings.
-- **Block commits to main in hooks**: cronbar's lefthook blocks commit and push on `main` with scripts in `.lefthook/`. pomodoro's lefthook has no such guard. pomodoro's `lefthook.yml` is newer (2026-12-02 vs 2026-11-28). Default: no hook guard. The ruleset blocks pushes to `main`.
+- **Block commits to main in hooks**: cronbar's lefthook blocks commits on `main` with a script in `.lefthook/`. pomodoro's lefthook has no such guard. pomodoro's `lefthook.yml` is newer (2026-12-02 vs 2026-11-28). Default: no hook guard. The ruleset blocks pushes to `main`.

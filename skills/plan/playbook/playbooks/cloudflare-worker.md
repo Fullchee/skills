@@ -6,7 +6,7 @@ Covers a Bun + TypeScript backend on one Cloudflare Worker with D1 and Cloudflar
 
 - **One `wrangler.jsonc`, with comments**: Keep the Worker config in `wrangler.jsonc` at the repo root and comment each non-obvious binding or var. JSONC lets the config explain itself. Tools: wrangler (TypeScript, proven in prices at `wrangler.jsonc`). Setup: add `"$schema": "node_modules/wrangler/config-schema.json"` for editor checks (prices/wrangler.jsonc:2).
 - **Pin `compatibility_date` no later than the installed workerd**: Set the date to a recent day, but never past the date in the installed workerd version (`1.YYYYMMDD.N`). A later date makes `wrangler dev` refuse to start, and bun's `minimumReleaseAge` can hold wrangler back. Tools: bun test (TypeScript, proven). Setup: copy that test. It parses `node_modules/workerd/package.json` and compares dates.
-- **Turn off preview URLs behind Access**: Set `"preview_urls": false`. Access guards only the hostname you attach it to. Preview URLs skip login. Tools: wrangler (TypeScript, proven in prices at `wrangler.jsonc:8`). Setup: `"workers_dev": true, "preview_urls": false`.
+- **Turn off preview URLs behind Access**: Set `"preview_urls": false`. A hostname-based Access app guards only that hostname, so preview URLs skip login unless the app protects the Worker itself. Tools: wrangler (TypeScript, proven in prices at `wrangler.jsonc:9`). Setup: `"workers_dev": true, "preview_urls": false`.
 - **Serve static assets without the Worker**: With an SPA, set `assets.not_found_handling` to `single-page-application` and `run_worker_first` to the API paths only. Static files then cost no Worker calls and skip the auth check. Tools: Workers static assets (TypeScript, proven in prices at `wrangler.jsonc:10`). Setup: `"run_worker_first": ["/api/*"]`.
 - **Turn on observability**: Set `"observability": { "enabled": true }` so Workers Logs keeps request logs. Tools: Workers Logs (TypeScript, proven in prices at `wrangler.jsonc:31`).
 - **Commit public ids, not personal data**: D1 ids, R2 bucket names, the Access team domain and AUD tags are public by design and stay in `wrangler.jsonc`. Emails and tokens move to secrets. Tools: wrangler (TypeScript, proven). Setup: list each id in a "Stays" table with the reason it is safe.
@@ -15,11 +15,11 @@ Covers a Bun + TypeScript backend on one Cloudflare Worker with D1 and Cloudflar
 
 ## D1 migrations
 
-- **Numbered SQL files, never edited after apply**: Add `NNNN_name.sql` under the dir named in `migrations_dir`. Never edit an applied file. Add a new one. Tools: `wrangler d1 migrations` (TypeScript, proven in prices at `db/migrations/`). Setup: `"migrations_dir": "migrations"` in the `d1_databases` entry. Source: prices/README.md:65.
+- **Numbered SQL files, never edited after apply**: Add `NNNN_name.sql` under the dir named in `migrations_dir`. Never edit an applied file. Add a new one. Tools: `wrangler d1 migrations` (TypeScript, proven in prices at `db/migrations/`). Setup: `"migrations_dir": "migrations"` in the `d1_databases` entry. Source: prices/docs/infrastructure.md:39.
 - **Migrate before deploy, in the same command**: The deploy script applies remote migrations, then deploys. Code never runs against a schema that lacks its columns. Tools: wrangler (TypeScript, proven in prices at `package.json:23`). Setup: `"deploy": "wrangler d1 migrations apply <db> --remote && wrangler deploy"`.
 - **Migrate the local D1 on `dev`**: The `dev` script applies local migrations first, so a fresh checkout runs. Tools: wrangler (TypeScript, proven in prices at `package.json:22`). Setup: `"dev": "wrangler d1 migrations apply <db> --local && wrangler dev"`.
 - **Test data-changing migrations**: Some migrations rewrite rows or tables. For each, build a DB from the earlier migrations and seed old-shape rows. Then run the migration and assert the rows survive. Tools: node:sqlite (TypeScript, proven).
-- **Read live data with `d1 execute`**: Query production with `bunx wrangler d1 execute <db> --remote --command "<SQL>"`. Document it in AGENTS.md. Tools: wrangler (TypeScript, proven in prices at `README.md:66`).
+- **Read live data with `d1 execute`**: Query production with `bunx wrangler d1 execute <db> --remote --command "<SQL>"`. Document it in AGENTS.md. Tools: wrangler (TypeScript, proven in prices at `docs/infrastructure.md:40`).
 
 ## Cloudflare Access login
 
@@ -30,7 +30,7 @@ Covers a Bun + TypeScript backend on one Cloudflare Worker with D1 and Cloudflar
 - **Accept several AUD tags**: Store `POLICY_AUD` as a comma-separated list so two Access apps (a custom one and the `workers.dev` one) can guard the same Worker during a move. Tools: Worker code (TypeScript, proven).
 - **Service tokens for machines**: A GitHub Action can write with an Access service token. Its JWT carries `common_name`, not `email`. The Access policy decides which tokens get in. Tools: Access service tokens (TypeScript, proven).
 - **Test auth with a locally signed JWT**: Generate an RSA key pair in the test, serve its JWK at the certs URL, and sign tokens for this app and another app. Tools: node:crypto + fetch stub (TypeScript, proven), jose `createLocalJWKSet` (TypeScript, proven in prices at `src/server/access.test.ts`).
-- **Use the current Access URLs**: Read OAuth endpoints from `https://<team>.cloudflareaccess.com/.well-known/oauth-authorization-server` (authorize path `/oauth/authorization`). Link Zero Trust pages under `https://dash.cloudflare.com/<account>/one/…` (apps at `/one/access-controls/apps`). Links to `one.dash.cloudflare.com` are dead.
+- **Use the current Access URLs**: Read OAuth endpoints from `https://<team>.cloudflareaccess.com/.well-known/oauth-authorization-server` (authorize path `/cdn-cgi/access/oauth/authorization`). Link Zero Trust pages under `https://dash.cloudflare.com/<account>/one/…` (apps at `/one/access-controls/apps`). Links to `one.dash.cloudflare.com` are dead.
 - **Check managed OAuth per Access app**: Before a native client points at a new origin, request the authorize URL with `resource=<origin>`. `invalid_target` means managed OAuth is off for that app.
 
 ## Terraform
@@ -40,11 +40,11 @@ Covers a Bun + TypeScript backend on one Cloudflare Worker with D1 and Cloudflar
 - **Write Terraform outputs into `wrangler.jsonc`**: `infra:apply` runs `terraform apply`, then a script copies the AUD and team domain into `wrangler.jsonc` vars. A deploy then needs no Terraform state. Tools: Node script (TypeScript, proven in prices at `scripts/sync-access-vars.ts`, tested in `scripts/sync-access-vars.test.ts`). Setup: `"infra:apply": "terraform -chdir=infra init -input=false >/dev/null && terraform -chdir=infra apply && node scripts/sync-access-vars.ts"`.
 - **Keep state and allowed emails local**: Git-ignore `*.tfstate`, `*.tfvars` and `.terraform/`. Commit a `terraform.tfvars.example`. Require a non-empty `allowed_emails` in a `validation` block. Tools: Terraform (HCL, proven in prices at `infra/variables.tf:10`, `.gitignore:13-17`).
 - **CI checks infra, never plans**: CI runs `terraform fmt -check`, `validate` with `-backend=false`, and tflint. Plan and apply need a Cloudflare token, so they stay local. Tools: terraform, tflint (HCL, proven in prices at `scripts/lint-tf.sh`, `infra/.tflint.hcl`). Setup: pin both in `mise.toml`.
-- **Document the manual pieces**: The Zero Trust team (it picks a billing plan) and the API token stay manual. List the token's exact permissions in the README. Source: prices/README.md:37-46.
+- **Document the manual pieces**: The Zero Trust team (it picks a billing plan) and the API token stay manual. List the token's exact permissions in the docs. Source: prices/docs/infrastructure.md:11-19.
 
 ## Local dev
 
-- **Bypass Access only on localhost**: Access never fronts localhost, so a `DEV_EMAIL` var signs in local requests. Check the hostname too, so a leaked `DEV_EMAIL` cannot open production. Tools: Worker code (TypeScript, proven in prices at `src/server/access.ts:42`). See Open questions.
+- **Bypass Access only on localhost**: Access never fronts localhost, so local requests skip the token check. Decide by hostname, so no leaked dev var can open production. Tools: Worker code (TypeScript, proven in prices at `src/server/access.ts:42`). See Open questions.
 - **Seeded local API with no Cloudflare calls**: UI work and e2e need a local API. Start `wrangler dev` with a separate config, a temp `--persist-to` dir and a fake AI service binding. Load all migrations plus a seed with one `d1 execute --file`. One execute is far faster than `migrations apply`, which starts a runtime per migration. Tools: wrangler (TypeScript, proven).
 - **Silence wrangler telemetry in scripts**: Export `WRANGLER_SEND_METRICS=false`, `WRANGLER_SEND_ERROR_REPORTS=false`, `WRANGLER_HIDE_BANNER=true`, `CLOUDFLARE_CF_FETCH_ENABLED=false`. Tools: wrangler (proven).
 - **Kill wrangler with SIGKILL in scripts**: On SIGTERM, `wrangler dev` can hang once a service binding is gone. Kill the process tree with SIGKILL. Local state is temp, so nothing is lost.
@@ -74,7 +74,7 @@ Covers a Bun + TypeScript backend on one Cloudflare Worker with D1 and Cloudflar
 - **Pin wrangler's major in CI**: Call `bunx wrangler@4` in CI and deploy scripts. Tools: wrangler (proven).
 - **First deploy through a wizard**: A `/wizard` script opens each dashboard page, collects ids and writes them into `wrangler.jsonc`. Tools: bash wizard (proven).
 - **Group Cloudflare updates in Renovate**: Group `wrangler` and `@cloudflare/**` and automerge them. Tools: Renovate (proven).
-- **Document the health check**: The README states the text a healthy live page shows ("Connected. 5 stores ready."). Open the page after each deploy. Source: prices/README.md:57.
+- **Document the health check**: The docs state the text a healthy live page shows ("Connected. 5 stores ready."). Open the page after each deploy. Source: prices/docs/infrastructure.md:31.
 
 ## Conflicts
 

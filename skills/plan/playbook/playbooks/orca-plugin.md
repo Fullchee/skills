@@ -45,9 +45,9 @@ Orca plugins run TypeScript only, so every tool below is TypeScript on Bun. Cros
 ## CI
 
 - **Install the Orca desktop CLI in CI**: `orca plugin test` loads `orca/testing` from the desktop app, which the server build lacks. Download the `.deb` from stablyai/orca releases, extract it, and link `orca-ide` as `orca`. Tools: GitHub Actions (TypeScript, proven in orca-open-pr at .github/workflows/ci.yml:32). Setup: copy that step with `ORCA_VERSION` as an env var.
-- **Let Renovate bump the Orca version**: a regex manager matches `ORCA_VERSION: v...` in ci.yml against stablyai/orca GitHub releases. Tools: Renovate custom.regex (TypeScript, proven in orca-open-pr at renovate.json5:8).
+- **Let Renovate bump the Orca version**: a regex manager matches `ORCA_VERSION: v...` in ci.yml against stablyai/orca GitHub releases. Tools: Renovate custom.regex (TypeScript, proven in renovate-config at orca-plugin.json:8, which orca-open-pr extends).
 - **Never cancel main runs**: set `cancel-in-progress` only for pull requests, because a run on `main` can tag a release. Tools: (TypeScript, proven in orca-open-pr at .github/workflows/ci.yml:11).
-- **Tag and release from CI on main**: a `release` job runs after `check`. It reads the manifest version, adds a missing `vX.Y.Z` tag, and runs `gh release create --verify-tag --generate-notes`. It skips versions already released. Tools: gh in Actions (TypeScript, proven in orca-open-pr at .github/workflows/ci.yml:49).
+- **Tag and release from CI on main**: a `release` job runs after `check`. It reads the manifest version, adds a missing `vX.Y.Z` tag, and runs `gh release create --verify-tag --generate-notes`. It skips versions already released. Tools: gh in Actions (TypeScript, proven in orca-open-pr at .github/workflows/ci.yml:63).
 
 ## Release
 
