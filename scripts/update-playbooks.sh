@@ -26,7 +26,9 @@ git -C "${repo}" worktree add --quiet --detach "${tree}" FETCH_HEAD
 # The agent sees public repos only, so its edits to this public repo cannot leak a private one.
 mkdir -p "${work}/input/repos"
 cp -R "${tree}/${pages}" "${work}/input/playbooks"
-gh repo list Fullchee --visibility public --source --no-archived --limit 200 --json name --jq '.[].name' >"${work}/public"
+# An empty repo has no tarball: GitHub answers 404.
+gh repo list Fullchee --visibility public --source --no-archived --limit 200 --json name,isEmpty \
+    --jq '.[] | select(.isEmpty | not) | .name' >"${work}/public"
 while read -r name; do
     grep -rqF "${name}" "${tree}/${pages}" || continue
     mkdir "${work}/input/repos/${name}"
@@ -63,8 +65,8 @@ for page in "${tree}/${pages}"/*.md; do
 done
 
 # Citations read "proven in <repo> at `path`, <repo> at `path`".
-private="$(grep -rhoE '(proven in|,) [a-z][a-z-]+ at `|proven in [a-z][a-z-]+' "${tree}/${pages}" | sed -E 's/^(proven in|,) //; s/ at `$//' \
-    | sort -u | grep -vxFf "${work}/public" || true)"
+private="$(grep -rhoE '(proven in|,) [a-z][a-z-]+ at `|proven in [a-z][a-z-]+' "${tree}/${pages}" | sed -E 's/^(proven in|,) //; s/ at `$//' |
+    sort -u | grep -vxFf "${work}/public" || true)"
 if [[ -n "${private}" ]]; then
     echo "update-playbooks: not public repos, nothing pushed: ${private//$'\n'/, }" >&2
     exit 1

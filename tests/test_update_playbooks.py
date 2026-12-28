@@ -23,7 +23,7 @@ def run_with_agent(tmp_path: Path, agent: str, *args: str) -> tuple[subprocess.C
     (repo / PAGES).mkdir(parents=True)
     bin_dir.mkdir()
     shutil.copy(REPO / "scripts" / "update-playbooks.sh", repo / "scripts")
-    (repo / PAGE).write_text("old (proven in prices at `a.ts`)\n")
+    (repo / PAGE).write_text("old (proven in prices at `a.ts`) scripts/x\n")
     git(repo, "init", "--quiet", "-b", "main")
     for key, value in {"user.name": "t", "user.email": "t@t", "core.hooksPath": "/dev/null"}.items():
         git(repo, "config", key, value)
@@ -34,8 +34,15 @@ def run_with_agent(tmp_path: Path, agent: str, *args: str) -> tuple[subprocess.C
 
     (tmp_path / "prices").mkdir()
     (tmp_path / "prices" / "a.ts").touch()
+    repos = '[{"name": "prices", "isEmpty": false}, {"name": "scripts", "isEmpty": true}]'
+    gh = f"""case "$1 $2" in
+        auth*) echo token ;;
+        repo*) echo '{repos}' | jq -r "${{@: -1}}" ;;
+        *prices*) tar cz -C "{tmp_path}" prices ;;
+        *) echo "gh: HTTP 404" >&2; exit 1 ;;
+    esac"""
     stubs = {
-        "gh": f'case "$1" in auth) echo token ;; repo) echo prices ;; api) tar cz -C "{tmp_path}" prices ;; esac',
+        "gh": gh,
         "claude": f"{agent}\necho 'moved a path'",
         "mise": "",
     }
@@ -71,7 +78,7 @@ def test_pushes_only_known_pages(tmp_path: Path) -> None:
         pytest.param("(proven in prices at `a`, secret-app at `b`)", "", (), 1, id="private-repo-second"),
         pytest.param("half", "exit 1", (), 1, id="agent-fails"),
         pytest.param("new", "", ("--dry-run",), 0, id="dry-run"),
-        pytest.param("old (proven in prices at `a.ts`)", "", (), 0, id="no-change"),
+        pytest.param("old (proven in prices at `a.ts`) scripts/x", "", (), 0, id="no-change"),
     ],
 )
 def test_pushes_nothing(tmp_path: Path, page: str, after: str, args: tuple[str, ...], code: int) -> None:
