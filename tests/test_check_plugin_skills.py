@@ -15,7 +15,7 @@ from tests.script_loader import load_script
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from scripts.check_plugin_skills import Marketplace
+    from scripts.check_plugin_skills import Marketplace, Plugin
 
 mod = load_script("scripts/check_plugin_skills.py")
 
@@ -92,8 +92,7 @@ class Repo:
 
     @property
     def skills(self) -> list[str]:
-        (plugin,) = self.plugin["plugins"]
-        return plugin["skills"]
+        return self.plugin["plugins"][0]["skills"]
 
     def edit_readme(self, old: str, new: str) -> None:
         text = self.readme
@@ -342,7 +341,7 @@ def test_on_disk_finds_nested_skills_and_skips_ignored(tmp_path: Path, monkeypat
 
 
 def test_declared_sorts() -> None:
-    data = {"plugins": [{"skills": ["./skills/b/z", "./skills/a/m", "./skills/b/a"]}]}
+    data = {"plugins": [{"name": "fz", "skills": ["./skills/b/z", "./skills/a/m", "./skills/b/a"]}]}
     assert mod.declared(data) == ["./skills/a/m", "./skills/b/a", "./skills/b/z"]
 
 
@@ -673,6 +672,23 @@ def test_interactive_add_in_a_new_phase_joins_the_one_plugin(repo: Repo, monkeyp
     assert result.exit_code == 0, result.output
     assert repo.skills[-1] == "./skills/ship/sync-pr"
     assert mod.readme_rows(repo.readme)[-1].startswith("| [`sync-pr`](./skills/ship/sync-pr/SKILL.md) | ship |")
+
+
+def test_other_plugins_are_left_alone(repo: Repo, monkeypatch: pytest.MonkeyPatch) -> None:
+    other: Plugin = {"name": "circleci", "source": "./plugins/circleci"}
+    data = repo.plugin
+    data["plugins"].append(other)
+    repo.set_plugin(data)
+    write_skill(repo.root, "./plugins/circleci/skills/fix-run")
+    assert invoke("--check").output.strip() == IN_SYNC
+
+    _add_repro(repo)
+    use_tty(monkeypatch, FakeTty([True]))
+    result = invoke()
+
+    assert result.exit_code == 0, result.output
+    assert "./skills/plan/repro" in repo.skills
+    assert repo.plugin["plugins"][1] == other
 
 
 def _drop_from_plugin(r: Repo) -> None:

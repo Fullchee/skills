@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Keep .claude-plugin/marketplace.json and README.md in sync with the skills on disk.
+"""Keep the fz plugin in .claude-plugin/marketplace.json and README.md in sync with skills/.
 
-A skill is any directory containing a SKILL.md.
+A skill is any directory containing a SKILL.md. Other plugins live in plugins/ and
+need no list: Claude Code finds the skills in their skills/ folder.
 
   uv run scripts/check_plugin_skills.py          report drift and offer to fix it (default)
   uv run scripts/check_plugin_skills.py --check  report only, non-zero exit, never prompts
@@ -25,6 +26,7 @@ app = typer.Typer(add_completion=False)
 
 PLUGIN_PATH = Path(".claude-plugin/marketplace.json")
 README_PATH = Path("README.md")
+SYNCED_PLUGIN = "fz"
 DEV_TTY = Path("/dev/tty")
 
 # Lifecycle order for README rows; unknown groups sort last.
@@ -38,7 +40,7 @@ SENTENCE_RE = re.compile(r"([.!?]) +[A-Z].*", re.DOTALL)
 
 class Plugin(TypedDict):
     name: str
-    skills: list[str]
+    skills: NotRequired[list[str]]
     source: NotRequired[str]
     description: NotRequired[str]
 
@@ -182,11 +184,11 @@ def on_disk() -> list[str]:
 
 
 def declared(plugin_data: Marketplace) -> list[str]:
-    return sorted(_only_plugin(plugin_data)["skills"])
+    return sorted(_synced_plugin(plugin_data)["skills"])
 
 
-def _only_plugin(plugin_data: Marketplace) -> Plugin:
-    (plugin,) = plugin_data["plugins"]
+def _synced_plugin(plugin_data: Marketplace) -> Plugin:
+    (plugin,) = (p for p in plugin_data["plugins"] if p["name"] == SYNCED_PLUGIN)
     return plugin
 
 
@@ -198,12 +200,12 @@ def documented(readme_text: str) -> list[str]:
 
 
 def plugin_add_skill(plugin_data: Marketplace, path: str) -> None:
-    plugin = _only_plugin(plugin_data)
+    plugin = _synced_plugin(plugin_data)
     plugin["skills"] = sorted({*plugin["skills"], path})
 
 
 def plugin_del_skill(plugin_data: Marketplace, path: str) -> None:
-    plugin = _only_plugin(plugin_data)
+    plugin = _synced_plugin(plugin_data)
     plugin["skills"] = [s for s in plugin["skills"] if s != path]
 
 

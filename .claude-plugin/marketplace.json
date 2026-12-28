@@ -41,6 +41,11 @@
         "./skills/ship/sync-pr",
         "./skills/ship/update-dependencies"
       ]
+    },
+    {
+      "name": "circleci",
+      "source": "./plugins/circleci",
+      "description": "Follow and fix CircleCI runs in repos that build on CircleCI"
     }
   ]
 }

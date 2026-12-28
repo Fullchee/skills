@@ -53,6 +53,12 @@ Claude Code, as one plugin with every skill, workflow and hook:
 /plugin install fz@fz
 ```
 
+For repos that build on CircleCI, a second plugin adds [`/circleci:fix-run`](./plugins/circleci/skills/fix-run/SKILL.md), which follows a run, fixes its failures and pushes until it passes. It needs `fz` and the [`circleci` CLI](https://cli.circleci.com). Run this in each such repo:
+
+```
+/plugin install circleci@fz --scope project
+```
+
 Or drop any `skills/<group>/<skill>/` folder into your agent's skills directory.
 
 Commands carry the plugin's name, such as `/fz:grilling`. `review-my-prs` and `skill-evals` also need their helper scripts, which install from a checkout of this repo:
