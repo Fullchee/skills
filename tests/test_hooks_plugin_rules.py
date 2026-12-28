@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
-from tests.script_loader import load_script
+from tests.script_loader import REPO, load_script
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -164,3 +164,8 @@ def test_main_prints_session_start_context(
 
     output = json.loads(capsys.readouterr().out)
     assert "Always body." in output["hookSpecificOutput"]["additionalContext"]
+
+
+def test_shipped_shell_rules_load_for_a_shell_script(tmp_path: Path) -> None:
+    rules = load_rules(REPO / "hooks" / "rules", tmp_path)
+    assert [rule.name for rule in rules if rule.matches("scripts/setup.sh")] == ["shell/shell.instructions"]
