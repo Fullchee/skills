@@ -3,7 +3,8 @@
 # jq, not python3: this runs before every Bash call, and Python's startup is slow on a loaded machine.
 set -euo pipefail
 
-input=$(</dev/stdin)
+# Claude Code passes a socket as stdin, and Linux cannot open a socket through /dev/stdin.
+input=$(cat)
 # Starting jq takes seconds on a loaded machine, and only a command with Claude's trailer or footer can match.
 shopt -s nocasematch
 [[ ${input} == *noreply@anthropic.com* || ${input} == *'claude code'* ]] || exit 0

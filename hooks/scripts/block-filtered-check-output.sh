@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Refuses a check or test command piped to a filter: a filtered run hides failures, and the Bash tool already spools long output to a file.
 # jq, not python3: this runs before every Bash call, and Python's startup pushed it past its timeout on a loaded machine.
-input=$(</dev/stdin)
+# Claude Code passes a socket as stdin, and Linux cannot open a socket through /dev/stdin.
+input=$(cat)
 # Starting jq takes seconds on a loaded machine, and only a command that names a check and has a pipe can match.
 [[ ${input} == *'|'* && ${input} =~ bun|npm|make|mise|uv|jest|pytest|check\.sh ]] || exit 0
 # A mise shim makes jq about 10 times slower, so look in the system folders first.

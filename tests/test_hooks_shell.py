@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import socket
 import subprocess
 from typing import TYPE_CHECKING
 
@@ -73,6 +74,24 @@ def test_skips_the_hook_when_the_project_enables_dev_tools(tmp_path: Path) -> No
 
     assert result.returncode == 0
     assert result.stdout == ""
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        pytest.param([UNLESS_DEV_TOOLS, "cat"], (0, "make check | tail"), id="unless_dev_tools"),
+        pytest.param([SCRIPTS / "block-filtered-check-output.sh"], (2, ""), id="block_filtered"),
+    ],
+)
+def test_hooks_read_a_socket_as_stdin(command: list[str | Path], expected: tuple[int, str]) -> None:
+    ours, theirs = socket.socketpair()
+    with ours, theirs:
+        ours.sendall(json.dumps({"cwd": "/nowhere", "tool_input": {"command": "make check | tail"}}).encode())
+        ours.shutdown(socket.SHUT_WR)
+        result = subprocess.run(command, stdin=theirs.fileno(), capture_output=True, text=True, check=False)
+    code, output = expected
+    assert result.returncode == code
+    assert output in result.stdout
 
 
 @pytest.mark.parametrize("script", ["block-filtered-check-output.sh", "strip-claude-attribution.sh"])

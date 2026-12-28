@@ -4,7 +4,8 @@
 # Usage: unless-dev-tools.sh <command> [args...]
 set -euo pipefail
 
-input=$(</dev/stdin)
+# Claude Code passes a socket as stdin, and Linux cannot open a socket through /dev/stdin.
+input=$(cat)
 project=${CLAUDE_PROJECT_DIR:-$(jq -r '.cwd // empty' <<<"${input}" || true)}
 settings="${project}/.claude/settings.json"
 # Starting jq takes seconds on a loaded machine, so start it only for settings that name the plugin.

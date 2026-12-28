@@ -75,7 +75,7 @@ def test_allows(command: str) -> None:
 
 
 def test_refuses_without_python_on_path(tmp_path: Path) -> None:
-    for tool in ("bash", "jq"):
+    for tool in ("bash", "cat", "jq"):
         tool_path = real_binary(tool)
         assert tool_path, f"{tool} must be installed"
         (tmp_path / tool).symlink_to(tool_path)
