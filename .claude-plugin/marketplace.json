@@ -13,7 +13,6 @@
         "./skills/build/codebase-design",
         "./skills/build/diagnosing-bugs",
         "./skills/build/handoff",
-        "./skills/build/handoff-chrome",
         "./skills/build/handoff-orca",
         "./skills/build/hex-vocabulary",
         "./skills/build/improve-codebase-architecture",
