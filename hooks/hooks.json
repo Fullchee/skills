@@ -22,6 +22,12 @@
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/unless-dev-tools.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/load-toolchain.sh\"",
             "timeout": 600
+          },
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/unless-dev-tools.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/sync-default-branch.sh\"",
+            "timeout": 60,
+            "async": true
           }
         ]
       }
@@ -79,6 +85,30 @@
             "type": "command",
             "command": "uv run --no-project --python 3.15 --quiet \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/worktree.py\"",
             "timeout": 600
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/unless-dev-tools.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/sync-default-branch.sh\"",
+            "timeout": 60,
+            "async": true
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/unless-dev-tools.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/sync-default-branch.sh\"",
+            "timeout": 60,
+            "async": true
           }
         ]
       }
