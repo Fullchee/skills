@@ -19,6 +19,10 @@ def test_parses_replace_phrase_case_insensitively() -> None:
     assert vocab.parse_rules("Replace Fulci with Fullchee") == [("Fulci", "Fullchee")]
 
 
+def test_strips_quotes_around_phrases() -> None:
+    assert vocab.parse_rules("""replace "quad hooks" with 'claude hooks'""") == [("quad hooks", "claude hooks")]
+
+
 def test_rejects_phrase_without_replace_with() -> None:
     with pytest.raises(ValueError, match='expected "replace <misheard> with <term>"'):
         vocab.parse_rules("worktree")

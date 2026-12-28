@@ -16,6 +16,11 @@ AND = re.compile(r"\s+and\s+", re.IGNORECASE)
 WITH = re.compile(r"\swith\s", re.IGNORECASE)
 
 
+def strip_wrapping_quotes(phrase: str) -> str:
+    # Hex matches spoken words, and speech never contains the quotes typed around a phrase.
+    return re.sub(r"""^(["'])(.+)\1$""", r"\2", phrase)
+
+
 def parse_rules(text: str) -> list[tuple[str, str]]:
     if not re.match(r"replace\s", text.strip(), re.IGNORECASE):
         raise ValueError(f'expected "replace <misheard> with <term>", got "{text}"')
@@ -31,7 +36,7 @@ def parse_rules(text: str) -> list[tuple[str, str]]:
         match = REPLACE.fullmatch(rule)
         if match is None:
             raise ValueError(f'expected "replace <misheard> with <term>", got "{text}"')
-        pairs.append((match["misheard"], match["term"]))
+        pairs.append((strip_wrapping_quotes(match["misheard"]), strip_wrapping_quotes(match["term"])))
     return pairs
 
 

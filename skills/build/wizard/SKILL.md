@@ -9,7 +9,7 @@ A **wizard** is a bash script that walks a human, step by step, through a manual
 
 The delightful UX is already solved by [template.sh](template.sh): stage dividers with progress, numbered steps, confirmation gates, cross-platform URL opening (including WSL), hidden secret entry, idempotent `.env` upserts, `gh secret`/`gh variable` writes, and a closing summary. **Your job is only to scope the procedure and author its stages.** The library above the `STAGES` marker is identical in every wizard; that consistency is the point: never hand-edit it.
 
-A wizard is ephemeral by default: save it to the session's scratch or temp directory, outside the repo, and delete it when the job's done. Commit it to the repo's `scripts/` only when the user wants a repeatable setup path, such as a new-machine setup the docs point to.
+A wizard is a one-time script by default. Save it to `~/.local/share/wizards/`, outside the repo. Do not save it to the session scratchpad. The human runs the wizard later, and a session restart can delete the scratchpad first. When the job is done, delete the wizard. If the user wants a repeatable setup path, commit the wizard to the repo's `scripts/` folder. A new-machine setup that the docs link to is an example.
 
 ## Process
 

@@ -8,7 +8,7 @@ argument-hint: "replace <misheard> with <term>"
 
 Teach Hex a term, then record it in dotfiles.
 
-- **Repo file**: `$(chezmoi source-path)/private_Library/private_Application Support/hex/vocabulary.json`. It is the only Hex file the repo tracks.
+- **Repo file**: `$(chezmoi source-path)/private_Library/private_Application Support/hex/tracked-settings.json`. It holds the Hex settings the repo tracks, vocabulary included.
 - **Live file**: `~/Library/Application Support/hex/settings.json`. A chezmoi `modify_` script merges the repo vocabulary into it on `chezmoi apply` and leaves Hex's other settings alone.
 
 ## Steps
@@ -29,10 +29,10 @@ osascript -e 'quit app "Hex"'
 
 ```bash
 src="$(chezmoi source-path)"
-vocab="$src/private_Library/private_Application Support/hex/vocabulary.json"
+vocab="$src/private_Library/private_Application Support/hex/tracked-settings.json"
 live="$HOME/Library/Application Support/hex/settings.json"
 python3 $SKILL_DIR/scripts/add_vocabulary.py "$vocab" "$ARGUMENTS"
-python3 "$src/tools/hex_vocabulary.py" pull "$vocab" "$live"
+python3 "$src/tools/hex_settings.py" pull "$vocab" "$live"
 ```
 
 The first command prints one line per rule: `added`, `updated` or `unchanged`, then the rule. If it exits 2, show the user the expected form, relaunch Hex and stop. The second merges in rules added in the Hex app and puts the file in its sorted form.
@@ -42,7 +42,7 @@ The first command prints one line per rule: `added`, `updated` or `unchanged`, t
 Always commit when the diff is non-empty, even when step 2 said `unchanged`: an earlier run or the Hex app may have added rules.
 
 ```bash
-f="private_Library/private_Application Support/hex/vocabulary.json"
+f="private_Library/private_Application Support/hex/tracked-settings.json"
 git -C "$src" diff --stat -- "$f"
 git -C "$src" commit -m "feat(hex): add <misheard> -> <term> vocabulary" -- "$f"
 CHEZMOI_SKIP_READD=1 chezmoi apply "$live"
