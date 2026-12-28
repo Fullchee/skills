@@ -24,6 +24,7 @@
         "./skills/meta/writing-for-agents",
         "./skills/plan/domain-modeling",
         "./skills/plan/grilling",
+        "./skills/plan/playbook",
         "./skills/plan/triage",
         "./skills/review/address-review",
         "./skills/review/eli5-diff",

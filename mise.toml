@@ -23,6 +23,10 @@ enter = "uv sync --quiet"
 description = "Update third-party skills and commit the chezmoi lock file"
 run = "scripts/update-skills.sh"
 
+[tasks.update-playbooks]
+description = "Update the playbook pages from my public repos and the web, then push; --dry-run prints the diff"
+run = "scripts/update-playbooks.sh"
+
 [tasks.install-workflows]
 description = "Install the workflows' helper scripts into ~/.claude/workflows/scripts"
 run = "scripts/install-workflows.sh"
