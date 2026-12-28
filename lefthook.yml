@@ -37,3 +37,9 @@ pre-commit:
       # checks the whole project: a change in one file can break types in another
       glob: "*.py"
       run: uv run ty check
+    zizmor:
+      glob: ".github/**"
+      run: mise exec -- zizmor --offline .github
+    actionlint:
+      glob: ".github/workflows/*"
+      run: mise exec -- actionlint

@@ -9,6 +9,9 @@ bun = "1.4.5"
 "npm:backlog.md" = "2.0.5"
 # Scans for secrets: this repo is public.
 betterleaks = "2.0.3"
+# Find security problems and mistakes in .github/workflows/.
+zizmor = "1.33.1"
+actionlint = "1.7.12"
 
 [env]
 _.python.venv = { path = ".venv", create = true }
@@ -30,7 +33,7 @@ dir = "site"
 run = ["bun install --frozen-lockfile", "bun run dev"]
 
 [tasks.lint]
-description = "Lint and type check the Python, scan for secrets and validate the plugin"
+description = "Lint and type check the Python, scan for secrets, and check the workflows and the plugin"
 # Task-scoped so it does not shadow the `claude` you use.
 tools = { claude = "2.1.358" }
 run = [
@@ -38,6 +41,8 @@ run = [
     "uv run --frozen ruff format --check",
     "uv run --frozen ty check",
     "betterleaks git --redact --no-banner --ignore-file .betterleaksignore",
+    "zizmor --offline .github",
+    "actionlint",
     "claude plugin validate .",
 ]
 
