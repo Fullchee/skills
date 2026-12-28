@@ -9,17 +9,17 @@ Browse them, with a map of how they connect, at <https://fullchee.github.io/skil
 | [`grilling`](./skills/plan/grilling/SKILL.md) | plan | Matt Pocock's `grilling`, asked through clickable choices with a guessed answer for each question, like `interview-me`. Attacks the premise first when the evidence is against it. Ends with a `/goal` line to paste when a command can prove the work is done. |
 | [`todo`](./skills/plan/todo/SKILL.md) | plan | Jot an idea into a Backlog.md task that carries the skills to run when it is picked up. |
 | [`domain-modeling`](./skills/plan/domain-modeling/SKILL.md) | plan | Build and sharpen the domain model: `GLOSSARY.md` terms and ADRs. Copy of `mattpocock/skills`. |
-| [`triage`](./skills/plan/triage/SKILL.md) | plan | Move issues through triage roles and labels, verify, and write agent briefs. Copy of `mattpocock/skills`. |
+| [`triage`](./skills/plan/triage/SKILL.md) | plan | Move issues through triage roles and labels, verify, and write agent briefs. Fork of `mattpocock/skills`. |
 | [`handoff`](./skills/build/handoff/SKILL.md) | build | Compact the conversation into a handoff doc in the temp directory. Callable by users and agents. Fork of `mattpocock/skills`. |
 | [`handoff-chrome`](./skills/build/handoff-chrome/SKILL.md) | build | Like `handoff-orca`, always on Opus, with Claude in Chrome turned on in the new chat. Needs `/chrome` → "Enabled by default" once. |
 | [`handoff-orca`](./skills/build/handoff-orca/SKILL.md) | build | Run `/handoff` to write a handoff doc to the temp directory, then launch a new Claude chat (Opus by default, Sonnet on request, bypass permissions) in Orca's chat UI that reads it. |
 | [`hex-vocabulary`](./skills/build/hex-vocabulary/SKILL.md) | build | Add a "replace work tree with worktree" rule to Hex's dictation vocabulary file in the chezmoi repo, commit it, apply it, and report what changed. |
 | [`wizard`](./skills/build/wizard/SKILL.md) | build | Generate an interactive bash wizard that walks a human through steps only they can do, from a shfmt- and shellcheck-clean template. Fork of `mattpocock/skills`. |
-| [`tdd`](./skills/build/tdd/SKILL.md) | build | Test-driven development: red, green, refactor. Copy of `mattpocock/skills`. |
+| [`tdd`](./skills/build/tdd/SKILL.md) | build | Test-driven development: red, green, refactor. Fork of `mattpocock/skills`. |
 | [`diagnosing-bugs`](./skills/build/diagnosing-bugs/SKILL.md) | build | Diagnosis loop for hard bugs and performance regressions. Copy of `mattpocock/skills`. |
 | [`codebase-design`](./skills/build/codebase-design/SKILL.md) | build | Shared vocabulary for designing deep modules. Copy of `mattpocock/skills`. |
 | [`improve-codebase-architecture`](./skills/build/improve-codebase-architecture/SKILL.md) | build | Scan for deepening opportunities, report them as HTML, then grill through the chosen one. Copy of `mattpocock/skills`. |
-| [`ui-copy`](./skills/build/ui-copy/SKILL.md) | build | Write or change user-visible strings: titles, labels, errors, empty states and accessibility labels. |
+| [`ui-copy`](./skills/build/ui-copy/SKILL.md) | build | Write or change user-visible strings: titles, labels, errors, empty states, accessibility labels, permission prompts, API errors and emails. |
 | [`address-review`](./skills/review/address-review/SKILL.md) | review | Triage the review comments of this branch's PR, or of a PR or review link: judge each comment, fix the valid ones, commit and push, reply, and resolve the threads. |
 | [`explain-change`](./skills/review/explain-change/SKILL.md) | review | Answer a question about changed lines and post the answer as an inline comment on this branch's PR. |
 | [`eli5-diff`](./skills/review/eli5-diff/SKILL.md) | review | Explain a diff, branch, or PR like I'm five in an 8-line chat overview, then dig deeper one layer at a time on request. |
@@ -35,7 +35,7 @@ Browse them, with a map of how they connect, at <https://fullchee.github.io/skil
 | [`update-dependencies`](./skills/ship/update-dependencies/SKILL.md) | ship | Land the Renovate updates that automerge leaves behind: fix each major or stuck PR, rate and test its merge risk, then merge it or say what blocks it. |
 | [`update-skill`](./skills/meta/update-skill/SKILL.md) | meta | Apply a described change to a skill: `/update-skill <skill_name> <change>`. Turns review lessons into `review-pr` rules and mirrors them into write-time rules. |
 | [`writing-for-agents`](./skills/meta/writing-for-agents/SKILL.md) | meta | Style guide for skills, `AGENTS.md` and `CLAUDE.md`. Copy of `mattpocock/skills`. |
-| [`retro`](./skills/meta/retro/SKILL.md) | meta | Retrospective on a coding session: suggest changes to the agent's environment. Copy of `mattpocock/skills`. |
+| [`retro`](./skills/meta/retro/SKILL.md) | meta | Retrospective on a coding session: suggest changes to the agent's environment. Fork of `mattpocock/skills`. |
 
 ## Install
 

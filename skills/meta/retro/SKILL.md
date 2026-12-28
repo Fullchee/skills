@@ -1,10 +1,9 @@
 ---
 name: retro
-description: "Conduct a retrospective on a coding session."
-disable-model-invocation: true
+description: "Review a coding session and suggest changes to the agent's environment. Use when the user asks for a retro, asks why a session went wrong or how to stop an agent mistake from recurring, or after a session with repeated corrections."
 ---
 
-The user has asked for a **retrospective**. You are suggesting improvements to the coding agent's **environment** to improve future runs.
+This is a **retrospective**. You are suggesting improvements to the coding agent's **environment** to improve future runs.
 
 ## Steps
 

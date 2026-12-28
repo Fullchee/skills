@@ -28,7 +28,7 @@ Where they say to post, create or publish something, put the text you would send
 Return the deliverable itself as \`output\`, as Markdown, the way a person would read it.`;
 
 // Each case names a skill, the task both arms do, and what the judge checks. `{…}` fills from Setup.
-// A skill with `disable-model-invocation`, such as retro, refuses the Skill tool, so it cannot have a case.
+// A skill with `disable-model-invocation`, such as todo, refuses the Skill tool, so it cannot have a case.
 const CASES = [
   {
     skill: "create-pr",

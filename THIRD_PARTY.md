@@ -1,6 +1,6 @@
 # Third-party skills
 
-`codebase-design`, `diagnosing-bugs`, `domain-modeling`, `improve-codebase-architecture`, `retro`, `tdd`, `triage` and `writing-for-agents` are copies from [mattpocock/skills](https://github.com/mattpocock/skills) at commit `26fa27ad68141638ee4bc87a99b37dbca79a13da`, changed only by oxfmt. `grilling` and `wizard` are adapted from the upstream skills of the same name. They are under this license:
+`codebase-design`, `diagnosing-bugs`, `domain-modeling`, `improve-codebase-architecture`, `retro`, `tdd`, `triage` and `writing-for-agents` are copies from [mattpocock/skills](https://github.com/mattpocock/skills) at commit `26fa27ad68141638ee4bc87a99b37dbca79a13da`, formatted by oxfmt. Three have other changes: `tdd` adds the "Examples only" anti-pattern, and agents can start `retro` and `triage` without the user. `grilling` and `wizard` are adapted from the upstream skills of the same name. They are under this license:
 
 ```text
 MIT License
