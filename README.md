@@ -18,7 +18,7 @@ Browse them, with a map of how they connect, at <https://fullchee.github.io/skil
 | [`tdd`](./skills/build/tdd/SKILL.md) | build | Test-driven development: red, green, refactor. Fork of `mattpocock/skills`. |
 | [`diagnosing-bugs`](./skills/build/diagnosing-bugs/SKILL.md) | build | Diagnosis loop for hard bugs and performance regressions. Copy of `mattpocock/skills`. |
 | [`codebase-design`](./skills/build/codebase-design/SKILL.md) | build | Shared vocabulary for designing deep modules. Copy of `mattpocock/skills`. |
-| [`improve-codebase-architecture`](./skills/build/improve-codebase-architecture/SKILL.md) | build | Scan for deepening opportunities, report them as HTML, then grill through the chosen one. Copy of `mattpocock/skills`. |
+| [`improve-codebase-architecture`](./skills/build/improve-codebase-architecture/SKILL.md) | build | Scan for deepening opportunities, report them as HTML, then grill through the chosen one. Fork of `mattpocock/skills`. |
 | [`ui-copy`](./skills/build/ui-copy/SKILL.md) | build | Write or change user-visible strings: titles, labels, errors, empty states, accessibility labels, permission prompts, API errors and emails. |
 | [`address-review`](./skills/review/address-review/SKILL.md) | review | Triage the review comments of this branch's PR, or of a PR or review link: judge each comment, fix the valid ones, commit and push, reply, and resolve the threads. |
 | [`explain-change`](./skills/review/explain-change/SKILL.md) | review | Answer a question about changed lines and post the answer as an inline comment on this branch's PR. |
