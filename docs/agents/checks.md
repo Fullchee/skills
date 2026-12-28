@@ -1,3 +1,3 @@
 # Check command
 
-`mise run test`
+`mise run lint && mise run test`

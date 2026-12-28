@@ -20,6 +20,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # betterleaks scans the full history
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
@@ -27,6 +29,10 @@ jobs:
       # The runner's shellcheck and shfmt can differ from the versions the scripts are written for.
       - run: uv tool install shellcheck-py==0.12.0.1 && uv tool install shfmt-py==4.3.0
       - run: uv run --frozen pytest -q
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.7.1
+        if: ${{ !cancelled() }}
+      - run: mise run lint
+        if: ${{ !cancelled() }}
       # Skips an upstream copy (THIRD_PARTY.md): a lint fix would fork it.
       - run: git ls-files '*.sh' '*.bash' ':!skills/build/diagnosing-bugs' | xargs shellcheck
         if: ${{ !cancelled() }}

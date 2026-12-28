@@ -30,6 +30,9 @@ pre-commit:
     ruff:
       glob: "*.py"
       run: uv run ruff check {staged_files} && uv run ruff format --check {staged_files}
+    secrets:
+      # main is public as soon as it is pushed, so CI would find a secret too late
+      run: git diff --cached -U0 | sed -n 's/^+//p' | mise exec -- betterleaks stdin --redact --no-banner --ignore-file .betterleaksignore
     ty:
       # checks the whole project: a change in one file can break types in another
       glob: "*.py"
