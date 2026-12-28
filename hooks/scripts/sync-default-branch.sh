@@ -27,11 +27,13 @@ default=$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null || echo 
 default=${default#origin/}
 
 # A hook has no terminal, so a credential prompt would hang until the timeout.
-GIT_TERMINAL_PROMPT=0 git fetch --quiet origin "${default}"
+# A git pull in the same worktree reads FETCH_HEAD, and would merge the default branch into its own.
+GIT_TERMINAL_PROMPT=0 git fetch --quiet --no-write-fetch-head origin "${default}"
 
 checkout=$(git for-each-ref --format='%(worktreepath)' "refs/heads/${default}")
 if [[ -z ${checkout} ]]; then
-	git fetch --quiet . "refs/remotes/origin/${default}:refs/heads/${default}"
+	# No --quiet, because it hides why git refuses to move the branch.
+	git fetch --no-write-fetch-head . "refs/remotes/origin/${default}:refs/heads/${default}"
 	exit 0
 fi
 if [[ ! -d ${checkout} ]]; then
@@ -48,10 +50,12 @@ for operation in MERGE_HEAD rebase-merge rebase-apply CHERRY_PICK_HEAD REVERT_HE
 done
 
 # Another session may be editing this checkout; never change files under it.
-edits=$(git -C "${checkout}" status --porcelain --untracked-files=no)
+# A plain status locks the index, which fails a git command that the other session runs.
+edits=$(git --no-optional-locks -C "${checkout}" status --porcelain --untracked-files=no)
 if [[ -n ${edits} ]]; then
 	echo "skipped: ${checkout} has uncommitted edits"
 	exit 0
 fi
 
-git -C "${checkout}" merge --ff-only --quiet "refs/remotes/origin/${default}"
+# Git merge overwrites an ignored file, such as .env, when origin starts to track it.
+git -C "${checkout}" merge --ff-only --no-overwrite-ignore --quiet "refs/remotes/origin/${default}"

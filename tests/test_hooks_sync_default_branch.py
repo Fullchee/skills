@@ -15,6 +15,7 @@ LOG = "claude-sync-main.log"
 STAMP = "claude-sync-main.stamp"
 GIT_ENV = {
     **{key: value for key, value in os.environ.items() if not key.startswith("GIT_")},
+    "LC_ALL": "C",
     "GIT_CONFIG_GLOBAL": os.devnull,
     "GIT_CONFIG_SYSTEM": os.devnull,
     "GIT_AUTHOR_NAME": "t",
@@ -24,15 +25,15 @@ GIT_ENV = {
 }
 
 
-def _git(cwd: Path, *args: str) -> str:
+def _git(cwd: Path, *args: str, env: dict[str, str] | None = None) -> str:
     return subprocess.run(
-        ["git", *args], cwd=cwd, env=GIT_ENV, text=True, capture_output=True, check=True
+        ["git", *args], cwd=cwd, env=GIT_ENV | (env or {}), text=True, capture_output=True, check=True
     ).stdout.strip()
 
 
-def _commit(repo: Path, body: str) -> str:
-    (repo / "file").write_text(body)
-    _git(repo, "add", "file")
+def _commit(repo: Path, body: str, file: str = "file") -> str:
+    (repo / file).write_text(body)
+    _git(repo, "add", file)
     _git(repo, "commit", "-qm", body)
     return _git(repo, "rev-parse", "HEAD")
 
@@ -94,15 +95,59 @@ def test_leaves_a_checkout_with_uncommitted_edits(origin: Path, clone: Path) -> 
     assert "uncommitted edits" in (clone / ".git" / LOG).read_text()
 
 
-def test_leaves_a_checkout_in_the_middle_of_a_merge(origin: Path, clone: Path) -> None:
+@pytest.mark.parametrize("operation", ["MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_LOG"])
+def test_leaves_a_checkout_in_the_middle_of_a_git_operation(origin: Path, clone: Path, operation: str) -> None:
     before = _git(clone, "rev-parse", "HEAD")
-    (clone / ".git" / "MERGE_HEAD").write_text(f"{before}\n")
+    (clone / ".git" / operation).write_text(f"{before}\n")
     _commit(origin, "two")
 
     _sync(clone)
 
     assert _git(clone, "rev-parse", "HEAD") == before
-    assert "MERGE_HEAD" in (clone / ".git" / LOG).read_text()
+    assert f"skipped: {clone} is in the middle of a git operation ({operation})" in (clone / ".git" / LOG).read_text()
+
+
+def test_leaves_a_default_branch_that_is_being_rebased(origin: Path, clone: Path, default: str) -> None:
+    before = _git(clone, "rev-parse", default)
+    _git(clone, "rebase", "-i", "--root", env={"GIT_SEQUENCE_EDITOR": "echo break >"})
+    _commit(origin, "two")
+
+    _sync(clone)
+
+    assert _git(clone, "rev-parse", default) == before
+    assert "refusing to fetch" in (clone / ".git" / LOG).read_text()
+
+
+def test_keeps_an_ignored_file_that_origin_starts_to_track(origin: Path, clone: Path) -> None:
+    (clone / ".git" / "info" / "exclude").write_text(".env\n")
+    (clone / ".env").write_text("mine")
+    _commit(origin, "theirs", file=".env")
+
+    _sync(clone)
+
+    assert (clone / ".env").read_text() == "mine"
+    assert "would be overwritten" in (clone / ".git" / LOG).read_text()
+
+
+def test_keeps_the_fetch_head_that_a_pull_in_the_same_worktree_reads(origin: Path, clone: Path, default: str) -> None:
+    _git(clone, "switch", "-qc", "feature")
+    _git(clone, "fetch", "-q", "origin", default)
+    fetched = _git(clone, "rev-parse", "FETCH_HEAD")
+    merged = _commit(origin, "two")
+
+    _sync(clone)
+
+    assert _git(clone, "rev-parse", default) == merged
+    assert _git(clone, "rev-parse", "FETCH_HEAD") == fetched
+
+
+def test_never_locks_the_index_to_check_for_edits(clone: Path) -> None:
+    os.utime(clone / "file", (0, 0))
+    index = (clone / ".git" / "index").read_bytes()
+
+    _sync(clone)
+
+    assert (clone / ".git" / "index").read_bytes() == index
 
 
 def test_keeps_local_commits_that_origin_does_not_have(origin: Path, clone: Path) -> None:
@@ -112,7 +157,20 @@ def test_keeps_local_commits_that_origin_does_not_have(origin: Path, clone: Path
     _sync(clone)
 
     assert _git(clone, "rev-parse", "HEAD") == local
-    assert "failed: exit" in (clone / ".git" / LOG).read_text()
+    assert "Not possible to fast-forward" in (clone / ".git" / LOG).read_text()
+
+
+def test_logs_why_it_keeps_local_commits_when_no_worktree_has_the_branch(
+    origin: Path, clone: Path, default: str
+) -> None:
+    local = _commit(clone, "local")
+    _git(clone, "switch", "-qc", "feature")
+    _commit(origin, "two")
+
+    _sync(clone)
+
+    assert _git(clone, "rev-parse", default) == local
+    assert "non-fast-forward" in (clone / ".git" / LOG).read_text()
 
 
 def test_syncs_again_only_after_the_throttle(origin: Path, clone: Path) -> None:
