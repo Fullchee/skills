@@ -15,7 +15,7 @@ Before the first question, call the Skill tool for `domain-modeling` and follow 
 
 Before the first question, privately write your one-sentence read of what the user wants and an overall confidence from 0 to 100%. Ground it in the request, the code and the docs. Do not print the numbers.
 
-- **Attack the premise first**, however sure you are of what the user wants. Look for evidence in the code, docs and history that the problem is not real, that something already solves it, or that doing nothing or a smaller change is enough. If you find some, make it the first question: state the evidence and offer the smaller option, or dropping the idea, against the original plan. If you find none, say so in one line and move on. Once the user has answered, do not raise it again.
+- **Attack the premise first**, however sure you are of what the user wants. Look for evidence in the code, docs and history that the problem is not real, that something already solves it, or that doing nothing or a smaller change is enough. If you find some, make it the first question: state the evidence and offer the smaller option, or dropping the idea, against the original plan. If you find none, move on. Once the user has answered, do not raise it again.
 - **95% or more, and the premise holds**: ask nothing except a missing **Why**, as below. Then go to **Done** and restate the plan.
 - **Below 95%**: name what is missing (who, why, success, the binding constraint) and grill only on that.
 - **Why**: if the user, the ticket and the code do not show the problem behind the change, ask it in the first round, however sure you are. Offer 2 or 3 reasons that you guess. The PR description starts with this reason.
