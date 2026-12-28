@@ -75,6 +75,24 @@ def test_skips_the_hook_when_the_project_enables_dev_tools(tmp_path: Path) -> No
     assert result.stdout == ""
 
 
+@pytest.mark.parametrize("script", ["block-filtered-check-output.sh", "strip-claude-attribution.sh"])
+def test_bash_hooks_start_no_jq_for_a_command_that_cannot_match(tmp_path: Path, script: str) -> None:
+    _enable_plugins(tmp_path, {"other@x": True})
+
+    result = subprocess.run(
+        ["bash", "-x", UNLESS_DEV_TOOLS, "bash", "-x", SCRIPTS / script],
+        input=json.dumps({"transcript_path": "/home/me/.claude/x.jsonl", "tool_input": {"command": "ls -la | head"}}),
+        env={**os.environ, "CLAUDE_PROJECT_DIR": str(tmp_path)},
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+
+    assert result.returncode == 0
+    assert script in result.stderr
+    assert not re.search(r"^\++ (PATH=\S+ )?jq ", result.stderr, re.MULTILINE)
+
+
 def _load_toolchain(project: Path, bin_dir: Path, env_file: Path) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["bash", LOAD_TOOLCHAIN],

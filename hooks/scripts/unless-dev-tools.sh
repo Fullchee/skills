@@ -4,10 +4,11 @@
 # Usage: unless-dev-tools.sh <command> [args...]
 set -euo pipefail
 
-input=$(cat)
+input=$(</dev/stdin)
 project=${CLAUDE_PROJECT_DIR:-$(jq -r '.cwd // empty' <<<"${input}" || true)}
 settings="${project}/.claude/settings.json"
-if [[ -f ${settings} ]]; then
+# Starting jq takes seconds on a loaded machine, so start it only for settings that name the plugin.
+if [[ -f ${settings} && $(<"${settings}") == *dev-tools@dev-tools* ]]; then
 	enabled=$(jq -r '.enabledPlugins["dev-tools@dev-tools"] // false' "${settings}" 2>/dev/null || true)
 	if [[ ${enabled} == true ]]; then
 		exit 0

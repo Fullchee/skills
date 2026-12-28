@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # Refuses a check or test command piped to a filter: a filtered run hides failures, and the Bash tool already spools long output to a file.
 # jq, not python3: this runs before every Bash call, and Python's startup pushed it past its timeout on a loaded machine.
-command=$(jq -r '.tool_input.command // ""')
+input=$(</dev/stdin)
+# Starting jq takes seconds on a loaded machine, and only a command that names a check and has a pipe can match.
+[[ ${input} == *'|'* && ${input} =~ bun|npm|make|mise|uv|jest|pytest|check\.sh ]] || exit 0
+# A mise shim makes jq about 10 times slower, so look in the system folders first.
+command=$(PATH="/opt/homebrew/bin:/usr/bin:${PATH}" jq -r '.tool_input.command // ""' <<<"${input}")
 
 # These phrases are distinctive enough to match anywhere in the command.
 phrase='(bun|npm)[[:space:]]+(run[[:space:]]+)?(check|test|typecheck|lint)[^[:space:]]*|bunx[[:space:]]+(jest|tsc|oxlint)|make[[:space:]]+(check|test|lint)[^[:space:]]*|mise[[:space:]]+run[[:space:]]+check|uv[[:space:]]+run[[:space:]]+(--[^[:space:]]+[[:space:]]+)*(pytest|ruff|ty)'
