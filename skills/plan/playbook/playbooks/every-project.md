@@ -37,7 +37,7 @@ Practices for any new personal project, whatever its stack. Harvested from portf
 
 - **Lefthook for every hook**: manage hooks with lefthook so one file lists them all. Tools: lefthook (all stacks, proven in portfolio, prices, skills, pomodoro, cronbar, orca-open-pr). Setup: `"prepare": "lefthook install"` in `package.json`.
 - **Time budget**: keep pre-commit under 3 seconds. Run slower checks in pre-push or CI. Setup: format, secrets scan and typecheck in pre-commit. Lint, Fallow and tests in pre-push on `{push_files}` only.
-- **Block commits and pushes to main**: a pre-commit script refuses commits on `main` and a pre-push script refuses pushes to `refs/heads/main`. Use `scripts:`, not `commands:`, since lefthook skips commands when no files match. Tools: `no-commit-to-main.sh` and `no-push-to-main.sh` (all stacks, proven in android-webpage-wrapper at `android-webpage-wrapper/.lefthook/`).
+- **No hook that blocks `main`**: finished work goes straight to `main`, so no hook refuses commits or pushes there.
 - **Lint commit messages**: run commitlint in the `commit-msg` hook. Lefthook ignores unknown hook names, so a misspelled hook never runs. Source: `portfolio/AGENTS.md`. Tools: commitlint with `@commitlint/config-conventional` (proven in portfolio at `portfolio/commitlint.config.mjs`, prices). Setup: `commit-msg: commands: commitlint: run: bunx commitlint --edit {1}`.
 - **Reinstall when the lock changes**: `post-checkout`, `post-merge` and `post-rewrite` hooks reinstall packages when the lockfile hash changes, since parallel sessions add dependencies. Tools: `install-if-lock-changed.sh` (bun, proven in portfolio, prices). Setup: store the lock hash in `node_modules/.installed-bun-lock-hash`.
 - **Skip the install for docs-only worktrees**: create them with `LEFTHOOK=0 git worktree add …`, then format changed files before pushing with `--no-verify`.
@@ -51,7 +51,7 @@ Practices for any new personal project, whatever its stack. Harvested from portf
 ## CI
 
 - **One check job mirrored locally**: CI runs lint, typecheck, test and Fallow as separate steps with `if: ${{ !cancelled() }}`, so each result shows. A `check` script runs the same steps in the same order and prints only failed output. Source: `portfolio/AGENTS.md`. Tools: `scripts/check.ts` (TypeScript, proven in portfolio), `just test` (Kotlin, proven in questrade-cash-overlay at `questrade-cash-overlay/Justfile`). Setup: `bun run check`.
-- **Required check through a ruleset**: trigger CI on `pull_request` with no path filter, and require the `check` job in a GitHub ruleset that blocks direct pushes to `main`. Personal accounts have no default rulesets. Setup: run `gh-require-ci` after adding the workflow.
+- **Run CI on every push to `main`**: trigger CI on `push` to `main` and on `pull_request`. Never require a check or a PR through a ruleset, because that blocks direct pushes. A ruleset can still refuse force pushes and branch deletion. Tools: GitHub rulesets (proven in questrade-cash-overlay).
 - **Pin every action to a commit**: commit `.github/workflows/actions.lock` and regenerate it after any `uses:` change. zizmor fails on a `uses:` missing from the lock. Source: `orca-open-pr/AGENTS.md`. Tools: `gh actions-lock` (proven in orca-open-pr, orca-speak-reply). Setup: `GH_TOKEN=$(gh auth token --user Fullchee) gh actions-lock`. Add `gh actions-lock --no-fix` to pre-commit.
 - **Harden workflows**: set `permissions: contents: read`, `persist-credentials: false` on checkout, and a `timeout-minutes` on each job. Tools: zizmor (proven in orca-open-pr).
 - **Cancel stale PR runs only**: set a `concurrency` group per ref, and cancel in progress only for pull requests so `main` runs finish. Tools: GitHub Actions (proven in pomodoro at `pomodoro/.github/workflows/ci.yml` and orca-open-pr at `orca-open-pr/.github/workflows/ci.yml`).
@@ -76,7 +76,7 @@ Practices for any new personal project, whatever its stack. Harvested from portf
 ## Commits, branches and releases
 
 - **Conventional commits**: every commit and PR title follows Conventional Commits. A merge commit also needs an allowed type such as `refactor:`. Source: `portfolio/AGENTS.md`, `portfolio/AGENTS.md`. Tools: commitlint (proven in portfolio, prices).
-- **Draft PR, AI review, owner merge**: land each change through a draft PR with a conventional title and `Closes #N`. An AI review marks it ready. The owner squash-merges. Never enable auto-merge on your own PR.
+- **Push finished work to `main`**: work in a worktree, then run `git push origin HEAD:main`. Do not open a PR. Check the CI run on `main`, and push a fix if it fails. Source: `questrade-cash-overlay/AGENTS.md`.
 - **Version from the commit type**: `feat` bumps minor, `fix` and `perf` bump patch, `!` bumps major. Docs and chores ship nothing. Tag each release `vX.Y.Z`. Source: `pomodoro/AGENTS.md`, `orca-open-pr/AGENTS.md`, `orca-open-pr/AGENTS.md`.
 
 ## Issue tracking and domain docs
@@ -115,7 +115,6 @@ Repos differed on these. Use the choice below.
 
 - **Release-age delay**: wait 7 days before installing a new release.
 - **CLAUDE.md form**: use a `CLAUDE.md` file that holds `@AGENTS.md`, not a symlink.
-- **How changes land**: follow the global `AGENTS.md`. Without a rule there, use draft PRs behind a ruleset.
 - **Action pinning**: use `actions.lock`, not inline SHAs or bare tags.
 - **Lint and format tool for TypeScript**: use Vite+ `vp check`, as prices does.
 - **Hook time budget**: keep pre-commit under 3 seconds. Run typechecks and full tests in pre-push or CI.

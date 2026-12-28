@@ -84,5 +84,5 @@ Each conflict defaults to the newer repo's choice. The older choice stays in the
 - **Release build and tag**: questrade-cash-overlay ships a signed release APK tagged `v<versionName>` through `just release`. android-webpage-wrapper ships debug APKs tagged by date and time through `mise run build`. android-webpage-wrapper is newer. Default: android-webpage-wrapper's date-tagged APKs from `mise run build`.
 - **Task runner**: questrade-cash-overlay uses a `Justfile`. android-webpage-wrapper uses `mise-tasks/`. android-webpage-wrapper is newer. Default: `mise-tasks/`.
 - **Git hooks**: questrade-cash-overlay runs `just test leaks` in `.githooks/pre-push` through `core.hooksPath`. The Swift repos and android-webpage-wrapper use lefthook. Default: lefthook, as `every-project.md` says.
-- **Finishing work**: questrade-cash-overlay/AGENTS.md says to merge into `main` and push `main`. android-webpage-wrapper's lefthook blocks pushes to `main`. android-webpage-wrapper is newer (2026-11-22 vs 2026-11-20). Default: open a PR. Never push to `main`.
+- **Finishing work**: push finished work to `main` without a PR, as `every-project.md` says.
 - **Dependency versions**: questrade-cash-overlay uses a version catalog. android-webpage-wrapper writes versions inline in `build.gradle.kts` and has no Renovate file. Default: versions inline in `build.gradle.kts`.

@@ -97,4 +97,4 @@ Each conflict defaults to the newer repo's choice. The older choice stays in the
 
 - **How CI picks Xcode**: pomodoro runs `macos-26` and selects the newest `/Applications/Xcode_*.app` with `xcode-select`, keying the cache on its build number. cronbar runs `xcode-27` with `DEVELOPER_DIR` pinned to Xcode 27.2. pomodoro's `ci.yml` is newer (2026-12-02 vs 2026-11-30). Default: pomodoro's newest-Xcode selection.
 - **swift-format indent**: pomodoro uses 2 spaces (default). cronbar uses 4. pomodoro's `.swift-format` is newer (2026-12-02 vs 2026-11-30). Default: 2 spaces.
-- **Block commits to main in hooks**: cronbar's lefthook blocks commits on `main` with a script in `.lefthook/`. pomodoro's lefthook has no such guard. pomodoro's `lefthook.yml` is newer (2026-12-02 vs 2026-11-28). Default: no hook guard. The ruleset blocks pushes to `main`.
+- **Block commits to main in hooks**: do not. Finished work goes straight to `main`, as `every-project.md` says.
