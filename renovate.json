@@ -1,4 +1,13 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>Fullchee/renovate-config"]
+  "extends": ["github>Fullchee/renovate-config"],
+  "packageRules": [
+    {
+      "description": "The artifact renderer's `astro check` needs TypeScript 6's API and refuses TypeScript 7.",
+      "matchFileNames": ["skills/ship/artifact/renderer/package.json"],
+      "matchPackageNames": ["typescript"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    }
+  ]
 }
