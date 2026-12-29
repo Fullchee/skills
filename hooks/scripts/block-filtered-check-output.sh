@@ -7,15 +7,21 @@ input=$(cat)
 # Any text up to an unescaped quote, so a word in the folder or the description never counts.
 in_command='"command":[[:space:]]*"([^"]|\\")*'
 # Every tool in the patterns below must be in this list too.
-[[ ${input} =~ ${in_command}\| && ${input} =~ ${in_command}(bun|npm|make|mise|uv|node|jest|pytest|vitest|vp|tsc|oxlint|fallow|check\.sh) ]] || exit 0
+[[ ${input} =~ ${in_command}\| && ${input} =~ ${in_command}(bun|npm|npx|make|mise|uv|node|jest|pytest|vitest|vp|tsc|oxlint|oxfmt|fallow|stryker|check\.sh) ]] || exit 0
+# The text that a search looks for can name a tool or hold a pipe, such as `rg "jest|tsc"`, and it runs nothing.
+drop_search_text='gsub("(?<search>(^|[;&|(\\n]|\\s-exec)\\s*((do|then)\\s+|xargs\\s+(-\\S+\\s+)*)?(rg|grep|awk|sed|jq|git\\s+(-C\\s+\\S+\\s+|-\\S+\\s+)*(grep|log|diff))\\s)(\\\\.|[^\\\\\"\u0027|;&)\\n]|\"(\\\\.|[^\"\\\\])*\"|\u0027[^\u0027]*\u0027)*"; .search)'
+# A folder or package can be called `test-utils`, which is not the script that runs.
+drop_flag_values='gsub("\\s(--filter|--cwd|--prefix|--workspace|-F|-w)\\s+[^\\s|;&]+"; "")'
 # A mise shim makes jq about 10 times slower, so look in the system folders first.
-command=$(PATH="/opt/homebrew/bin:/usr/bin:${PATH}" jq -r '.tool_input.command // ""' <<<"${input}")
+command=$(PATH="/opt/homebrew/bin:/usr/bin:${PATH}" jq -r ".tool_input.command // \"\" | ${drop_search_text} | ${drop_flag_values}" <<<"${input}")
 
+flags='(-[^[:space:]]+[[:space:]]+([^-[:space:]][^[:space:]]*[[:space:]]+)?)*'
+frontend_tool='jest|vitest|tsc|oxlint|oxfmt|fallow|stryker|vp[[:space:]]+(run[[:space:]]+)?(test|check|lint|fmt)[^[:space:]]*'
 # These phrases are distinctive enough to match anywhere in the command.
-phrase='(bun|npm)[[:space:]]+(run[[:space:]]+)?(check|test|typecheck|lint|fallow|coverage)[^[:space:]]*|(bunx[[:space:]]+|node_modules/\.bin/)(jest|vitest|tsc|oxlint|oxfmt|fallow|stryker|vp[[:space:]]+(test|check|lint))|make[[:space:]]+(check|test|lint)[^[:space:]]*|mise[[:space:]]+run[[:space:]]+check|uv[[:space:]]+run[[:space:]]+(--[^[:space:]]+[[:space:]]+)*(pytest|ruff|ty)'
-# These names are also search terms and file arguments, so they count only where a command starts.
-name='jest|pytest|vitest|tsc|oxlint|fallow|vp[[:space:]]+(test|check|lint)|node[[:space:]]+--test|(\./)?scripts/check\.sh'
-command_start=$'(^|[;&|(\n])[[:space:]]*((time|(ba)?sh([[:space:]]+-[^[:space:]]+)*)[[:space:]]+)?'
+phrase="(bun|npm)[[:space:]]+${flags}(run[[:space:]]+${flags})?(check|test|typecheck|lint|fallow|coverage)[^[:space:]]*|(bunx|npx|bun([[:space:]]+(run|x))?)[[:space:]]+${flags}(${frontend_tool})|make[[:space:]]+(check|test|lint)[^[:space:]]*|mise[[:space:]]+run[[:space:]]+check|uv[[:space:]]+run[[:space:]]+${flags}(pytest|ruff|ty)"
+# These names are also file arguments, so they count only where a command starts.
+name="([^[:space:]]*node_modules/\.bin/)?(${frontend_tool})|pytest|node[[:space:]]+${flags}--test|(\./)?scripts/check\.sh"
+command_start=$'(^|[;&|(\n])[[:space:]]*(([A-Za-z_][A-Za-z0-9_]*=("[^"]*"|[^[:space:]]*)|time|env|if|then|do|!|\{|timeout[[:space:]]+[^[:space:]]+|(ba)?sh([[:space:]]+-[^[:space:]]+)*|node([[:space:]]+-[^[:space:]]+)*)[[:space:]]+)*'
 check_re="((^|[[:space:];&|(])(${phrase})|${command_start}(${name}))([[:space:];&|)]|\$)"
 filter_re='(^|[^|])\|&?[[:space:]]*(head|tail|grep|rg)([[:space:]]|$)'
 
