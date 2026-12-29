@@ -35,6 +35,7 @@ Browse them, with a map of how they connect, at <https://fullchee.github.io/skil
 | [`update-skill`](./skills/meta/update-skill/SKILL.md) | meta | Apply a described change to a skill: `/update-skill <skill_name> <change>`. Turns review lessons into `review-pr` rules and mirrors them into write-time rules. |
 | [`writing-for-agents`](./skills/meta/writing-for-agents/SKILL.md) | meta | Style guide for skills, `AGENTS.md` and `CLAUDE.md`. Copy of `mattpocock/skills`. |
 | [`retro`](./skills/meta/retro/SKILL.md) | meta | Retrospective on a coding session: suggest changes to the agent's environment. Fork of `mattpocock/skills`. |
+| [`log-session-lessons`](./skills/meta/log-session-lessons/SKILL.md) | meta | Review the past week's Claude sessions in a repo, add each new lesson to its Lessons log, and list cleanup candidates. Made for a weekly scheduled run. |
 
 ## Install
 

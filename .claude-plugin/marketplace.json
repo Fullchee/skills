@@ -19,6 +19,7 @@
         "./skills/build/tdd",
         "./skills/build/ui-copy",
         "./skills/build/wizard",
+        "./skills/meta/log-session-lessons",
         "./skills/meta/retro",
         "./skills/meta/update-skill",
         "./skills/meta/writing-for-agents",
