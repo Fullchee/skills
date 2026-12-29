@@ -35,7 +35,7 @@ Before you fix a run you were given, look at `circleci run list --branch <branch
 
 - **Tests failed**: `circleci testresult list <job ID>` names each failed test. Add `--json` for its message.
 - **The report omits the cause**: it cuts long logs. `circleci job output get <job ID> --step-num <N> > <file>` saves the whole step. Grep that file.
-- **`## blocked jobs`**: the plan stopped the job, for example because the credits ran out. It has no logs and a rerun fails the same way. Report the reason and stop.
+- **`## blocked jobs`**: the plan stopped the job, for example because the credits ran out. It has no logs and a rerun fails the same way. Report the reason. Say which commits did not deploy. Then stop.
 
 For each failed job, quote the line that shows the cause before you go to step 3.
 
