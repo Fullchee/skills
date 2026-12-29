@@ -42,6 +42,7 @@ The human switches between browser and terminal, so write every stage to be **sc
 - **Verb first, exact label**: `step "Click \"Reveal test key\""`, using the button or field name as the page shows it.
 - **Reasons in one `note`**: a single dim line, only when the human needs the why.
 - **Proof under its step**: call `write_env`, `set_secret` or `set_var` right after the `ask` that captured the value, so its `✓` line prints under that step. Finished stages stay on screen, so the human can scroll up and check them.
+- **Pairs together**: when two values only work as a pair, such as a client ID and its secret, `ask` for both before you write either one. A human who stops between them then keeps the old pair whole.
 
 **Done when:** every value from step 1 is captured, each `✓` prints under the step that produced it, and every `step` holds one action.
 
