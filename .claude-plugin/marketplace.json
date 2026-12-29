@@ -35,7 +35,6 @@
         "./skills/review/push-fixes",
         "./skills/review/review-pr",
         "./skills/ship/artifact",
-        "./skills/ship/close-orca-tab",
         "./skills/ship/create-pr",
         "./skills/ship/merge-pr",
         "./skills/ship/sync-pr",
