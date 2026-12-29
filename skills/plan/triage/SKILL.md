@@ -1,6 +1,6 @@
 ---
 name: triage
-description: Move issues and external PRs through a state machine of triage roles, categorise, verify, grill if needed, and write agent-ready briefs. Use when the user asks to triage issues, tickets or external PRs.
+description: Move issues and external PRs through a state machine of triage roles, categorise, verify, grill if needed, and write agent-ready briefs. Use when the user asks to triage one or all untriaged issues, tickets or external PRs.
 ---
 
 # Triage
@@ -45,7 +45,7 @@ State transitions: an unlabeled issue normally goes to `needs-triage` first; fro
 
 ## Invocation
 
-The maintainer invokes `/triage` and describes what they want in natural language. Interpret the request and act. Examples:
+Bare `/triage` runs [Triage everything untriaged](#triage-everything-untriaged). Otherwise the maintainer describes what they want in natural language. Interpret the request and act. Examples:
 
 - "Show me anything that needs my attention"
 - "Let's look at #42" (issue or PR)
@@ -63,6 +63,16 @@ Query the issue tracker and present three buckets, oldest first:
 When PRs are in scope, include external PRs in these buckets and tag each line `[PR]` or `[issue]`. Discovery surfaces only _external_ PRs (the tracker config defines who counts as external), so a collaborator's in-flight PR is not triage work. This filter is discovery-only; an explicitly named PR is always triaged regardless of author.
 
 Show counts and a one-line summary per item. Let the maintainer pick.
+
+## Triage everything untriaged
+
+The maintainer gives one approval for the whole batch, so the tracker stays unchanged until step 3.
+
+1. **Investigate.** Collect every item in the three buckets above. For each, run steps 1 (gather context) and 3 (verify the claim) of [Triage a specific issue or PR](#triage-a-specific-issue-or-pr). Done when every item has a recommended category and state, or a named open question that only the maintainer can answer. If the buckets are empty, say so and stop.
+2. **Recommend.** Show one table, oldest first: item, title, category, state, and a one-line reason that includes the verification result. Mark duplicates within the batch. List the items with an open question below the table, each with its question. Ask which rows to apply, e.g. "all except #42", and wait.
+3. **Apply.** Apply the outcome (step 5 below) for each approved row. A row the maintainer changes gets their category and state. Leave a row they exclude as it was.
+4. **Grill the rest.** Take the items with an open question one at a time, through steps 4 and 5 below.
+5. **Report** the count per state, and every item still untriaged with its reason.
 
 ## Triage a specific issue or PR
 

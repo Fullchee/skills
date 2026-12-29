@@ -10,7 +10,7 @@ Browse them, with a map of how they connect, at <https://fullchee.github.io/skil
 | [`domain-modeling`](./skills/plan/domain-modeling/SKILL.md) | plan | Build and sharpen the domain model: `GLOSSARY.md` terms and ADRs. Copy of `mattpocock/skills`. |
 | [`playbook`](./skills/plan/playbook/SKILL.md) | plan | Good practices per project type, such as a Cloudflare Worker, Next.js site or macOS app. `scripts/update-playbooks.sh` updates the pages weekly. |
 | [`questionnaire`](./skills/plan/questionnaire/SKILL.md) | plan | Turn decisions you cannot make alone into a checked questionnaire for one person, publish it at a secret Cloudflare link, and merge the answers back into the repo. Started from `to-questionnaire` in `mattpocock/skills`. |
-| [`triage`](./skills/plan/triage/SKILL.md) | plan | Move issues through triage roles and labels, verify, and write agent briefs. Fork of `mattpocock/skills`. |
+| [`triage`](./skills/plan/triage/SKILL.md) | plan | Move one issue, or every untriaged one, through triage roles and labels, verify, and write agent briefs. Fork of `mattpocock/skills`. |
 | [`handoff`](./skills/build/handoff/SKILL.md) | build | Compact the conversation into a handoff doc in the temp directory. Callable by users and agents. Fork of `mattpocock/skills`. |
 | [`handoff-orca`](./skills/build/handoff-orca/SKILL.md) | build | Run `/handoff` to write a handoff doc to the temp directory, then launch a new Claude chat (Opus by default, Sonnet on request, bypass permissions) in Orca's chat UI that reads it. |
 | [`hex-vocabulary`](./skills/build/hex-vocabulary/SKILL.md) | build | Add a "replace work tree with worktree" rule to Hex's dictation vocabulary file in the chezmoi repo, commit it, apply it, and report what changed. |
