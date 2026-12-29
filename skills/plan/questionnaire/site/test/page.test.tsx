@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitForElementToBeRemoved } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { App } from "#page/App.tsx";
 import type { Answers } from "#page/types.ts";
@@ -67,7 +67,7 @@ test("text that fails to save stays on screen and goes out on retry", async () =
 
   isOffline = false;
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-  await waitFor(() => expect(screen.queryByText(/didn't save/u)).toBeNull());
+  await waitForElementToBeRemoved(() => screen.queryByText(/didn't save/u));
   expect(puts).toEqual([{ path: "answers/why", body: { value: "A notebook" } }]);
 });
 
