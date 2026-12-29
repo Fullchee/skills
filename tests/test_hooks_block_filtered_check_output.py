@@ -52,6 +52,12 @@ def hook_exit_code(command: str) -> int:
         "bash scripts/check.sh | tail",
         "bash -x scripts/check.sh | tail",
         'echo "a b" && make check | tail',
+        "bun run fallow:changed | rg unused",
+        "bunx vp test run --project api | tail",
+        "node_modules/.bin/oxfmt --check | head",
+        "vp check | tail",
+        "cd web && tsc --noEmit |& tail",
+        "node --test scripts/x.test.ts | grep fail",
     ],
 )
 def test_refuses_filtered_check(command: str) -> None:
@@ -70,6 +76,9 @@ def test_refuses_filtered_check(command: str) -> None:
         "make check",
         "make help | grep check",
         "grep -n foo scripts/check.sh | head",
+        "rg fallow package.json | head",
+        "ls node_modules/.bin | grep vitest",
+        "node scripts/report.ts | head",
     ],
 )
 def test_allows(command: str) -> None:

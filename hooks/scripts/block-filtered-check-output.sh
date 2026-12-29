@@ -7,14 +7,14 @@ input=$(cat)
 # Any text up to an unescaped quote, so a word in the folder or the description never counts.
 in_command='"command":[[:space:]]*"([^"]|\\")*'
 # Every tool in the patterns below must be in this list too.
-[[ ${input} =~ ${in_command}\| && ${input} =~ ${in_command}(bun|npm|make|mise|uv|jest|pytest|check\.sh) ]] || exit 0
+[[ ${input} =~ ${in_command}\| && ${input} =~ ${in_command}(bun|npm|make|mise|uv|node|jest|pytest|vitest|vp|tsc|oxlint|fallow|check\.sh) ]] || exit 0
 # A mise shim makes jq about 10 times slower, so look in the system folders first.
 command=$(PATH="/opt/homebrew/bin:/usr/bin:${PATH}" jq -r '.tool_input.command // ""' <<<"${input}")
 
 # These phrases are distinctive enough to match anywhere in the command.
-phrase='(bun|npm)[[:space:]]+(run[[:space:]]+)?(check|test|typecheck|lint)[^[:space:]]*|bunx[[:space:]]+(jest|tsc|oxlint)|make[[:space:]]+(check|test|lint)[^[:space:]]*|mise[[:space:]]+run[[:space:]]+check|uv[[:space:]]+run[[:space:]]+(--[^[:space:]]+[[:space:]]+)*(pytest|ruff|ty)'
+phrase='(bun|npm)[[:space:]]+(run[[:space:]]+)?(check|test|typecheck|lint|fallow|coverage)[^[:space:]]*|(bunx[[:space:]]+|node_modules/\.bin/)(jest|vitest|tsc|oxlint|oxfmt|fallow|stryker|vp[[:space:]]+(test|check|lint))|make[[:space:]]+(check|test|lint)[^[:space:]]*|mise[[:space:]]+run[[:space:]]+check|uv[[:space:]]+run[[:space:]]+(--[^[:space:]]+[[:space:]]+)*(pytest|ruff|ty)'
 # These names are also search terms and file arguments, so they count only where a command starts.
-name='jest|pytest|(\./)?scripts/check\.sh'
+name='jest|pytest|vitest|tsc|oxlint|fallow|vp[[:space:]]+(test|check|lint)|node[[:space:]]+--test|(\./)?scripts/check\.sh'
 command_start=$'(^|[;&|(\n])[[:space:]]*((time|(ba)?sh([[:space:]]+-[^[:space:]]+)*)[[:space:]]+)?'
 check_re="((^|[[:space:];&|(])(${phrase})|${command_start}(${name}))([[:space:];&|)]|\$)"
 filter_re='(^|[^|])\|&?[[:space:]]*(head|tail|grep|rg)([[:space:]]|$)'
