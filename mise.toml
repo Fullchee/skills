@@ -44,16 +44,22 @@ run = [
     "uv run --frozen ruff check",
     "uv run --frozen ruff format --check",
     "uv run --frozen ty check",
+    "uv run --frozen ty check --python-version 3.9 hooks skills workflows",
     "betterleaks git --redact --no-banner --ignore-file .betterleaksignore",
     "zizmor --offline .github",
     "actionlint",
     "claude plugin validate .",
 ]
 
+[tasks.test-python39]
+description = "Test the hooks and skill scripts on Python 3.9, the version macOS ships"
+run = "uv run --no-project --python 3.9 --with pytest==8.4.2 --with pytest-xdist==3.8.0 pytest -q -n 4"
+
 [tasks.test]
 description = "Run the Python, site and questionnaire page test suites"
 run = [
     "uv run pytest -q",
+    "mise run test-python39",
     "cd site && bun test",
     "cd skills/plan/questionnaire/site && bun run typecheck && bun run test",
 ]

@@ -1,7 +1,9 @@
+from __future__ import annotations
+
 import subprocess
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from typing import TYPE_CHECKING, override
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -188,8 +190,8 @@ def server() -> Iterator[HTTPServer]:
                 self.send_header("Location", f"https://{location}")
             self.end_headers()
 
-        @override
-        def log_message(self, format: str, *args: object) -> None:
+        # typing has @override only since Python 3.12.
+        def log_message(self, *_args: object) -> None:  # ty: ignore[missing-override-decorator, incompatible-method-override]
             pass
 
     with HTTPServer(("127.0.0.1", 0), Handler) as http:

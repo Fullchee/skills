@@ -31,6 +31,8 @@ jobs:
       - run: uv run --frozen pytest -q
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.7.1
         if: ${{ !cancelled() }}
+      - run: mise run test-python39
+        if: ${{ !cancelled() }}
       - run: mise run lint
         if: ${{ !cancelled() }}
       - run: bun install --frozen-lockfile && bun run typecheck && bun run build && bun run test

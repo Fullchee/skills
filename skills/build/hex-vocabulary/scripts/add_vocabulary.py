@@ -5,6 +5,8 @@ Usage: add_vocabulary.py <vocabulary.json> replace <misheard> with <term> [and <
 Prints one line per rule saying what changed: added, updated, or unchanged.
 """
 
+from __future__ import annotations
+
 import json
 import re
 import sys

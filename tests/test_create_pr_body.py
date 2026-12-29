@@ -1,15 +1,15 @@
+from __future__ import annotations
+
 import json
 import subprocess
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import Optional
 
 import pytest
 
 from tests.script_loader import REPO, load_script
-
-if TYPE_CHECKING:
-    from collections.abc import Callable
 
 SCRIPT = "skills/ship/create-pr/scripts/pr_body.py"
 pr_body = load_script(SCRIPT)
@@ -234,8 +234,8 @@ def test_run_command_missing_command_raises() -> None:
         pr_body.run_command("no-such-command-xyz", [])
 
 
-type Call = tuple[str, list[str]]
-type Reply = Callable[[Call], str | None]
+Call = tuple[str, list[str]]
+Reply = Callable[[Call], Optional[str]]
 
 
 @dataclass

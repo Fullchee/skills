@@ -6,6 +6,8 @@ startup, and it prunes at most once a day per repo. It deletes worktrees and bra
 repo opts in with `"env": {"PRUNE_WORKTREES": "1"}` in `.claude/settings.json`. Claude sees its report on the next turn.
 """
 
+from __future__ import annotations
+
 import fcntl
 import io
 import json

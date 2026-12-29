@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import json
 from dataclasses import dataclass, field
 from urllib.parse import quote
@@ -140,7 +142,7 @@ def test_main_no_args_prints_usage(capsys: pytest.CaptureFixture[str]) -> None:
     assert "PR" in capsys.readouterr().err
 
 
-type Json = dict[str, object]
+Json = dict[str, object]
 
 OPEN: Json = {
     "number": 7,

@@ -11,6 +11,8 @@ A WorktreeCreate hook cannot be skipped, so in a repo that enables dev-tools, wh
 gives dev-tools time to create the worktree and leaves the setup script to it.
 """
 
+from __future__ import annotations
+
 import json
 import subprocess
 import sys
@@ -49,7 +51,7 @@ def create(cwd: Path, name: str, *, dev_tools_wait: float = DEV_TOOLS_WAIT_SECON
 def dev_tools_enabled(root: Path) -> bool:
     try:
         settings = json.loads((root / ".claude" / "settings.json").read_text())
-    except OSError, json.JSONDecodeError:
+    except (OSError, json.JSONDecodeError):
         return False
     return isinstance(settings, dict) and settings.get("enabledPlugins", {}).get(DEV_TOOLS_PLUGIN) is True
 
@@ -83,7 +85,7 @@ def _base(root: Path) -> str:
             stdout=STDERR,
             timeout=FETCH_TIMEOUT_SECONDS,
         )
-    except subprocess.CalledProcessError, subprocess.TimeoutExpired:
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
         return remote_default
     return _git(root, "rev-parse", "FETCH_HEAD")
 

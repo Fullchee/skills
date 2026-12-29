@@ -131,13 +131,12 @@ def parse_sections(data: object) -> Sections:
         raise PrError('"body" is not a string')
     texts: dict[str, str] = {}
     for key, placeholder in PLACEHOLDERS.items():
-        match data.get(key):
-            case None:
-                pass
-            case str(text):
-                texts[placeholder] = text
-            case _:
-                raise PrError(f'"{key}" is not a string')
+        text = data.get(key)
+        if text is None:
+            continue
+        if not isinstance(text, str):
+            raise PrError(f'"{key}" is not a string')
+        texts[placeholder] = text
     _check_sketch_marks({key: texts.get(PLACEHOLDERS[key], "") for key in SKETCH_MARKS})
     return Sections(title, texts, body)
 
@@ -319,7 +318,7 @@ def _attach_images(io: Io, pull: int, body: str) -> None:
         io.log(f"Images not uploaded; drag these into the PR: {', '.join(paths)}. {error}")
         return
     # The upload prints one URL per image, in order; a missing URL leaves that image local.
-    uploaded = dict(zip(paths, urls, strict=False))
+    uploaded = dict(zip(paths, urls))
     if missing := [path for path in paths if path not in uploaded]:
         io.log(f"No URL came back for these images; drag them into the PR: {', '.join(missing)}")
     _patch_body(io, pull=pull, body=size_images(body, uploaded))

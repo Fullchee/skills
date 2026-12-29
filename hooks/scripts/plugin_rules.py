@@ -14,6 +14,8 @@ A rule whose file name the project already has under `.claude/rules/` is skipped
 Design follows https://github.com/ericfhernandez/plugin-rules (MIT).
 """
 
+from __future__ import annotations
+
 import fcntl
 import json
 import os

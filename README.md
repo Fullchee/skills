@@ -46,7 +46,7 @@ npx skills@latest add Fullchee/skills                                    # all o
 npx skills@latest add https://github.com/Fullchee/skills/tree/main/skills/review   # one phase
 ```
 
-Claude Code, as one plugin with every skill, workflow and hook:
+Claude Code, as one plugin with every skill, workflow and hook. The scripts need `git`, `gh`, `jq` and Python 3.9 or later:
 
 ```
 /plugin marketplace add Fullchee/skills

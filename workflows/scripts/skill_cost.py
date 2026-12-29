@@ -35,7 +35,7 @@ PRICES = {
 # Claude Code's default model prices a message whose model it did not record.
 DEFAULT_MODEL = "claude-opus-5-5"
 # A transcript line, as Claude Code writes it; its shape varies by entry type.
-type Entry = dict[str, Any]
+Entry = dict[str, Any]
 
 
 @dataclass
@@ -74,7 +74,7 @@ class Usage:
     def dollars(self) -> float:
         return (
             sum(
-                sum(n * p for n, p in zip(row, PRICES.get(model, PRICES[DEFAULT_MODEL]), strict=True))
+                sum(n * p for n, p in zip(row, PRICES.get(model, PRICES[DEFAULT_MODEL])))
                 for model, row in self.counts.items()
             )
             / 1e6

@@ -2,7 +2,7 @@
 
 import json
 import subprocess
-lazy from pathlib import Path
+from pathlib import Path
 
 # Replays canned agent answers by the longest matching label prefix, then prints the workflow's return value.
 HARNESS = """

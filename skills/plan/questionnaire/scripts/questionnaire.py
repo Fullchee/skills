@@ -13,6 +13,8 @@ Usage:
 It needs a Cloudflare login (`bunx wrangler login`). A failure prints its reason to stderr and exits 1.
 """
 
+from __future__ import annotations
+
 import argparse
 import base64
 import json
@@ -26,7 +28,7 @@ import sys
 import tempfile
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import cast
+from typing import Union, cast
 
 SKILL = Path(__file__).resolve().parent.parent
 WRANGLER_CONFIG = SKILL / "site/wrangler.jsonc"
@@ -55,7 +57,7 @@ FIELD = re.compile(r"(Why|Image|Type|Note): (.*)")
 ANSWER = re.compile(r"Answer( note)?: ")
 GITHUB_REMOTE = re.compile(r"github\.com[:/](?P<repo>[^/]+/[^/]+?)(?:\.git)?/?$")
 
-type Value = str | float | list[str] | None
+Value = Union[str, float, list[str], None]
 
 
 class QuestionnaireError(Exception):

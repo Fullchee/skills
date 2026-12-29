@@ -21,6 +21,8 @@ Prints JSON:
   {"backend": {"files": ["app/x.py"], "rules": {"rules/python.md": ["app/x.py"]}}}
 """
 
+from __future__ import annotations
+
 import argparse
 import json
 import re

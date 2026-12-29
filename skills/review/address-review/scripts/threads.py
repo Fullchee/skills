@@ -32,6 +32,8 @@ review_body is {body, url} for a review link whose body no "🤖" comment answer
 Exit codes: 0 ok, 1 gh failed, 2 bad target (message on stderr).
 """
 
+from __future__ import annotations
+
 import argparse
 import json
 import re

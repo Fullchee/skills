@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import io
 import json
 import subprocess
@@ -94,7 +96,7 @@ def test_push_to_my_open_pr_asks_to_check_the_title_and_body(repo: Repo) -> None
     assert "PR #7 (https://github.com/owner/x/pull/7)" in reason
     assert "git diff origin/main...HEAD" in reason
     assert "gh api -X PATCH repos/owner/x/pulls/7 -F body=@<file>`" in reason
-    stamp = "uv run --no-project --python 3.15 --quiet /plugin/hooks/scripts/pr_body.py"
+    stamp = "python3 /plugin/hooks/scripts/pr_body.py"
     assert f"`{stamp} stamp https://github.com/owner/x/pull/7 {repo.head()}`" in reason
 
 

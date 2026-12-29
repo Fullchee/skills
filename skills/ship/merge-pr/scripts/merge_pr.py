@@ -63,7 +63,7 @@ class Check:
     conclusion: str | None
 
 
-type Action = Literal["done", "stop", "wait", "update", "merge"]
+Action = Literal["done", "stop", "wait", "update", "merge"]
 
 
 @dataclass(frozen=True)
@@ -267,19 +267,14 @@ def merge_pr(io: Io, number: int) -> bool:
         except (GhError, KeyError, TypeError, json.JSONDecodeError) as error:
             step = Step("stop", f"could not read the PR: {error}")
         io.log(f"#{number}: {step.action} ({step.reason})")
-        match step.action:
-            case "done":
-                return True
-            case "stop":
-                return False
-            case "update":
-                _update_branch(io, number, step.head_sha)
-            case "merge":
-                outcome = _squash(io, number, step)
-                if outcome != "poll":
-                    return outcome == "merged"
-            case "wait":
-                pass
+        if step.action in {"done", "stop"}:
+            return step.action == "done"
+        if step.action == "update":
+            _update_branch(io, number, step.head_sha)
+        elif step.action == "merge":
+            outcome = _squash(io, number, step)
+            if outcome != "poll":
+                return outcome == "merged"
         io.sleep(io.poll_seconds)
     io.log(f"#{number}: gave up after {io.max_polls * io.poll_seconds / 60:g} minutes")
     return False

@@ -36,7 +36,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Optional, cast
 
 EXIT_GH_ERROR = 2
 EXIT_AUTH = 3
@@ -145,7 +145,7 @@ def new_entry(check: dict[str, Any], kind: str) -> dict[str, Any]:
     }
 
 
-type ProjectCache = dict[str, tuple[str | None, str | None]]
+ProjectCache = dict[str, tuple[Optional[str], Optional[str]]]
 
 
 def gcloud_logged_in() -> bool:

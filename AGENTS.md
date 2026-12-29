@@ -25,7 +25,7 @@ Single-context layout (`GLOSSARY.md` + `docs/adr/` at root). See `docs/agents/do
 ## Lessons log
 
 - Keep `!skills/build/` in `.gitignore`: the global gitignore's `build/` otherwise hides new skill files.
-- Put each skill's scripts in its own `scripts/` folder (stdlib-only Python or bash) and their tests in root `tests/`, loaded with `tests/script_loader.py`; run `mise run test`.
+- Put each skill's scripts in its own `scripts/` folder (bash, or stdlib-only Python that runs on 3.9, because users run it with their own `python3`) and their tests in root `tests/`, loaded with `tests/script_loader.py`; run `mise run test`.
 - In a new worktree, run `scripts/setup.sh` before `mise run test`: the site tests need `site/node_modules`, and bun 1.3 cannot read its `bun.lock` (2026-12-26).
 - Keep `claude` commands out of `scripts/update-skills.sh`: `claude plugin update` fires the SessionEnd hook that runs the script, and it once spawned over 100 copies of itself.
 - In a `pty` test, read the terminal while the script runs, not after it exits: macOS's small buffer fills and the script hangs.

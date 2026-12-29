@@ -1,9 +1,12 @@
+from __future__ import annotations
+
 import json
 import os
 import runpy
 import sys
 from collections.abc import Callable
 from pathlib import Path
+from typing import Union
 
 import pytest
 
@@ -20,7 +23,7 @@ def fixture(name: str) -> str:
     return (FIXTURES / name).read_text()
 
 
-type GhRules = dict[str, str | Exception]
+GhRules = dict[str, Union[str, Exception]]
 
 
 class FakeGh:
@@ -41,7 +44,7 @@ class FakeGh:
         raise AssertionError(f"unexpected gh call: {args}")
 
 
-type InstallGh = Callable[[GhRules], FakeGh]
+InstallGh = Callable[[GhRules], FakeGh]
 
 
 @pytest.fixture

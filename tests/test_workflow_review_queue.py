@@ -1,5 +1,7 @@
+from __future__ import annotations
+
 import argparse
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 
 import pytest
 
@@ -8,7 +10,7 @@ from tests.script_loader import load_script
 rq = load_script("workflows/scripts/review_queue.py")
 
 LOGIN = "me"
-NOW = datetime(2026, 12, 3, 12, tzinfo=UTC)
+NOW = datetime(2026, 12, 3, 12, tzinfo=timezone.utc)
 
 
 def commit(sha: str, parent_count: int = 1, committed_at: str = "2026-12-03T10:00:00Z") -> object:

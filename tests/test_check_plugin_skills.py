@@ -1,5 +1,7 @@
 """Tests for scripts/check_plugin_skills.py."""
 
+from __future__ import annotations
+
 import io
 import json
 import shutil

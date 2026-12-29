@@ -19,7 +19,7 @@ import json
 import re
 import subprocess
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from typing import Any, Literal
 
 # The sha is the head after the review's own fix pushes. Older comments say "Reviewed at <sha>".
@@ -91,7 +91,9 @@ def decide(
     if not commits:
         return Decision("skip", "no commits")
     head = commits[-1]
-    minutes_since_head = (now - datetime.fromisoformat(head.committed_at)).total_seconds() / 60
+    # fromisoformat reads GitHub's Z suffix only since Python 3.11.
+    committed_at = datetime.fromisoformat(head.committed_at.replace("Z", "+00:00"))
+    minutes_since_head = (now - committed_at).total_seconds() / 60
     if minutes_since_head < quiet_minutes:
         return Decision("skip", f"pushed {int(minutes_since_head)} min ago; may still be in progress")
 
@@ -162,7 +164,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--quiet-minutes", type=parse_quiet_minutes, default=15.0)
     parser.add_argument("numbers", nargs="*", type=int, help="only these PRs (default: all my open PRs)")
     args = parser.parse_args(argv)
-    queue = build_queue(quiet_minutes=args.quiet_minutes, numbers=args.numbers, now=datetime.now(UTC))
+    queue = build_queue(quiet_minutes=args.quiet_minutes, numbers=args.numbers, now=datetime.now(timezone.utc))
     print(json.dumps(queue))
 
 

@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/unless-dev-tools.sh\" uv run --no-project --python 3.15 --quiet \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/prune_worktrees.py\"",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/unless-dev-tools.sh\" python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/prune_worktrees.py\"",
             "timeout": 60,
             "async": true
           }
@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/unless-dev-tools.sh\" uv run --no-project --python 3.15 --quiet \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/plugin_rules.py\" session-start",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/unless-dev-tools.sh\" python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/plugin_rules.py\" session-start",
             "timeout": 30
           },
           {
@@ -57,13 +57,13 @@
           {
             "type": "command",
             "if": "Bash(git push *)",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/unless-dev-tools.sh\" uv run --no-project --python 3.15 --quiet \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/pr_body.py\" post-push",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/unless-dev-tools.sh\" python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/pr_body.py\" post-push",
             "timeout": 30
           },
           {
             "type": "command",
             "if": "Bash(git -C *)",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/unless-dev-tools.sh\" uv run --no-project --python 3.15 --quiet \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/pr_body.py\" post-push",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/unless-dev-tools.sh\" python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/pr_body.py\" post-push",
             "timeout": 30
           }
         ]
@@ -73,7 +73,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/unless-dev-tools.sh\" uv run --no-project --python 3.15 --quiet \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/plugin_rules.py\" post-tool",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/unless-dev-tools.sh\" python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/plugin_rules.py\" post-tool",
             "timeout": 30
           }
         ]
@@ -84,7 +84,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uv run --no-project --python 3.15 --quiet \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/worktree.py\"",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/worktree.py\"",
             "timeout": 600
           }
         ]

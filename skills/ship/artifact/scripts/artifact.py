@@ -12,6 +12,8 @@ Any other repo publishes to its own Cloudflare Worker, behind a Cloudflare Acces
 A failure prints its reason to stderr and exits 1.
 """
 
+from __future__ import annotations
+
 import argparse
 import http.client
 import os
@@ -25,7 +27,6 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
-from typing import IO, override
 from urllib.parse import urlsplit
 
 RENDERER = Path(__file__).resolve().parent.parent / "renderer"
@@ -83,16 +84,8 @@ class Repo:
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
-    @override
-    def redirect_request(
-        self,
-        req: urllib.request.Request,
-        fp: IO[bytes],
-        code: int,
-        msg: str,
-        headers: http.client.HTTPMessage,
-        newurl: str,
-    ) -> None:
+    # typing has @override only since Python 3.12.
+    def redirect_request(self, *_args: object, **_kwargs: object) -> None:  # ty: ignore[missing-override-decorator]
         return None
 
 

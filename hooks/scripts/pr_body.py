@@ -11,6 +11,8 @@
 The body ends with `<!-- body-sha: <sha> -->`, which `stamp` writes or replaces.
 """
 
+from __future__ import annotations
+
 import json
 import os
 import re
@@ -132,7 +134,7 @@ def _prompt(repo: str, pull: dict[str, object], cwd: str, changes: str, head: st
 def _stamp_command(pr_url: str, head: str) -> str:
     # The same interpreter hooks.json runs this script with, so the command works from any repo.
     script = shlex.quote(os.environ["CLAUDE_PLUGIN_ROOT"] + "/hooks/scripts/pr_body.py")
-    return f"uv run --no-project --python 3.15 --quiet {script} stamp {pr_url} {head}"
+    return f"python3 {script} stamp {pr_url} {head}"
 
 
 def _has_create_pr_skill(cwd: str) -> bool:
