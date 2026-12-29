@@ -81,7 +81,7 @@ Practices for any new personal project, whatever its stack. Harvested from portf
 
 ## Issue tracking and domain docs
 
-- **Agent-skill docs folder**: each repo has `docs/agents/issue-tracker.md` (GitHub Issues via `gh`), `docs/agents/triage-labels.md` (the five labels `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`) and `docs/agents/domain.md`. AGENTS.md links each with one line. Source: `prices/AGENTS.md`, `pomodoro/AGENTS.md`. Setup: copy `prices/docs/agents/`.
+- **Agent-skill docs folder**: each repo has `docs/agents/issue-tracker.md` (Backlog.md tasks in `backlog/`), `docs/agents/triage-labels.md` (the five labels `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`), `docs/agents/checks.md`, `docs/agents/worktrees.md` and `docs/agents/domain.md`. AGENTS.md links each with one line. Source: `prices/AGENTS.md`, `pomodoro/AGENTS.md`. Setup: the `fz:setup-repo` skill.
 - **Glossary and ADRs**: keep domain terms in a root `GLOSSARY.md` and decisions in numbered `docs/adr/NNNN-<slug>.md` files. Create them lazily when a term or decision is settled. Tools: `/domain-modeling` skill (proven).
 - **Product and design docs**: UI projects keep `PRODUCT.md` and `DESIGN.md` at the root. `PRODUCT.md` proven in portfolio, `DESIGN.md` untried.
 - **Research before deciding**: record findings under `docs/research/` and cite them in decisions. Proven in portfolio, pomodoro, cronbar.

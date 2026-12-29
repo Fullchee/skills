@@ -21,6 +21,7 @@
         "./skills/build/wizard",
         "./skills/meta/log-session-lessons",
         "./skills/meta/retro",
+        "./skills/meta/setup-repo",
         "./skills/meta/update-skill",
         "./skills/meta/writing-for-agents",
         "./skills/plan/domain-modeling",

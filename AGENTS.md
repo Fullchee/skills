@@ -14,9 +14,13 @@ Backlog.md tasks in `backlog/`, through `mise exec -- backlog`. Read `docs/agent
 
 Default five canonical labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
 
+### Checks and worktrees
+
+Read `docs/agents/checks.md` before you push, and `docs/agents/worktrees.md` when you create a worktree.
+
 ### Domain docs
 
-Single-context layout (`CONTEXT.md` + `docs/adr/` at root). See `docs/agents/domain.md`.
+Single-context layout (`GLOSSARY.md` + `docs/adr/` at root). See `docs/agents/domain.md`.
 
 ## Lessons log
 

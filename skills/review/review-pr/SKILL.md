@@ -27,7 +27,7 @@ Read these in the target repo first. A missing file means its default.
 - **`<repo>`**: `gh repo view --json nameWithOwner --jq .nameWithOwner`. A cloud session's `origin` can be a proxy URL. If the command fails, use the `owner/repo` that `AGENTS.md` names. Pass it as `--repo` to the helpers.
 - **Check command**, and the tools it runs: `docs/agents/checks.md`. Default: `make check` when `make -n check` succeeds, else none.
 - **Review facts**: `docs/agents/review.md`. It lists where API shapes and tests live, and the delivery paths for reach. It also lists the one-way triggers, the files to strip and the kinds of evidence. Last, it lists "Evidence that needs a person", the mocks at the network boundary, and labels that set a level. Default: only the scales in [merge-risk.md](merge-risk.md).
-- **Domain docs**: `docs/agents/domain.md`. Default: a root `CONTEXT.md` and `docs/adr/`.
+- **Domain docs**: `docs/agents/domain.md`. Default: a root `GLOSSARY.md` and `docs/adr/`.
 
 ### PR ownership
 
