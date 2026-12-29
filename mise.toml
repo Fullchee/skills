@@ -51,5 +51,9 @@ run = [
 ]
 
 [tasks.test]
-description = "Run the Python and site test suites"
-run = ["uv run pytest -q", "cd site && bun test"]
+description = "Run the Python, site and questionnaire page test suites"
+run = [
+    "uv run pytest -q",
+    "cd site && bun test",
+    "cd skills/plan/questionnaire/site && bun run typecheck && bun run test",
+]

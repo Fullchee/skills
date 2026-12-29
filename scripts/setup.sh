@@ -20,6 +20,7 @@ mise trust --quiet mise.toml
 mise install
 mise exec -- uv sync --frozen
 mise exec -- bun install --cwd site --frozen-lockfile
+mise exec -- bun install --cwd skills/plan/questionnaire/site --frozen-lockfile
 lefthook install
 
 echo "Setup done. Run the tests with: mise run test"

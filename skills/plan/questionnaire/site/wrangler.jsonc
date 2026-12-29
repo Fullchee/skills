@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "questionnaires",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "assets": { "directory": "./dist" },
+  // Links and answers. Ids are public; reading the data needs a Cloudflare login.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "questionnaires",
+      "database_id": "2feb80ed-804f-4dea-84a3-120513049112",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Questions and images, which outgrow D1's 100 KB limit per SQL statement.
+  "kv_namespaces": [{ "binding": "CONTENT", "id": "2ff121e567b04cdcba18b77a25c169bf" }]
+}

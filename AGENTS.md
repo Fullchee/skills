@@ -2,7 +2,7 @@
 
 Uses [lefthook.yml](lefthook.yml) for git hooks.
 
-When you add a dependency or tool to this repo, update [scripts/setup.sh](scripts/setup.sh) in the same commit, unless `mise.toml`, `uv.lock` or `site/bun.lock` already covers it: the script installs from those.
+When you add a dependency or tool to this repo, update [scripts/setup.sh](scripts/setup.sh) in the same commit, unless `mise.toml`, `uv.lock`, `site/bun.lock` or `skills/plan/questionnaire/site/bun.lock` already covers it: the script installs from those.
 
 ## Agent skills
 

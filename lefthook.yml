@@ -21,6 +21,9 @@ pre-commit:
         - "site/**"
         - "skills/**/SKILL.md"
       run: cd site && bun test
+    questionnaire-page:
+      glob: "skills/plan/questionnaire/site/**"
+      run: cd skills/plan/questionnaire/site && bun run typecheck && bun run test
     shellcheck:
       glob: "*.{sh,bash}"
       # Upstream copy (THIRD_PARTY.md): a lint fix would fork it.

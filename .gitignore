@@ -226,3 +226,5 @@ __marimo__/
 skills/ship/artifact/renderer/node_modules/
 skills/ship/artifact/renderer/.astro/
 skills/ship/artifact/renderer/dist/
+skills/plan/questionnaire/site/node_modules/
+skills/plan/questionnaire/site/.wrangler/

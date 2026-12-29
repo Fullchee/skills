@@ -1,0 +1,31 @@
+{
+  "name": "questionnaires",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#page/*": "./page/*",
+    "#worker/*": "./worker/*"
+  },
+  "scripts": {
+    "build": "bun build page/main.tsx --outdir dist --entry-naming '[name].[ext]' --minify --target browser --define process.env.NODE_ENV='\"production\"'",
+    "dev": "bun run build && wrangler d1 migrations apply questionnaires --local && wrangler dev",
+    "deploy": "bun run build && wrangler d1 migrations apply questionnaires --remote && wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test test/worker.test.ts && bun test --preload ./test/dom.ts test/page.test.tsx"
+  },
+  "dependencies": {
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@happy-dom/global-registrator": "^21.0.4",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/bun": "^1.5.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.1.2",
+    "wrangler": "^4.177.0"
+  }
+}
