@@ -11,8 +11,9 @@ Prints one JSON object to stdout:
   {"status": "no_pr", "message": "..."}                  # exit 2
   {"status": "gh_error", "message": "..."}               # exit 2
 
-ENTRY keys: name, link, kind (cloud_build | github_actions | unknown), failed_step,
+ENTRY keys: name, link, kind (cloud_build | github_actions | circleci | unknown), failed_step,
 build_status, detail, error_excerpt, log_file, fetch_error. Keys that don't apply are null.
+A circleci entry carries no log: the circleci:fix-run skill reads it from the link.
 skipped lists failed checks whose link is a trigger page (/triggers/edit/), not a build.
 pending lists checks that are still running.
 
@@ -48,6 +49,7 @@ CONTEXT_AFTER = 15
 
 CLOUD_BUILD_RE = re.compile(r"/cloud-build/builds(?:;region=([\w-]+))?/([\w-]+)\?(?:[^#]*&)?project=(\d+)")
 ACTIONS_RE = re.compile(r"/actions/runs/(\d+)(?:/job/(\d+))?")
+CIRCLECI_RE = re.compile(r"^https://(?:app\.)?circleci\.com/")
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 VITEST_SIGNS_RE = re.compile(r"\bvitest\b|Test Files\s+\d+ failed|Failed Tests \d+", re.IGNORECASE)
 VITEST_ANCHORS = (re.compile(r"Failed Tests"), re.compile(r"\bFAIL\b"), re.compile(r"Test Files"))
@@ -71,6 +73,8 @@ def classify(link: str) -> dict[str, Any]:
         return {"kind": "cloud_build", "build_id": m.group(2), "project_number": m.group(3), "region": region}
     if m := ACTIONS_RE.search(link):
         return {"kind": "github_actions", "run_id": m.group(1), "job_id": m.group(2)}
+    if CIRCLECI_RE.search(link):
+        return {"kind": "circleci"}
     return {"kind": "unknown"}
 
 

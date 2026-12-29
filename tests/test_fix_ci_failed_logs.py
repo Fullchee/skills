@@ -91,6 +91,9 @@ def fake(monkeypatch: pytest.MonkeyPatch) -> Callable[[Table], FakeRun]:
         (GHA_JOB, {"kind": "github_actions", "run_id": "42", "job_id": "777"}),
         (GHA_RUN, {"kind": "github_actions", "run_id": "43", "job_id": None}),
         (TRIGGER, {"kind": "trigger"}),
+        ({"link": "https://app.circleci.com/workflow/8540dd05/job/84d3ecc2"}, {"kind": "circleci"}),
+        # Some CircleCI statuses, such as serial-group locks, link to the workflow.
+        ({"link": "https://app.circleci.com/workflow/8540dd05"}, {"kind": "circleci"}),
         (OTHER, {"kind": "unknown"}),
     ],
 )
