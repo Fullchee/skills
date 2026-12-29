@@ -124,6 +124,7 @@ const pick = opts.tasks?.length
   ? `the tasks ${opts.tasks.join(", ")}`
   : `the tasks from \`${listCommand}\`
 that carry none of needs-info, ready-for-human or wontfix (with the repo's triage label names).
+Return them in the order that the command lists them: it is the build order, and only the first ones are built.
 A failed command is an error, not an empty list`;
 const found = await agent(
   `${FACTS}

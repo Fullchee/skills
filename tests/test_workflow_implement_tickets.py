@@ -106,6 +106,12 @@ def test_partly_built_task_goes_back_to_the_queue(tmp_path: Path) -> None:
     assert "-s Done" not in prompt
 
 
+def test_query_keeps_the_build_order(tmp_path: Path) -> None:
+    prompt = prompt_to(run(tmp_path, []), "tasks:query")
+
+    assert "in the order that the command lists them" in prompt
+
+
 def test_milestone_and_parent_narrow_the_query(tmp_path: Path) -> None:
     prompt = prompt_to(run(tmp_path, [], args={"milestone": "v2", "parent": "TASK-5"}), "tasks:query")
 
