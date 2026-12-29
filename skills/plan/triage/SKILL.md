@@ -69,7 +69,7 @@ Show counts and a one-line summary per item. Let the maintainer pick.
 The maintainer gives one approval for the whole batch, so the tracker stays unchanged until step 3.
 
 1. **Investigate.** Collect every item in the three buckets above. For each, run steps 1 (gather context) and 3 (verify the claim) of [Triage a specific issue or PR](#triage-a-specific-issue-or-pr). Done when every item has a recommended category and state, or a named open question that only the maintainer can answer. If the buckets are empty, say so and stop.
-2. **Recommend.** Show one table, oldest first: item, title, category, state, and a one-line reason that includes the verification result. Mark duplicates within the batch. List the items with an open question below the table, each with its question. Ask which rows to apply, e.g. "all except #42", and wait.
+2. **Recommend.** Show one table, oldest first: item, title, category, state, and a one-line reason that includes the verification result. Mark duplicates within the batch. List the `ready-for-agent` rows in build order below the table, as step 5 below sets it. List the items with an open question below the table, each with its question. Ask which rows to apply, e.g. "all except #42", and wait.
 3. **Apply.** Apply the outcome (step 5 below) for each approved row. A row the maintainer changes gets their category and state. Leave a row they exclude as it was.
 4. **Grill the rest.** Take the items with an open question one at a time, through steps 4 and 5 below.
 5. **Report** the count per state, and every item still untriaged with its reason.
@@ -86,6 +86,9 @@ The maintainer gives one approval for the whole batch, so the tracker stays unch
 
 5. **Apply the outcome:**
    - `ready-for-agent`: post an agent brief comment ([AGENT-BRIEF.md](AGENT-BRIEF.md)).
+     Then give it a place in the build order, if the tracker has one. In Backlog.md, run `task edit <id> --ordinal <number>`: the lowest is built first, a task with none comes last, and gaps of 1000 leave room. Read the other `ready-for-agent` tasks' numbers first.
+     - Put a task after one that changes the same code, to avoid merge conflicts.
+     - Add a dependency only when a task cannot work without the other, because it hides the task from the ready list.
    - `ready-for-human`: same structure as an agent brief, but note why it can't be delegated (judgment calls, external access, design decisions, manual testing).
    - `needs-info`: post triage notes (template below).
    - For `wontfix`, close the issue, with the comment depending on _why_:
@@ -96,7 +99,7 @@ The maintainer gives one approval for the whole batch, so the tracker stays unch
 
 ## Quick state override
 
-If the maintainer says "move #42 to ready-for-agent", trust them and apply the role directly. Confirm what you're about to do (role changes, comment, close), then act. Skip grilling. If moving to `ready-for-agent` without a grilling session, ask whether they want to write an agent brief.
+If the maintainer says "move #42 to ready-for-agent", trust them and apply the role directly. Confirm what you're about to do (role changes, build order, comment, close), then act. Skip grilling. If moving to `ready-for-agent` without a grilling session, ask whether they want to write an agent brief.
 
 ## Needs-info template
 
