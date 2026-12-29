@@ -14,7 +14,7 @@ Browse them, with a map of how they connect, at <https://fullchee.github.io/skil
 | [`handoff`](./skills/build/handoff/SKILL.md) | build | Compact the conversation into a handoff doc in the temp directory. Callable by users and agents. Fork of `mattpocock/skills`. |
 | [`handoff-orca`](./skills/build/handoff-orca/SKILL.md) | build | Run `/handoff` to write a handoff doc to the temp directory, then launch a new Claude chat (Opus by default, Sonnet on request, bypass permissions) in Orca's chat UI that reads it. |
 | [`hex-vocabulary`](./skills/build/hex-vocabulary/SKILL.md) | build | Add a "replace work tree with worktree" rule to Hex's dictation vocabulary file in the chezmoi repo, commit it, apply it, and report what changed. |
-| [`wizard`](./skills/build/wizard/SKILL.md) | build | Generate an interactive bash wizard that walks a human through steps only they can do, from a shfmt- and shellcheck-clean template. Fork of `mattpocock/skills`. |
+| [`wizard`](./skills/build/wizard/SKILL.md) | build | Do each setup step the agent can, then ask for the rest in chat or in an interactive bash wizard, from a shfmt- and shellcheck-clean template. Fork of `mattpocock/skills`. |
 | [`tdd`](./skills/build/tdd/SKILL.md) | build | Test-driven development: red, green, refactor. Fork of `mattpocock/skills`. |
 | [`diagnosing-bugs`](./skills/build/diagnosing-bugs/SKILL.md) | build | Diagnosis loop for hard bugs and performance regressions. Copy of `mattpocock/skills`. |
 | [`codebase-design`](./skills/build/codebase-design/SKILL.md) | build | Shared vocabulary for designing deep modules. Copy of `mattpocock/skills`. |
