@@ -17,6 +17,10 @@ Tasks and specs for this repo are Markdown files in `backlog/tasks/`, managed wi
 - **Release**: `backlog task edit <id> --clear-assignees -s "To Do"`. If the CLI asks for `--take-over <revision>` on your own claim, repeat the command with it.
 - **Comment**: `backlog task edit <id> --comment "<text>" --comment-author @<name>`
 - **Labels**: `--add-label <label>` and `--remove-label <label>` on `task edit`.
+- **Order**: when triage adds `ready-for-agent`, give the task a place with `--ordinal <number>`. The lowest number is built first, and a task with none comes last. Leave gaps of 1000. Read the other tasks' numbers from `task list --labels ready-for-agent --json`.
+  - Put a task after one that changes the same code, to avoid merge conflicts.
+  - Use `--add-dep` only when a task cannot work without the other, because it hides the task from `--ready`.
+- **Next task**: `backlog task list --ready --labels ready-for-agent --plain` lists what an agent can start, in that order.
 - **Close**: check each verified criterion with `--check-ac <n>`, then run `backlog task edit <id> -s Done --final-summary "<result>"`
 - **Reject**: comment with the reason, add the `wontfix` label, then run `backlog task archive <id>`.
 - **Ask the owner**: `backlog task ask <id> "<question>"`. `task answer <id> <n> "<answer>"` records the reply.
