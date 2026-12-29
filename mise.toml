@@ -17,7 +17,7 @@ actionlint = "1.7.12"
 _.python.venv = { path = ".venv", create = true }
 
 [hooks]
-enter = "uv sync --quiet"
+enter = "uv sync --quiet --frozen"
 
 [tasks.update-skills]
 description = "Update third-party skills and commit the chezmoi lock file"
