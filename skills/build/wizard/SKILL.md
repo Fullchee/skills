@@ -9,7 +9,7 @@ A **wizard** is a bash script that walks a human, step by step, through a manual
 
 The delightful UX is already solved by [template.sh](template.sh): stage dividers with progress, numbered steps, confirmation gates, cross-platform URL opening (including WSL), hidden secret entry, idempotent `.env` upserts, `gh secret`/`gh variable` writes, and a closing summary. **Your job is only to scope the procedure and author its stages.** The library above the `STAGES` marker is identical in every wizard; that consistency is the point: never hand-edit it.
 
-A wizard is a one-time script by default. Save it to `~/.local/share/wizards/`, outside the repo. Do not save it to the session scratchpad. The human runs the wizard later, and a session restart can delete the scratchpad first. When the job is done, delete the wizard. If the user wants a repeatable setup path, commit the wizard to the repo's `scripts/` folder. A new-machine setup that the docs link to is an example.
+A wizard is a one-time script by default. Save it to `~/.local/share/wizards/`, outside the repo. Do not save it to the session scratchpad. The human runs the wizard later, and a session restart can delete the scratchpad first. Make `cd "<absolute repo path>"` the first line of its `run_wizard`, because `.env` and `gh` use the current folder. When the job is done, delete the wizard. If the user wants a repeatable setup path, commit the wizard to the repo's `scripts/` folder. A new-machine setup that the docs link to is an example.
 
 ## Process
 
@@ -41,10 +41,10 @@ The human switches between browser and terminal, so write every stage to be **sc
 - **One action per `step`**: split "click X, then copy Y" into two steps.
 - **Verb first, exact label**: `step "Click \"Reveal test key\""`, using the button or field name as the page shows it.
 - **Reasons in one `note`**: a single dim line, only when the human needs the why.
-- **Proof under its step**: call `write_env`, `set_secret` or `set_var` right after the `ask` that captured the value, so its `✓` line prints under that step. Finished stages stay on screen, so the human can scroll up and check them.
+- **Proof under its step**: call `write_env`, `set_secret` or `set_var` right after the `ask` that captured the value, or after the second `ask` of a pair, so its `✓` line prints under that step. Finished stages stay on screen, so the human can scroll up and check them.
 - **Pairs together**: when two values only work as a pair, such as a client ID and its secret, `ask` for both before you write either one. A human who stops between them then keeps the old pair whole.
 
-**Done when:** every value from step 1 is captured, each `✓` prints under the step that produced it, and every `step` holds one action.
+**Done when:** every value from step 1 is captured, each `✓` prints under the step that produced it (for a pair, under the second), and every `step` holds one action.
 
 ### 4. Verify and hand off
 
