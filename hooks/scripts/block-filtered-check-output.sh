@@ -3,8 +3,11 @@
 # jq, not python3: this runs before every Bash call, and Python's startup pushed it past its timeout on a loaded machine.
 # Claude Code passes a socket as stdin, and Linux cannot open a socket through /dev/stdin.
 input=$(cat)
-# Starting jq takes seconds on a loaded machine, and only a command that names a check and has a pipe can match.
-[[ ${input} == *'|'* && ${input} =~ bun|npm|make|mise|uv|jest|pytest|check\.sh ]] || exit 0
+# Starting jq takes seconds on a loaded machine, and only a command that has a pipe and names a check tool can match.
+# Any text up to an unescaped quote, so a word in the folder or the description never counts.
+in_command='"command":[[:space:]]*"([^"]|\\")*'
+# Every tool in the patterns below must be in this list too.
+[[ ${input} =~ ${in_command}\| && ${input} =~ ${in_command}(bun|npm|make|mise|uv|jest|pytest|check\.sh) ]] || exit 0
 # A mise shim makes jq about 10 times slower, so look in the system folders first.
 command=$(PATH="/opt/homebrew/bin:/usr/bin:${PATH}" jq -r '.tool_input.command // ""' <<<"${input}")
 

@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -50,6 +51,7 @@ def hook_exit_code(command: str) -> int:
         "cd /x\npytest | tail",
         "bash scripts/check.sh | tail",
         "bash -x scripts/check.sh | tail",
+        'echo "a b" && make check | tail',
     ],
 )
 def test_refuses_filtered_check(command: str) -> None:
@@ -88,3 +90,18 @@ def test_refuses_without_python_on_path(tmp_path: Path) -> None:
         env={"PATH": str(tmp_path)},
     )
     assert result.returncode == 2
+
+
+@pytest.mark.parametrize(
+    ("command", "starts"),
+    [
+        pytest.param("make check", False, id="no_pipe"),
+        pytest.param("git log | head", False, id="no_check"),
+        pytest.param("make check | tail", True, id="piped_check"),
+    ],
+)
+def test_starts_jq_only_for_a_piped_check(command: str, *, starts: bool) -> None:
+    # The folder and the description name a check tool and hold a pipe, and neither is part of the command.
+    hook = {"cwd": "/repos/bun-app", "tool_input": {"command": command, "description": "make a | b list"}}
+    result = subprocess.run(["bash", "-x", HOOK], input=json.dumps(hook), text=True, capture_output=True, check=False)
+    assert bool(re.search(r"^\++ (PATH=\S+ )?jq ", result.stderr, re.MULTILINE)) is starts
