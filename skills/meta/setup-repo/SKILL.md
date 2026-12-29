@@ -83,6 +83,7 @@ Add one line for each optional file, with when to read it.
 
 - The tracker's **List** command runs from the repo root and exits 0.
 - `grep -rn '{{' docs/agents` finds no placeholder.
+- Every command in `checks.md` passes with the new files in place.
 - Every `docs/agents/` path in the instruction file exists, and every file in `docs/agents/` has a line there.
 
 Commit as `docs(agents): set up the agent docs`, except in a team's repo, where the files stay untracked. Then report the choices, and name one skill to try next: `/fz:triage` when issues are open, else `/fz:grilling`.

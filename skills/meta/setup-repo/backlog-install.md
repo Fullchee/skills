@@ -11,4 +11,5 @@
 
 2. Run `<command> init "<Project name>" --defaults --no-agent-instructions`. Without that flag, it writes its own section into `AGENTS.md`, which repeats `issue-tracker.md`.
 3. Delete the `default_editor` line from `backlog/config.yml`: `init` copies it from this machine.
-4. When the repo has a setup script, make sure that it installs the CLI too.
+4. When the repo's formatter checks Markdown, exclude `backlog/**` from it: the CLI writes tasks in its own style, so the first task fails CI. For Vite+, that is `fmt.ignorePatterns` in `vite.config.ts`.
+5. When the repo has a setup script, make sure that it installs the CLI too.
