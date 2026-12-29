@@ -14,7 +14,7 @@ If `circleci auth me` fails, ask the human to run `! circleci auth login`, then 
 ## 1. Find the run
 
 - **Given a run**: use it.
-- **Given nothing**: `git fetch origin <branch>`, then `circleci run watch --sha "$(git rev-parse FETCH_HEAD)"`. It blocks for up to 30 minutes, so run it in the background. The first line of its output holds the run ID.
+- **Given nothing**: `git fetch origin <branch>`, then `circleci run watch --branch <branch> --sha "$(git rev-parse FETCH_HEAD)"`. `<branch>` is the branch you pushed to, such as `main`, not the worktree's local branch: without `--branch`, the CLI searches only the local branch and finds no run. It blocks for up to 30 minutes, so run it in the background. The first line of its output holds the run ID.
 
 `run watch` exits with the result:
 
