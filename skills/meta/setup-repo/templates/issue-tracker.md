@@ -24,6 +24,10 @@ Tasks and specs for this repo are Markdown files in `backlog/tasks/`, managed wi
 
 Commit a task's change with the work it describes, and name the task (`TASK-8`) in the commit body. A task change reaches other machines when it is on `main`; on this machine, the CLI also reads the other worktrees.
 
+## What stays on GitHub
+
+{{GITHUB: "Renovate writes its `Dependency Dashboard` to issue #<n>. Do not copy it into a task." For a `Fullchee/*` repo, add "For any `gh` call, prefix `GH_TOKEN=$(gh auth token --user Fullchee)`; never run `gh auth switch`." With nothing on GitHub, delete this section.}}
+
 ## Pull requests as a triage surface
 
 **PRs as a request surface: no.** _(Set to `yes` if this repo treats external PRs as feature requests; `/triage` reads this flag.)_
