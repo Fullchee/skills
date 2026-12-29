@@ -57,5 +57,14 @@ if [[ -n ${edits} ]]; then
 	exit 0
 fi
 
+# When a session ends, Claude kills this script's process group and children, and a killed merge leaves the checkout
+# half updated. The subshell exits at once, so the merge is no child of this script, and "set -m" gives it its own group.
 # Git merge overwrites an ignored file, such as .env, when origin starts to track it.
-git -C "${checkout}" merge --ff-only --no-overwrite-ignore --quiet "refs/remotes/origin/${default}"
+# cat waits for the merge, which holds the pipe open but writes to the log, because this script can die first.
+(
+	set -m
+	{
+		git -C "${checkout}" merge --ff-only --no-overwrite-ignore --no-stat "refs/remotes/origin/${default}" >&2 ||
+			echo "failed: exit $?" >&2
+	} &
+) | cat

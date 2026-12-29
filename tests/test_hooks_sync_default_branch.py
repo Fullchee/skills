@@ -1,8 +1,10 @@
 from __future__ import annotations
-
+import contextlib
 import json
 import os
+import signal
 import subprocess
+import time
 from typing import TYPE_CHECKING
 
 import pytest
@@ -42,6 +44,26 @@ def _commit(repo: Path, body: str, file: str = "file") -> str:
 
 def _sync(cwd: Path) -> None:
     subprocess.run([SYNC], cwd=cwd, env=GIT_ENV, input="{}", text=True, check=True)
+
+
+def _kill_like_claude(hook_pid: int) -> None:
+    """Kill the hook's process group and every descendant, as Claude does when a session ends."""
+    listing = subprocess.run(["ps", "-axo", "pid=,ppid="], capture_output=True, text=True, check=True).stdout
+    parents = {int(pid): int(ppid) for pid, ppid in map(str.split, listing.splitlines())}
+    tree = [hook_pid]
+    for pid in tree:
+        tree += [child for child, parent in parents.items() if parent == pid]
+    os.killpg(hook_pid, signal.SIGTERM)
+    for pid in tree:
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(pid, signal.SIGTERM)
+
+
+def _wait_for(path: Path) -> None:
+    deadline = time.monotonic() + 20
+    while not path.exists():
+        assert time.monotonic() < deadline, f"{path} never appeared"
+        time.sleep(0.02)
 
 
 @pytest.fixture(params=["main", "trunk"])
@@ -185,6 +207,29 @@ def test_syncs_again_only_after_the_throttle(origin: Path, clone: Path) -> None:
     (clone / ".git" / STAMP).write_text("0\n")
     _sync(clone)
     assert _git(clone, "rev-parse", "HEAD") == merged
+
+
+def test_finishes_the_merge_when_claude_exits_in_the_middle_of_it(tmp_path: Path, origin: Path, clone: Path) -> None:
+    started, resume, finished = tmp_path / "started", tmp_path / "resume", tmp_path / "finished"
+    pause = f"touch '{started}'; while [ ! -e '{resume}' ]; do sleep 0.02; done; cat"
+    _git(clone, "config", "filter.pause.smudge", pause)
+    (clone / ".git" / "info" / "attributes").write_text("slow filter=pause\n")
+    post_merge = clone / ".git" / "hooks" / "post-merge"
+    post_merge.parent.mkdir(exist_ok=True)
+    post_merge.write_text(f"#!/bin/sh\ntouch '{finished}'\n")
+    post_merge.chmod(0o755)
+    _commit(origin, "two")
+    merged = _commit(origin, "slow", file="slow")
+
+    hook = subprocess.Popen([SYNC], cwd=clone, env=GIT_ENV, stdin=subprocess.DEVNULL, start_new_session=True)
+    _wait_for(started)
+    _kill_like_claude(hook.pid)
+    hook.wait(timeout=20)
+    resume.touch()
+
+    _wait_for(finished)
+    assert _git(clone, "rev-parse", "HEAD") == merged
+    assert _git(clone, "status", "--porcelain") == ""
 
 
 @pytest.mark.parametrize("is_repo", [pytest.param(False, id="no_repo"), pytest.param(True, id="no_origin")])
