@@ -239,3 +239,19 @@ def test_wrangler_never_runs_in_the_home_folder(tmp_path: Path, monkeypatch: pyt
     monkeypatch.setattr(questionnaire, "run", lambda _cmd, *, cwd: folders.append(cwd) or "")
     questionnaire.wrangler("d1", "list")
     assert folders == [tmp_path / "cache"]
+
+
+def test_the_scheduled_copy_runs_the_wrangler_in_the_lockfile(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    commands: list[list[str]] = []
+    monkeypatch.setattr(questionnaire, "INSTALLED", tmp_path / "installed")
+    monkeypatch.setattr(questionnaire, "CACHE", tmp_path / "cache")
+    monkeypatch.setattr(questionnaire.Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(questionnaire, "run", lambda cmd, **_: commands.append(cmd) or "")
+    # The real one would unload the developer's own daily job.
+    monkeypatch.setattr(questionnaire.subprocess, "run", lambda *_, **__: None)
+    (tmp_path / "Library/LaunchAgents").mkdir(parents=True)
+    questionnaire.schedule()
+    monkeypatch.setattr(questionnaire, "LOCK", tmp_path / "installed/site/bun.lock")
+    questionnaire.wrangler("d1", "list")
+    (version,) = (part for part in commands[-1] if part.startswith("wrangler@"))
+    assert version.count(".") == 2, version

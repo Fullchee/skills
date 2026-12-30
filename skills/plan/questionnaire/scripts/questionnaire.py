@@ -33,6 +33,7 @@ from typing import Union, cast
 
 SKILL = Path(__file__).resolve().parent.parent
 WRANGLER_CONFIG = SKILL / "site/wrangler.jsonc"
+LOCK = SKILL / "site/bun.lock"
 SITE_URL = "https://questionnaires.fullchee.workers.dev"
 FOLDER = Path("docs/questionnaires")
 INSTALLED = Path.home() / ".local/share/questionnaire"
@@ -343,13 +344,21 @@ def run(cmd: list[str], *, cwd: Path | None = None) -> str:
     return result.stdout
 
 
+def locked_wrangler() -> str:
+    """Return bun.lock's exact `wrangler@x.y.z`, so a new release never runs with the Cloudflare login unreviewed."""
+    match = re.search(r'^    "wrangler": \["(wrangler@[^"]+)"', LOCK.read_text(), re.MULTILINE)
+    if match is None:
+        raise QuestionnaireError(f"No wrangler version in {LOCK}. Run `bun install` in its folder.")
+    return str(match[1])
+
+
 def wrangler(*args: str) -> str:
     os.environ.update(WRANGLER_HIDE_BANNER="true", WRANGLER_SEND_METRICS="false")
     # Wrangler leaves a .wrangler folder where it runs; one in the home folder hides the saved login.
     CACHE.mkdir(parents=True, exist_ok=True)
     # mise supplies bun, because a machine can set its bun version only inside repos.
     bunx = ["mise", "exec", "bun@1", "--", "bunx"]
-    return run([*bunx, "wrangler@4", *args, "--remote", "--config", str(WRANGLER_CONFIG)], cwd=CACHE)
+    return run([*bunx, locked_wrangler(), *args, "--remote", "--config", str(WRANGLER_CONFIG)], cwd=CACHE)
 
 
 def quote(text: str) -> str:
@@ -481,7 +490,7 @@ def check(*, should_notify: bool) -> None:
 
 def schedule() -> None:
     """Copy this script to a fixed path first: each plugin update moves the skill to a new folder."""
-    for source in (Path(__file__).resolve(), WRANGLER_CONFIG):
+    for source in (Path(__file__).resolve(), WRANGLER_CONFIG, LOCK):
         target = INSTALLED / source.relative_to(SKILL)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
