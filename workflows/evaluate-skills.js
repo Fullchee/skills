@@ -1,5 +1,5 @@
 export const meta = {
-  name: "skill-evals",
+  name: "evaluate-skills",
   description:
     "Run each skill's task with and without the skill, judge the pairs blind, and report what each arm cost",
   whenToUse:

@@ -70,7 +70,7 @@ Another plugin installs Cloudflare's [`security-audit`](https://github.com/cloud
 
 Or drop any `skills/<group>/<skill>/` folder into your agent's skills directory.
 
-Commands carry the plugin's name, such as `/fz:grilling`. `review-my-prs` and `skill-evals` also need their helper scripts, which install from a checkout of this repo:
+Commands carry the plugin's name, such as `/fz:grilling`. `review-my-prs` and `evaluate-skills` also need their helper scripts, which install from a checkout of this repo:
 
 ```bash
 mise run install-workflows   # copies the workflows' helper scripts into ~/.claude/workflows/scripts

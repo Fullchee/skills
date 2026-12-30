@@ -5,7 +5,7 @@ Usage:
   skill_cost.py --marker TEXT [--home DIR]   # DIR: the folder holding .claude/ (default: ~)
 
 Reads every Workflow agent transcript under `<home>/.claude/projects/*/<session>/subagents/workflows/wf_*/`.
-An agent counts when its first prompt holds TEXT; it is grouped by the rest of that word, so the skill-evals
+An agent counts when its first prompt holds TEXT; it is grouped by the rest of that word, so the evaluate-skills
 workflow's `EVAL-RUN <tag>/research/with` groups as `research/with`. Prints a JSON list of rows:
   {"name", "runs", "median_tokens", "median_dollars", "total_dollars"}
 Dollars use API list prices, so on a subscription they show relative cost, not a bill.
