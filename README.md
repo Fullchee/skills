@@ -59,7 +59,13 @@ For repos that build on CircleCI, a second plugin adds [`/circleci:fix-run`](./p
 /plugin install circleci@fz --scope project
 ```
 
-A third plugin installs Cloudflare's [`security-audit`](https://github.com/cloudflare/security-audit-skill) skill from its own repo, at a pinned commit. Renovate moves the pin to the newest commit that has been on `main` for 5 days. With it, `/fz:review-pr` adds a security pass to risky diffs. It needs Node.js 18 or later:
+The `work` plugin adds the `/work:review-my-prs` workflow, which reviews each of your open PRs in the current repo. It runs the `review-and-fix-pr` skill, so the repo also needs the private `dev-tools` plugin:
+
+```
+/plugin install work@fz --scope local
+```
+
+Another plugin installs Cloudflare's [`security-audit`](https://github.com/cloudflare/security-audit-skill) skill from its own repo, at a pinned commit. Renovate moves the pin to the newest commit that has been on `main` for 5 days. With it, `/fz:review-pr` adds a security pass to risky diffs. It needs Node.js 18 or later:
 
 ```
 /plugin install security-audit@fz
@@ -70,7 +76,7 @@ Or drop any `skills/<group>/<skill>/` folder into your agent's skills directory.
 Commands carry the plugin's name, such as `/fz:grilling`. `review-my-prs` and `skill-evals` also need their helper scripts, which install from a checkout of this repo:
 
 ```bash
-mise run install-workflows   # copies workflows/scripts/ into ~/.claude/workflows/scripts
+mise run install-workflows   # copies the workflows' helper scripts into ~/.claude/workflows/scripts
 ```
 
 The `SessionEnd` hook in this repo runs it again through `mise run update-skills`.

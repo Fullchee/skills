@@ -17,6 +17,8 @@ def test_installs_only_committed_helper_scripts(tmp_path: Path) -> None:
     shutil.copy(SCRIPT, repo / "scripts")
     (repo / "workflows" / "deepen.js").write_text("committed")
     (repo / "workflows" / "scripts" / "queue.py").write_text("helper")
+    (repo / "plugins" / "work" / "workflows" / "scripts").mkdir(parents=True)
+    (repo / "plugins" / "work" / "workflows" / "scripts" / "work.py").write_text("work helper")
     git(repo, "init", "--quiet", "-b", "main")
     git(repo, "add", ".")
     git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "--quiet", "-m", "init")
@@ -30,3 +32,4 @@ def test_installs_only_committed_helper_scripts(tmp_path: Path) -> None:
     installed = home / ".claude" / "workflows"
     assert not (installed / "deepen.js").exists()
     assert (installed / "scripts" / "queue.py").read_text() == "helper"
+    assert (installed / "scripts" / "work.py").read_text() == "work helper"

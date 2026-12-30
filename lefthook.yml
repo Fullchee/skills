@@ -12,6 +12,7 @@ pre-commit:
       glob:
         - "skills/**"
         - "hooks/**"
+        - "plugins/**"
         - "workflows/**"
         - "scripts/**"
         - "tests/**"

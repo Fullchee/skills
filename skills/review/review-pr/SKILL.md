@@ -14,7 +14,7 @@ Independent reviews of one target: **Bugs**, **Style**, **Cross-file**, **Merge 
 - [rules/](rules/) holds the generic rules, one file per language or tool, each scoped by its `paths` frontmatter.
 - `route-rules.py` finds the target repo's own rules on the base branch: `AGENTS.md`, `CLAUDE.md`, `REVIEW.md`, `.claude/rules/` and `.github/instructions/`.
 - [cross-file.md](cross-file.md) holds the rules that need every changed file at once.
-- [merge-risk.md](merge-risk.md) holds the five merge risk scales.
+- [merge-risk.md](../../ship/update-dependencies/merge-risk.md) holds the five merge risk scales.
 - [security.md](security.md) says when the Security pass runs and how.
 
 Post only these to GitHub: the push, the risk labels, the summary comment and the quote reply to a given comment URL. On another person's PR, also post one approval and one approval comment. Post no other reviews and no inline comments.

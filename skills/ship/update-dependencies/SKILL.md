@@ -25,7 +25,7 @@ Each merge changes the lockfile under the others, so finish one PR before you st
 1. **Get the branch.** Follow [push-fixes](../../review/push-fixes/SKILL.md) step 1. On a lockfile conflict, merge the base, then regenerate the lockfile with the package manager.
 2. **Read what changed.** Read the release notes for every version between the old and the new one, then grep for each breaking change in the code and config that use the package. Done when each breaking change is marked as used here or not.
 3. **Fix it.** Install, then run the check command that the repo's `AGENTS.md` names. Fix the code or config until it passes. Adopt the new behavior; a pin, an override or a disabled rule needs a reason in the commit.
-4. **Rate the merge risk** on the five axes in [merge-risk.md](../../review/review-pr/merge-risk.md). Rate the package's job in this repo, not the size of the version bump: a lint tool is `reach:devs` even at a major.
+4. **Rate the merge risk** on the five axes in [merge-risk.md](merge-risk.md). Rate the package's job in this repo, not the size of the version bump: a lint tool is `reach:devs` even at a major.
 5. **Prove it.** For `reach:users`, `door:one-way` or `damage:high`, passing checks are not enough. Find a way to run the real path that uses the package, on the old version and then the new one, and compare. Try in this order:
    - a test that covers the path, written now if none exists and kept in the PR
    - the app on local or seeded data, driven through the path

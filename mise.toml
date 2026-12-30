@@ -44,7 +44,7 @@ run = [
     "uv run --frozen ruff check",
     "uv run --frozen ruff format --check",
     "uv run --frozen ty check",
-    "uv run --frozen ty check --python-version 3.9 hooks skills workflows",
+    "uv run --frozen ty check --python-version 3.9 hooks plugins skills workflows",
     "betterleaks git --redact --no-banner --ignore-file .betterleaksignore",
     "zizmor --offline .github",
     "actionlint",

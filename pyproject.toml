@@ -30,6 +30,7 @@ line-length = 120
 # Users run these with their own python3, and macOS ships 3.9. The tests run on 3.9 too.
 [tool.ruff.per-file-target-version]
 "hooks/**" = "py39"
+"plugins/**" = "py39"
 "skills/**" = "py39"
 "tests/**" = "py39"
 "workflows/**" = "py39"

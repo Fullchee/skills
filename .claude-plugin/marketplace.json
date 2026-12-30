@@ -48,6 +48,11 @@
       "description": "Follow and fix CircleCI runs in repos that build on CircleCI"
     },
     {
+      "name": "work",
+      "source": "./plugins/work",
+      "description": "Workflows for work repos: review each of my open PRs with the dev-tools plugin's review-and-fix-pr skill"
+    },
+    {
       "name": "security-audit",
       "source": {
         "source": "github",
