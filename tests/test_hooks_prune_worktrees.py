@@ -267,6 +267,20 @@ def test_merged_worktree_with_work_is_kept(
     assert worktree.exists()
 
 
+def test_merged_worktree_with_another_worktree_inside_is_kept(repo: Repo, capsys: pytest.CaptureFixture[str]) -> None:
+    outer = repo.start_worktree("b-outer")
+    repo.squash_merge("b-outer")
+    (repo.checkout / ".git" / "info" / "exclude").write_text(".claude/worktrees/\n")
+    inner = outer / ".claude" / "worktrees" / "b-inner"
+    git(outer, "worktree", "add", "--quiet", "-b", "b-inner", str(inner))
+    (inner / "unsaved.txt").write_text("work")
+
+    prune(repo, capsys)
+
+    assert (inner / "unsaved.txt").exists()
+    assert repo.has_branch("b-outer")
+
+
 def test_worktree_just_created_from_an_old_commit_is_kept(repo: Repo, capsys: pytest.CaptureFixture[str]) -> None:
     git(repo.checkout, "commit", "--quiet", "--allow-empty", "-m", "old", env={"GIT_COMMITTER_DATE": THIRTY_DAYS_AGO})
     git(repo.checkout, "push", "--quiet", "origin", "main")

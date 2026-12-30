@@ -175,6 +175,8 @@ class Pruner:
             # alone cannot protect it.
             if worktree.path == str(self.top) or worktree.locked or self.has_uncommitted_changes(worktree.path):
                 continue
+            if self.has_worktree_inside(worktree.path):
+                continue
             # A merged PR whose head is the worktree's HEAD proves the branch holds no new work, so it skips the
             # age guard.
             finished = (worktree.branch, worktree.head) in merged_heads or (
@@ -245,6 +247,10 @@ class Pruner:
     def has_uncommitted_changes(self, path: str) -> bool:
         status = self.git("status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none", cwd=path)
         return status.returncode != 0 or bool(status.stdout.strip())
+
+    # Git status skips a worktree inside an ignored folder, such as `.claude/worktrees/`.
+    def has_worktree_inside(self, path: str) -> bool:
+        return any(line.startswith(f"worktree {path}/") for line in self.worktree_lines())
 
     # Deleting node_modules takes seconds per worktree, so the delete runs detached: a backlog of them never delays
     # the unlock of the session's own worktree.
