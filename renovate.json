@@ -1,6 +1,28 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["github>Fullchee/renovate-config"],
+  "customDatasources": {
+    "security-audit": {
+      "description": "The newest commit that reached Cloudflare's main at least 5 days (432000000 ms) ago. Push times, because a commit's own date can be older than its merge.",
+      "defaultRegistryUrlTemplate": "https://api.github.com/repos/{{packageName}}/activity?ref=refs/heads/main&per_page=100",
+      "transformTemplates": [
+        "{\"releases\": [{\"version\": \"1.0.0\", \"digest\": $[$toMillis(timestamp) <= $toMillis($now()) - 432000000][0].after}]}"
+      ]
+    }
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Track the pinned commit of Cloudflare's security-audit plugin. The repo has no releases, and a custom datasource needs a version, so 1.0.0 stands in for main.",
+      "managerFilePatterns": ["/^\\.claude-plugin/marketplace\\.json$/"],
+      "matchStrings": [
+        "\"repo\": \"(?<depName>cloudflare/security-audit-skill)\",\\s*\"sha\": \"(?<currentDigest>[a-f0-9]{40})\""
+      ],
+      "datasourceTemplate": "custom.security-audit",
+      "currentValueTemplate": "1.0.0",
+      "versioningTemplate": "semver"
+    }
+  ],
   "packageRules": [
     {
       "description": "The artifact renderer's `astro check` needs TypeScript 6's API and refuses TypeScript 7.",
@@ -8,6 +30,11 @@
       "matchPackageNames": ["typescript"],
       "matchUpdateTypes": ["major"],
       "enabled": false
+    },
+    {
+      "description": "The datasource already waits 5 days, and a digest without a release date never passes a minimum age.",
+      "matchDatasources": ["custom.security-audit"],
+      "minimumReleaseAge": null
     }
   ]
 }

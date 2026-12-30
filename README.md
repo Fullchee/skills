@@ -59,7 +59,7 @@ For repos that build on CircleCI, a second plugin adds [`/circleci:fix-run`](./p
 /plugin install circleci@fz --scope project
 ```
 
-A third plugin installs Cloudflare's [`security-audit`](https://github.com/cloudflare/security-audit-skill) skill from its own repo, at a pinned commit. With it, `/fz:review-pr` adds a security pass to risky diffs. It needs Node.js 18 or later:
+A third plugin installs Cloudflare's [`security-audit`](https://github.com/cloudflare/security-audit-skill) skill from its own repo, at a pinned commit. Renovate moves the pin to the newest commit that has been on `main` for 5 days. With it, `/fz:review-pr` adds a security pass to risky diffs. It needs Node.js 18 or later:
 
 ```
 /plugin install security-audit@fz
