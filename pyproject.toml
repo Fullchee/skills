@@ -10,6 +10,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pytest>=8",
+    "pytest-xdist>=3.8.0",
     "ruff>=0.17.6",
     "ty==1.5.0",
 ]
@@ -19,6 +20,8 @@ package = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Four workers fit CI's runner. Use `-n 0` to debug with --pdb.
+addopts = "-n 4"
 pythonpath = ["."]
 
 [tool.ruff]

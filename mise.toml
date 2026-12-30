@@ -53,7 +53,7 @@ run = [
 
 [tasks.test-python39]
 description = "Test the hooks and skill scripts on Python 3.9, the version macOS ships"
-run = "uv run --no-project --python 3.9 --with pytest==8.4.2 --with pytest-xdist==3.8.0 pytest -q -n 4"
+run = "uv run --no-project --python 3.9 --with pytest==8.4.2 --with pytest-xdist==3.8.0 pytest -q"
 
 [tasks.test]
 description = "Run the Python, site and questionnaire page test suites"
