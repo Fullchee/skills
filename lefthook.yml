@@ -7,7 +7,7 @@ pre-commit:
         - "skills/**"
         - ".claude-plugin/marketplace.json"
         - "README.md"
-      run: uv run scripts/check_plugin_skills.py
+      run: uv run --frozen scripts/check_plugin_skills.py
     pytest:
       glob:
         - "skills/**"
@@ -15,7 +15,7 @@ pre-commit:
         - "workflows/**"
         - "scripts/**"
         - "tests/**"
-      run: uv run pytest -q
+      run: uv run --frozen pytest -q
     site-test:
       glob:
         - "site/**"
@@ -32,14 +32,14 @@ pre-commit:
       run: shellcheck {staged_files}
     ruff:
       glob: "*.py"
-      run: uv run ruff check {staged_files} && uv run ruff format --check {staged_files}
+      run: uv run --frozen ruff check {staged_files} && uv run --frozen ruff format --check {staged_files}
     secrets:
       # main is public as soon as it is pushed, so CI would find a secret too late
       run: git diff --cached -U0 | sed -n 's/^+//p' | mise exec -- betterleaks stdin --redact --no-banner --ignore-file .betterleaksignore
     ty:
       # checks the whole project: a change in one file can break types in another
       glob: "*.py"
-      run: uv run ty check
+      run: uv run --frozen ty check
     zizmor:
       glob: ".github/**"
       run: mise exec -- zizmor --offline .github

@@ -58,7 +58,7 @@ run = "uv run --no-project --python 3.9 --with pytest==8.4.2 --with pytest-xdist
 [tasks.test]
 description = "Run the Python, site and questionnaire page test suites"
 run = [
-    "uv run pytest -q",
+    "uv run --frozen pytest -q",
     "mise run test-python39",
     "cd site && bun test",
     "cd skills/plan/questionnaire/site && bun run typecheck && bun run test",
