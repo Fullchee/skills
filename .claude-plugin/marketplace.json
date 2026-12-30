@@ -35,10 +35,7 @@
         "./skills/review/explain-diff",
         "./skills/review/fix-ci",
         "./skills/review/push-fixes",
-        "./skills/review/review-pr",
         "./skills/ship/artifact",
-        "./skills/ship/create-pr",
-        "./skills/ship/merge-pr",
         "./skills/ship/update-dependencies"
       ]
     },
@@ -59,7 +56,7 @@
         "repo": "cloudflare/security-audit-skill",
         "sha": "ff8913ca900023b4b50b7d0db54fb9c321d7d29f"
       },
-      "description": "Cloudflare's security audit and diff review skill, which review-pr runs on risky diffs"
+      "description": "Cloudflare's security audit and diff review skill"
     }
   ]
 }

@@ -25,14 +25,11 @@ Browse them, with a map of how they connect, at <https://fullchee.github.io/skil
 | [`eli5-diff`](./skills/review/eli5-diff/SKILL.md) | review | Explain a diff, branch, or PR like I'm five in an 8-line chat overview, then dig deeper one layer at a time on request. |
 | [`explain-diff`](./skills/review/explain-diff/SKILL.md) | review | Produce a rich, interactive single-file HTML explanation of a diff, branch, or PR, with background, diagrams, code walkthrough, and a quiz. |
 | [`fix-ci`](./skills/review/fix-ci/SKILL.md) | review | Fix a red PR: fetch its failed Cloud Build or GitHub Actions logs, fix each root cause and push. Hands CircleCI failures to `/circleci:fix-run`. |
-| [`push-fixes`](./skills/review/push-fixes/SKILL.md) | review | Shared rules for committing and pushing fixes to a PR or branch safely, read by `review-pr` and `address-review`. |
-| [`review-pr`](./skills/review/review-pr/SKILL.md) | review | Review a PR, branch, local diff or files in parallel passes (bugs, style rules, cross-file rules, spec, security, merge risk), verify each finding, then fix and push the real ones. |
+| [`push-fixes`](./skills/review/push-fixes/SKILL.md) | review | Shared rules for committing and pushing fixes to a PR or branch safely, read by `fix-ci` and `address-review`. |
 | [`artifact`](./skills/ship/artifact/SKILL.md) | ship | Write a report, chart or small tool as an MDX doc in the current repo, and publish it: GitHub Pages for a public repo, Cloudflare behind a login for a private one. |
-| [`create-pr`](./skills/ship/create-pr/SKILL.md) | ship | Open or update a PR from the branch: fill the repo's PR template (or a default), link the GitHub issue, and publish it with `scripts/pr_body.py`. |
-| [`merge-pr`](./skills/ship/merge-pr/SKILL.md) | ship | Wait for CI, update a branch that falls behind its base, then squash-merge each PR and report why any stopped. |
 | [`update-dependencies`](./skills/ship/update-dependencies/SKILL.md) | ship | Land the Renovate updates that automerge leaves behind: fix each major or stuck PR, rate and test its merge risk, then merge it or say what blocks it. |
 | [`setup-repo`](./skills/meta/setup-repo/SKILL.md) | meta | Write a repo's `docs/agents/` files: Backlog.md tasks, triage labels, checks, worktree setup and domain docs. Started from `setup-matt-pocock-skills` in `mattpocock/skills`. |
-| [`update-skill`](./skills/meta/update-skill/SKILL.md) | meta | Apply a described change to a skill: `/update-skill <skill_name> <change>`. Turns review lessons into `review-pr` rules and mirrors them into write-time rules. |
+| [`update-skill`](./skills/meta/update-skill/SKILL.md) | meta | Apply a described change to a skill: `/update-skill <skill_name> <change>`. |
 | [`writing-for-agents`](./skills/meta/writing-for-agents/SKILL.md) | meta | Style guide for skills, `AGENTS.md` and `CLAUDE.md`. Copy of `mattpocock/skills`. |
 | [`retro`](./skills/meta/retro/SKILL.md) | meta | Retrospective on a coding session: suggest changes to the agent's environment. Fork of `mattpocock/skills`. |
 | [`log-session-lessons`](./skills/meta/log-session-lessons/SKILL.md) | meta | Review the past week's Claude sessions in a repo, add each new lesson to its Lessons log, and list cleanup candidates. Made for a weekly scheduled run. |
@@ -65,7 +62,7 @@ The `work` plugin adds the `/work:review-my-prs` workflow, which reviews each of
 /plugin install work@fz --scope local
 ```
 
-Another plugin installs Cloudflare's [`security-audit`](https://github.com/cloudflare/security-audit-skill) skill from its own repo, at a pinned commit. Renovate moves the pin to the newest commit that has been on `main` for 5 days. With it, `/fz:review-pr` adds a security pass to risky diffs. It needs Node.js 18 or later:
+Another plugin installs Cloudflare's [`security-audit`](https://github.com/cloudflare/security-audit-skill) skill from its own repo, at a pinned commit. Renovate moves the pin to the newest commit that has been on `main` for 5 days. It needs Node.js 18 or later:
 
 ```
 /plugin install security-audit@fz

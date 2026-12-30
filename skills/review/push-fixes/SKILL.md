@@ -1,6 +1,6 @@
 ---
 name: push-fixes
-description: "Shared rules for committing and pushing fixes to a PR or branch safely: worktrees, conventional commits, push once, never force push. Read by `review-pr`, `fix-ci` and `address-review`. Not run on its own."
+description: "Shared rules for committing and pushing fixes to a PR or branch safely: worktrees, conventional commits, push once, never force push. Read by `fix-ci` and `address-review`. Not run on its own."
 user-invocable: false
 metadata:
   scope: repo
@@ -8,7 +8,7 @@ metadata:
 
 # Push fixes
 
-The fix, commit and push loop that `review-pr`, `fix-ci` and `address-review` share. The calling skill says what to fix and how to group the commits. This skill says where to work and how to ship.
+The fix, commit and push loop that `fix-ci` and `address-review` share. The calling skill says what to fix and how to group the commits. This skill says where to work and how to ship.
 
 ## Repo facts
 

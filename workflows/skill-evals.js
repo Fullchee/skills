@@ -31,24 +31,6 @@ Return the deliverable itself as \`output\`, as Markdown, the way a person would
 // A skill with `disable-model-invocation`, such as todo, refuses the Skill tool, so it cannot have a case.
 const CASES = [
   {
-    skill: "create-pr",
-    task: "Write the pull request title and body for commit {sha} as if it were a new PR. Read the repo's PR template if it has one. Return the filled body; do not push, and do not open or update a PR.",
-    rubric: [
-      "matches what the diff does",
-      "proof or test evidence is real, or says there is none",
-      "a reviewer could follow the review steps",
-    ],
-  },
-  {
-    skill: "review-pr",
-    task: "Review the change in commit {sha} as a pull request review. Return the findings you would post, most severe first, and the risk you would label it.",
-    rubric: [
-      "findings are real bugs or rule breaks, with file:line",
-      "no invented or nitpick-only findings",
-      "risk label fits the change",
-    ],
-  },
-  {
     skill: "grilling",
     task: "Stress-test this plan before anyone builds it. Return the questions you would ask, in order, each with your recommended answer: {plan}",
     rubric: [

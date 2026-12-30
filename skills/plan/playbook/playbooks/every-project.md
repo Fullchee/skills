@@ -46,7 +46,7 @@ Practices for any new personal project, whatever its stack. Harvested from portf
 
 - **Scan on commit and in CI**: scan staged files in pre-commit, and scan each pushed commit's patch in CI, since `--no-verify` skips the hook. Run a weekly full-history scan too. Tools: detect-secrets with `.secrets.baseline` (pre-commit, proven in portfolio, prices), Betterleaks (CI, proven in pomodoro, questrade-cash-overlay). Setup: add a `secrets.yml` workflow and a `.gitleaks.toml`, and pass it with `-c`, since Betterleaks v2 does not load it on its own.
 - **Accept false positives in the baseline**: run the scan and mark the hit `is_secret: false`. Setup: `bun run secrets:scan`.
-- **Audit before the first public release**: run one full security audit by hand and fix what it confirms. It costs about $17 to $51 and 1 to 3 hours, so keep it out of CI. `/fz:review-pr` covers later changes. Tools: `security-audit` plugin from the `fz` marketplace (all stacks, untried). Setup: `/plugin install security-audit@fz`, then ask for a security audit of the repo.
+- **Audit before the first public release**: run one full security audit by hand and fix what it confirms. It costs about $17 to $51 and 1 to 3 hours, so keep it out of CI. The plugin's diff review mode covers later changes. Tools: `security-audit` plugin from the `fz` marketplace (all stacks, untried). Setup: `/plugin install security-audit@fz`, then ask for a security audit of the repo.
 - **Public repos hold no personal data**: write docs, tests and seed rows with invented examples.
 
 ## CI

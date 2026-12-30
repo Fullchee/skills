@@ -34,7 +34,7 @@ Each merge changes the lockfile under the others, so finish one PR before you st
    Use local or copied data, never production writes. Done when the evidence is `evidence:verified`, or when each of the three has a reason it cannot work.
 6. **Push** your commits as push-fixes says, once step 5 is done: green checks can make Renovate automerge the PR.
 7. **Merge or leave open.**
-   - `evidence:verified`, or a risk that step 5 does not cover: merge it with [merge-pr](../merge-pr/SKILL.md).
+   - `evidence:verified`, or a risk that step 5 does not cover: wait for its checks with `gh pr checks <n> --watch`, then run `gh pr merge <n> --squash`. If the branch is behind its base, run `gh pr update-branch <n>` and wait again.
    - Otherwise, leave it open. Comment the risk, what you tried and the one thing that would unblock it. If your last comment already says so, add nothing.
 
 After each merge, check the base branch's CI run. If it fails because of the update, revert the merge and comment the first error on the PR.

@@ -1,6 +1,6 @@
 # Merge risk scales
 
-The Merge risk pass rates five axes, and each one becomes a PR label (`review_helpers.py risk-labels`). A repo adds its own delivery paths, one-way triggers, files to strip and kinds of evidence in `docs/agents/review.md`.
+Rate a PR on five axes. A repo adds its own delivery paths, one-way triggers, files to strip and kinds of evidence in `docs/agents/review.md`.
 
 ## Reach: how far does a failure spread?
 
@@ -28,15 +28,6 @@ Strip lockfiles, generated, vendored, deleted and renamed files first, plus the 
 
 Rate size and kind apart: a big mechanical diff is `skim`, and a small auth change is `deep`.
 
-### Split a deep PR
-
-For `complexity:deep`, report a `Low` finding in Not fixed. It proposes a stack of PRs, each based on the one below it. Report it whatever the other axes say. Never split the PR, because the author decides:
-
-- **One concept per layer**, each rated `skim` or `read`, and each passing the check command alone.
-- **Bottom first:** what others depend on, such as types, API contracts or a file move. Screens and docs go above. The suggested fix lists the layers in this order.
-- **How the author builds it:** if `gh stack` is installed, with it. Else, as plain branches. The author opens each layer with `create-pr`, with the layer below as the base.
-- **No finding:** if no split gives layers below `deep`, do not report one. Examples are one auth change, or concepts that cannot build apart. Give that reason in the Complexity row.
-
 ## Damage: how bad, and what does recovery take?
 
 | Level           | Worst outcome                                    | Recovery                                            |
@@ -51,9 +42,3 @@ For `complexity:deep`, report a `Low` finding in Not fixed. It proposes a stack 
 - **`evidence:unverified`**: at least one claim has no proof: it rests on reading alone, or on a mock inside the app. Name it.
 
 Evidence does not change reach or door. It lets the reviewer trust a lower damage or complexity rating.
-
-## How the axes combine
-
-- **`High` finding**: all four of these hold: `door:one-way`, `reach:users`, `damage:high`, and no mitigation (a server flag, expand and contract, a staged rollout or a tested rollback).
-- **`Medium` finding** for `door:one-way` with `reach:users`, or `complexity:deep` with `evidence:unverified`.
-- **No finding** for a two-way change with low damage. The revert is the plan.

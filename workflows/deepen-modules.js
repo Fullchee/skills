@@ -15,7 +15,7 @@ export const meta = {
     { title: "PR", detail: "ship pr: one stacked PR per commit with gh stack, else one PR" },
     {
       title: "Review",
-      detail: "ship pr: /review-pr on each PR, bottom first; ship main: one review of the branch",
+      detail: "ship pr: /code-review on each PR, bottom first; ship main: one review of the branch",
     },
     { title: "Merge", detail: "ship main: rebase on origin/main, check, push to main" },
   ],
@@ -391,9 +391,9 @@ Read the gh-stack skill if you have it. Always pass the non-interactive flags be
 1. Run \`gh stack --help\`. If it fails, or a later \`gh stack\` command exits 9 (stacked PRs are off for the repo), skip to step 5.
 2. For commit N, run \`git branch ${LAYER_PREFIX}-<N>-<slug> <sha>\`, with a short slug from its title.
 3. Run \`gh stack init <branch 1> <branch 2> …\` (bottom to top), then \`gh stack submit --auto --open --remote origin\`.
-4. Check out each branch, then fill its PR's body with the create-pr skill. Title each with its commit subject.${opts.issue ? ` Put \`Part of #${opts.issue}\` in each body.` : ""}
+4. Check out each branch, then fill its PR's body from the repo's PR template, or with a short summary if it has none. Title each with its commit subject.${opts.issue ? ` Put \`Part of #${opts.issue}\` in each body.` : ""}
    Say "Layer N of M" in each summary. Return the PRs bottom first, with stacked true.
-5. Without gh stack: push ${tree.branch} by name and open one PR for it with the create-pr skill.
+5. Without gh stack: push ${tree.branch} by name and open one PR for it, with a body from the repo's PR template if it has one.
    List each commit in the body so a reviewer can step through. Return that one PR with stacked false.
 Let the hooks run.`,
   { label: "pr:open", phase: "PR", schema: PRS },
@@ -411,9 +411,9 @@ Review only this layer's diff.`
     : "";
   // A fresh agent reviews so the review is not anchored on the implementers' reasoning.
   const review = await agent(
-    `Run the review-pr skill on ${pr.url} (worktree ${tree.worktree}${opts.issue ? `, issue #${opts.issue}` : ""}).
+    `Run the code-review skill with \`--fix\` on ${pr.url} (worktree ${tree.worktree}${opts.issue ? `, issue #${opts.issue}` : ""}).
 ${restack}
-Let it fix and push the real findings. Return its fixed, unfixed and dismissed tables.`,
+Commit and push the fixes with the push-fixes skill. Return the fixed and unfixed findings.`,
     { label: `review:${pr.branch}`, phase: "Review" },
   );
   reviews.push({ ...pr, review });

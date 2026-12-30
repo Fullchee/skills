@@ -51,8 +51,7 @@ Update files that exist in place, and keep every fact the user added.
    | --- | --- | --- |
    | `unattended.md` | Limits for a run nobody watches: live data, releases, ports | `wayfinder-build` |
    | `ci.md` | The command that lists CI failures | `fix-ci` |
-   | `review.md` | Delivery paths, one-way triggers, files to strip | `review-pr`, `create-pr` |
-   | `pull-requests.md` | Title rules and how to take screenshots | `create-pr` |
+   | `review.md` | Delivery paths, one-way triggers, files to strip | `update-dependencies` |
 
 6. **Instruction file**: put the section below in `AGENTS.md`. When only `CLAUDE.md` exists, use that. When neither exists, create `AGENTS.md`, and a `CLAUDE.md` that holds `@AGENTS.md`.
 
