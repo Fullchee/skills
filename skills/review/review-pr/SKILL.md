@@ -1,6 +1,6 @@
 ---
 name: review-pr
-description: "Review a PR, branch, local diff or files in parallel passes: bugs, path-scoped rules, cross-file rules, the linked GitHub issue's spec and merge risk. Verify each finding, fix and push the real ones, and label the PR's merge risk. Post one summary comment, approve another person's ready PR, and print the findings as tables. Use when asked to review a PR, a branch, local changes or specific files."
+description: "Review a PR, branch, local diff or files in parallel passes: bugs, path-scoped rules, cross-file rules, the linked GitHub issue's spec, security and merge risk. Verify each finding, fix and push the real ones, and label the PR's merge risk. Post one summary comment, approve another person's ready PR, and print the findings as tables. Use when asked to review a PR, a branch, local changes or specific files."
 user-invocable: true
 argument-hint: "[PR number | PR comment URL | branch | local | <files/dirs>...] [--provider <skill> (default: code-review)] [--base <branch>]"
 metadata:
@@ -9,12 +9,13 @@ metadata:
 
 # Review PR
 
-Independent reviews of one target: **Bugs**, **Style**, **Cross-file**, **Merge risk** and (with a linked issue) **Spec**. Fixed findings are printed as two tables. Unfixed ones go in a third table, and dismissed ones go in a fourth. Never restate a rule here:
+Independent reviews of one target: **Bugs**, **Style**, **Cross-file**, **Merge risk**, (with a linked issue) **Spec** and (for risky code) **Security**. Fixed findings are printed as two tables. Unfixed ones go in a third table, and dismissed ones go in a fourth. Never restate a rule here:
 
 - [rules/](rules/) holds the generic rules, one file per language or tool, each scoped by its `paths` frontmatter.
 - `route-rules.py` finds the target repo's own rules on the base branch: `AGENTS.md`, `CLAUDE.md`, `REVIEW.md`, `.claude/rules/` and `.github/instructions/`.
 - [cross-file.md](cross-file.md) holds the rules that need every changed file at once.
 - [merge-risk.md](merge-risk.md) holds the five merge risk scales.
+- [security.md](security.md) says when the Security pass runs and how.
 
 Post only these to GitHub: the push, the risk labels, the summary comment and the quote reply to a given comment URL. On another person's PR, also post one approval and one approval comment. Post no other reviews and no inline comments.
 
@@ -70,11 +71,13 @@ For a `pr` target, `pr-owner` (step 1) prints `mine`: the `gh` account running t
    - **Spec:** only with a linked issue. Report requirements that are missing, partly done or built wrong, behaviour nobody asked for, and quote the issue line for each. If the issue holds an implementation plan, find the part this PR builds, by its title or goal. Report each deviation from its changes, tests and decisions, and each changed file the plan does not list. Quote the plan line.
    - **Style:** pipe the changed file paths (files/dirs: the given files), one per line, to `$SKILL_DIR/scripts/route-rules.py --base origin/<base>`, run inside a checkout of the target repo (else add `--repo-root <checkout>`). Omit `--base` for `local` and files/dirs. It reads repo rules from the base, so a PR cannot loosen the rules that review it, and fails when the ref is missing: report that error, because a missing ref is not the same as no rules. It prints JSON buckets, such as `backend`, `frontend`, `general` or `backend+frontend`. Each bucket has its files and the rule files for each file. A repo rule printed as `<ref>:<path>` is read with `git show <ref>:<path>`. Run one Style sub-agent per bucket (`subagent_type: code-reviewer` if installed, else the default), given only that bucket's files, their diff and its rule files. Each checks added and changed lines (files/dirs: every line) against the rules for that file. When rules conflict, `REVIEW.md` wins on severity and on what to skip. Next, the rule in the closer folder wins. Last, a repo rule wins over a generic one. Skip anything the check command, a linter or a formatter already enforces. Each finding gives the exact line, what's wrong there, why it matters and the fix.
    - **Cross-file:** check the whole target against [cross-file.md](cross-file.md). No Style sub-agent checks these rules: each sees only its own bucket.
+   - **Security:** only when [security.md](security.md) says to run it. Give a default sub-agent its Steps section: it needs a shell, so not `code-reviewer`.
    - **Merge risk:** only for `pr` and branch targets. Rate the five axes in [merge-risk.md](merge-risk.md) with the review facts, and give the level and one reason for each. Compare the PR's `## Evidence` section, if any, with the evidence rating. Report a mismatch as a `Low` finding. Report each claim with no proof as an evidence finding: its fix is to get the proof. Report the combinations merge-risk.md lists, with the missing mitigation or evidence as the fix. For `complexity:deep`, propose a split as merge-risk.md says.
 6. **Merge.** In diff modes, drop findings on unchanged lines: write the findings as a JSON list of `{"file", "line", ...}` and run `$SKILL_DIR/scripts/review_helpers.py changed-lines --findings <file> --base origin/<base> --head <head>` (or `--diff <file>` for a saved diff). It keeps findings with no `line`, and findings marked `"caused_by_change": true`: a break in unchanged code that the change causes. Drop problems the change neither causes nor touches. Report each problem once:
    - A bug goes in Bugs, also when a rule covers it. Provider findings about standards go in Style.
    - Cross-file findings go in Style, except the rules marked "never fix", which go in Not fixed.
    - Spec findings go in Bugs with Type `Spec`, except behaviour nobody asked for, which goes in Not fixed: removing it is a product decision.
+   - Security findings go in Bugs, as the Merging section of [security.md](security.md) says.
    - Merge risk findings get `M` numbers and go in Bugs. The split proposal and steps from "Evidence that needs a person" go in Not fixed.
    - One Style row per problem, listing every location.
 7. **Verify findings.** Every kept finding becomes a commit, so check each one against the code first. Dismiss a finding when:
@@ -142,6 +145,7 @@ Tables, raw Markdown:
 Issue: <owner/repo#N title | none: <why the Spec pass was skipped>>
 Verdict: <Changes needed | Ready to merge>
 Approved: <yes | no: own PR | no: not a PR | no: <the failed step 14 condition> | no: approval failed: <error>>
+Security: <ran | partial: <files left out> | failed: <error> | skipped: <reason>>
 Domain docs: <updated <file>, pushed in <short sha> | up to date | none found>
 Checks: <command passed | command failed: <reason> | none configured>
 
@@ -177,7 +181,7 @@ Checks: <command passed | command failed: <reason> | none configured>
 
 - **Severity**, by user impact: `High` must be fixed before merge, `Medium` is fixed before merge if possible, `Low` is optional.
 - **Verdict**: `Changes needed` if any Not fixed row is `High`, else `Ready to merge`. A fix that was not pushed counts as Not fixed. Get it from `$SKILL_DIR/scripts/review_helpers.py verdict --rows <file>`, given the Not fixed rows as JSON (`[{"severity": "High"}, ...]`).
-- **Numbers**: `B` for Bugs and Spec, `S` for Style and Cross-file, `M` for Merge risk. Keep them across tables.
+- **Numbers**: `B` for Bugs, Spec and Security, `S` for Style and Cross-file, `M` for Merge risk. Keep them across tables.
 - Bugs and Style hold only fixed rows. Start each Fix with `Fixed:`. Their heading counts are fixed rows only. A kind with no fixed rows: omit its table. Bugs: most severe first. Style: grouped by file.
 - Not fixed: one table for every kind, bugs first. Start Reason not fixed with `⚠️ Not fixed:` (keep the emoji). Omit it when everything was fixed.
 - Dismissed: one table for every kind. Omit it when nothing was dismissed.

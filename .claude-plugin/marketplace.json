@@ -46,6 +46,15 @@
       "name": "circleci",
       "source": "./plugins/circleci",
       "description": "Follow and fix CircleCI runs in repos that build on CircleCI"
+    },
+    {
+      "name": "security-audit",
+      "source": {
+        "source": "github",
+        "repo": "cloudflare/security-audit-skill",
+        "sha": "ff8913ca900023b4b50b7d0db54fb9c321d7d29f"
+      },
+      "description": "Cloudflare's security audit and diff review skill, which review-pr runs on risky diffs"
     }
   ]
 }

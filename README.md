@@ -26,7 +26,7 @@ Browse them, with a map of how they connect, at <https://fullchee.github.io/skil
 | [`explain-diff`](./skills/review/explain-diff/SKILL.md) | review | Produce a rich, interactive single-file HTML explanation of a diff, branch, or PR, with background, diagrams, code walkthrough, and a quiz. |
 | [`fix-ci`](./skills/review/fix-ci/SKILL.md) | review | Fix a red PR: fetch its failed Cloud Build or GitHub Actions logs, fix each root cause and push. Hands CircleCI failures to `/circleci:fix-run`. |
 | [`push-fixes`](./skills/review/push-fixes/SKILL.md) | review | Shared rules for committing and pushing fixes to a PR or branch safely, read by `review-pr` and `address-review`. |
-| [`review-pr`](./skills/review/review-pr/SKILL.md) | review | [Reviews the PR, branch, or files in two passes: bugs via a provider skill (default built-in `code-review`) and style via path-scoped rules in `rules/` and the target repo's `.claude/rules/` (one sub-agent per backend/frontend bucket, so each reads only its own files and rules), fixes bugs and style issues, commits, pushes, and prints both as tables without posting to GitHub.] |
+| [`review-pr`](./skills/review/review-pr/SKILL.md) | review | Review a PR, branch, local diff or files in parallel passes (bugs, style rules, cross-file rules, spec, security, merge risk), verify each finding, then fix and push the real ones. |
 | [`artifact`](./skills/ship/artifact/SKILL.md) | ship | Write a report, chart or small tool as an MDX doc in the current repo, and publish it: GitHub Pages for a public repo, Cloudflare behind a login for a private one. |
 | [`create-pr`](./skills/ship/create-pr/SKILL.md) | ship | Open or update a PR from the branch: fill the repo's PR template (or a default), link the GitHub issue, and publish it with `scripts/pr_body.py`. |
 | [`merge-pr`](./skills/ship/merge-pr/SKILL.md) | ship | Wait for CI, update a branch that falls behind its base, then squash-merge each PR and report why any stopped. |
@@ -57,6 +57,12 @@ For repos that build on CircleCI, a second plugin adds [`/circleci:fix-run`](./p
 
 ```
 /plugin install circleci@fz --scope project
+```
+
+A third plugin installs Cloudflare's [`security-audit`](https://github.com/cloudflare/security-audit-skill) skill from its own repo, at a pinned commit. With it, `/fz:review-pr` adds a security pass to risky diffs. It needs Node.js 18 or later:
+
+```
+/plugin install security-audit@fz
 ```
 
 Or drop any `skills/<group>/<skill>/` folder into your agent's skills directory.
