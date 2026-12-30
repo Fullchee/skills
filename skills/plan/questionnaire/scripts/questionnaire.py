@@ -26,6 +26,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import unicodedata
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Union, cast
@@ -163,8 +164,14 @@ class Published:
 
 
 def on_one_line(text: str) -> str:
-    """Keep a recipient's text from starting a new Markdown line, where it could pass for a question."""
-    return " / ".join(line.strip() for line in text.splitlines() if line.strip())
+    """Keep a recipient's text on its own Markdown line, and out of the terminal's and HTML's control.
+
+    A new line could pass for a question, an escape code can rewrite the terminal, and `<!--` hides what follows.
+    Half of a surrogate pair cannot be written as UTF-8: the write fails after it has emptied the file.
+    """
+    line = " / ".join(line.strip() for line in text.splitlines() if line.strip())
+    printable = "".join(char for char in line.replace("\t", " ") if unicodedata.category(char) not in {"Cc", "Cs"})
+    return printable.replace("<!--", "&lt;!--")
 
 
 class Reader:

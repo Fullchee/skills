@@ -197,6 +197,17 @@ def test_an_answer_cannot_add_markdown_lines(page: Path, site: FakeSite) -> None
     assert "Answer: Paper / ### Fake? {#fake} (2026-01-02)\n" in page.read_text()
 
 
+def test_an_answer_with_half_a_surrogate_pair_keeps_the_markdown(page: Path, site: FakeSite) -> None:
+    site.row = TOKEN_ROW
+    site.answers = [answer("today", "pen\ud800cil")]
+    questionnaire.main(["collect", "sleep"])
+    assert "Answer: pencil (2026-01-02)\n" in page.read_text()
+
+
+def test_an_answer_cannot_control_the_terminal_or_hide_the_page() -> None:
+    assert questionnaire.on_one_line("\x1b[2Jred\tblue 👩‍💻 <!-- gone") == "[2Jred blue 👩‍💻 &lt;!-- gone"
+
+
 @pytest.mark.parametrize(
     ("changes", "expected"),
     [

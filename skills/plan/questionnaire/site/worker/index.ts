@@ -101,10 +101,15 @@ function isPatch(body: unknown): body is AnswerPatch {
 
 /** The request's JSON, or undefined when it is too long or malformed. */
 async function readBody(request: Request): Promise<unknown> {
-  if (Number(request.headers.get("content-length")) > MAX_BODY) return undefined;
-  const text = await request.text();
+  const decoder = new TextDecoder();
+  let text = "";
 
-  if (text.length > MAX_BODY) return undefined;
+  // A client can omit Content-Length, so only counting while reading keeps a huge body out of memory.
+  for await (const chunk of request.body ?? []) {
+    text += decoder.decode(chunk, { stream: true });
+
+    if (text.length > MAX_BODY) return undefined;
+  }
 
   try {
     return JSON.parse(text);

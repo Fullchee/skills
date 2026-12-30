@@ -102,3 +102,20 @@ test("images are served, except SVG, which could run scripts", async () => {
   expect((await get(`/q/${TOKEN}/img/shot.png`)).headers.get("content-type")).toBe("image/png");
   expect((await get(`/q/${TOKEN}/img/shot.svg`)).status).toBe(404);
 });
+
+test("a body without Content-Length stops being read once it is too long", async () => {
+  let chunksRead = 0;
+
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      chunksRead += 1;
+      controller.enqueue(new Uint8Array(10_000).fill(97));
+
+      if (chunksRead === 100) controller.close();
+    },
+  });
+
+  const request = new Request(`https://x.test/q/${TOKEN}/answers/first`, { method: "PUT", body });
+  expect((await worker.fetch(request, env)).status).toBe(400);
+  expect(chunksRead).toBeLessThan(10);
+});
