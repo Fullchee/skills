@@ -4,7 +4,7 @@ experimental = true
 [tools]
 uv = "latest"
 # bun 1.3 cannot read site/bun.lock.
-bun = "1.4.5"
+bun = "1.5.0"
 # Tracks tasks in backlog/; see docs/agents/issue-tracker.md.
 "npm:backlog.md" = "2.0.5"
 # Scans for secrets: this repo is public.

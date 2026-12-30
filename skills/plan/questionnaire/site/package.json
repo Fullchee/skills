@@ -2,6 +2,7 @@
   "name": "questionnaires",
   "private": true,
   "type": "module",
+  "packageManager": "bun@1.5.0",
   "imports": {
     "#page/*": "./page/*",
     "#worker/*": "./worker/*"

@@ -34,6 +34,7 @@ from typing import Union, cast
 SKILL = Path(__file__).resolve().parent.parent
 WRANGLER_CONFIG = SKILL / "site/wrangler.jsonc"
 LOCK = SKILL / "site/bun.lock"
+PACKAGE = SKILL / "site/package.json"
 SITE_URL = "https://questionnaires.fullchee.workers.dev"
 FOLDER = Path("docs/questionnaires")
 INSTALLED = Path.home() / ".local/share/questionnaire"
@@ -357,7 +358,7 @@ def wrangler(*args: str) -> str:
     # Wrangler leaves a .wrangler folder where it runs; one in the home folder hides the saved login.
     CACHE.mkdir(parents=True, exist_ok=True)
     # mise supplies bun, because a machine can set its bun version only inside repos.
-    bunx = ["mise", "exec", "bun@1", "--", "bunx"]
+    bunx = ["mise", "exec", json.loads(PACKAGE.read_text())["packageManager"], "--", "bunx"]
     return run([*bunx, locked_wrangler(), *args, "--remote", "--config", str(WRANGLER_CONFIG)], cwd=CACHE)
 
 
@@ -490,7 +491,7 @@ def check(*, should_notify: bool) -> None:
 
 def schedule() -> None:
     """Copy this script to a fixed path first: each plugin update moves the skill to a new folder."""
-    for source in (Path(__file__).resolve(), WRANGLER_CONFIG, LOCK):
+    for source in (Path(__file__).resolve(), WRANGLER_CONFIG, LOCK, PACKAGE):
         target = INSTALLED / source.relative_to(SKILL)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)

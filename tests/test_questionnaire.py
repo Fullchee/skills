@@ -241,7 +241,7 @@ def test_wrangler_never_runs_in_the_home_folder(tmp_path: Path, monkeypatch: pyt
     assert folders == [tmp_path / "cache"]
 
 
-def test_the_scheduled_copy_runs_the_wrangler_in_the_lockfile(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_scheduled_copy_pins_bun_and_wrangler(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     commands: list[list[str]] = []
     monkeypatch.setattr(questionnaire, "INSTALLED", tmp_path / "installed")
     monkeypatch.setattr(questionnaire, "CACHE", tmp_path / "cache")
@@ -252,6 +252,7 @@ def test_the_scheduled_copy_runs_the_wrangler_in_the_lockfile(tmp_path: Path, mo
     (tmp_path / "Library/LaunchAgents").mkdir(parents=True)
     questionnaire.schedule()
     monkeypatch.setattr(questionnaire, "LOCK", tmp_path / "installed/site/bun.lock")
+    monkeypatch.setattr(questionnaire, "PACKAGE", tmp_path / "installed/site/package.json")
     questionnaire.wrangler("d1", "list")
-    (version,) = (part for part in commands[-1] if part.startswith("wrangler@"))
-    assert version.count(".") == 2, version
+    versions = [part for part in commands[-1] if part.startswith(("bun@", "wrangler@"))]
+    assert [version.count(".") for version in versions] == [2, 2], versions
