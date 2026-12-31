@@ -161,7 +161,7 @@ def test_a_failed_cost_step_keeps_the_verdicts(tmp_path: Path) -> None:
 
 
 def git(repo: Path, *args: str) -> None:
-    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.test", *args], cwd=repo, check=True)
+    subprocess.run(["git", *args], cwd=repo, check=True)
 
 
 @pytest.fixture
