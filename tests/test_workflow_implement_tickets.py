@@ -39,6 +39,7 @@ def build(status: str = "committed", *, finishes: bool = True, worktree: str = "
 PUSHED = {"pushed": True, "mainSha": "abc", "reason": ""}
 NOT_PUSHED = {"pushed": False, "mainSha": "", "reason": "conflict in a.py"}
 REVIEWED = {"ready": True, "reason": "", "fixed": [], "unfixed": ["slow query in b.py"], "dismissed": []}
+API_ERROR = {"throws": "API Error: Connection refused"}
 ON_MAIN = {"onMain": True, "mainSha": "abc", "gaps": []}
 NOT_ON_MAIN = {"onMain": False, "mainSha": "", "gaps": []}
 
@@ -136,7 +137,7 @@ def test_named_tasks_are_not_queried_again_once_built(tmp_path: Path) -> None:
     assert labels(result).count("tasks:query") == 1
 
 
-@pytest.mark.parametrize("review", [None, REVIEWED | {"ready": False, "reason": "data loss in c.py"}])
+@pytest.mark.parametrize("review", [None, API_ERROR, REVIEWED | {"ready": False, "reason": "data loss in c.py"}])
 def test_branch_that_did_not_pass_review_is_handed_back(tmp_path: Path, review: object) -> None:
     result = run(tmp_path, [task("TASK-1")], {"review:": review})
 
@@ -152,16 +153,23 @@ def test_merge_agent_gets_the_build_summary_and_review_findings(tmp_path: Path) 
     assert "slow query in b.py" in prompt
 
 
-def test_dead_build_agent_has_its_claim_released(tmp_path: Path) -> None:
+@pytest.mark.parametrize("dead", [None, API_ERROR])
+def test_dead_build_agent_has_its_claim_released(tmp_path: Path, dead: object) -> None:
     released = {"released": True, "worktree": "/work/dead", "note": "two commits"}
 
-    result = run(tmp_path, [task("TASK-1")], {"build:": None, "release:": released})
+    result = run(tmp_path, [task("TASK-1")], {"build:": dead, "release:": released})
 
-    assert labels(result)[2:] == ["build:TASK-1", "release:TASK-1", "tasks:query"]
+    assert labels(result)[2:] == ["build:TASK-1", "release:TASK-1"] * 2 + ["tasks:query"]
     assert "/work/dead" in json.dumps(result["report"])
 
 
-@pytest.mark.parametrize("merged", [PUSHED, None])
+def test_second_builder_finishes_the_work_of_a_dead_one(tmp_path: Path) -> None:
+    result = run(tmp_path, [task("TASK-1")], {"build:": {"rounds": [API_ERROR, build()]}})
+
+    assert "merge:TASK-1" in labels(result)
+
+
+@pytest.mark.parametrize("merged", [PUSHED, None, API_ERROR])
 def test_work_missing_from_main_is_handed_back(tmp_path: Path, merged: object) -> None:
     result = run(tmp_path, [task("TASK-1")], {"merge:": merged, "verify:": NOT_ON_MAIN})
 

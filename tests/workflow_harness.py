@@ -5,7 +5,7 @@ import subprocess
 from pathlib import Path
 
 # Replays canned agent answers by the longest matching label prefix, then prints the workflow's return value.
-# An answer {"rounds": [...]} gives one item per call and repeats the last.
+# An answer {"rounds": [...]} gives one item per call and repeats the last; {"throws": "..."} fails the call.
 HARNESS = """
 const answers = __ANSWERS__;
 const calls = [];
@@ -13,8 +13,9 @@ const agent = async (prompt, { label }) => {
   calls.push({ label, prompt });
   const key = Object.keys(answers).sort((a, b) => b.length - a.length).find((k) => label.startsWith(k));
   const answer = answers[key];
-  if (!answer?.rounds) return answer;
-  return answer.rounds.length > 1 ? answer.rounds.shift() : answer.rounds[0];
+  const reply = answer?.rounds ? (answer.rounds.length > 1 ? answer.rounds.shift() : answer.rounds[0]) : answer;
+  if (reply?.throws) throw new Error(reply.throws);
+  return reply;
 };
 const pipeline = (items, ...stages) =>
   Promise.all(

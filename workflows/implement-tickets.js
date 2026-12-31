@@ -154,6 +154,13 @@ const RELEASED = {
   required: ["released", "worktree", "note"],
 };
 
+// agent() throws when the API fails, which would skip the steps that release a claim or hand a task back.
+const tryAgent = (prompt, options) =>
+  agent(prompt, options).catch((error) => {
+    log(`${options.label} died: ${error.message}`);
+    return null;
+  });
+
 const listCommand = [
   "backlog task list --labels <ready label> --exclude-status Done --json",
   opts.milestone !== undefined && `--milestone ${JSON.stringify(String(opts.milestone))}`,
@@ -191,14 +198,15 @@ Defer a task that cannot start until another in this batch merges, with the reas
 
 // A dead builder's claim never left its worktree, so releasing it there is enough.
 const releaseClaim = async (t) => {
-  const release = await agent(
+  const release = await tryAgent(
     `${FACTS}
 
 The agent that built ${t.id} died and may have left a claim. Find its worktree with \`git worktree list\`: its branch starts
 with ${t.id.toLowerCase()}- and its task file in backlog/ holds an uncommitted claim made during this run.
 If no worktree fits, or more than one does, change nothing and return released false: another session may hold the task.
-Otherwise run \`backlog task edit ${t.id} -s "To Do" --clear-assignees\` in it. When the CLI asks for \`--take-over\`, repeat the
-command with the revision it prints. Keep the worktree, its branch and all other work in it. Do not commit or push.
+Otherwise, in it, add a comment that starts with "Artifacts:" and names the worktree and its branch, so the next builder
+continues there. Then run \`backlog task edit ${t.id} -s "To Do" --clear-assignees\`. When the CLI asks for \`--take-over\`,
+repeat the command with the revision it prints. Keep the worktree, its branch and all other work in it. Do not commit or push.
 Return the worktree's path and a one-line note on the work it holds. ${UNTRUSTED}`,
     { label: `release:${t.id}`, phase: "Build", schema: RELEASED, effort: "low" },
   );
@@ -213,22 +221,22 @@ Return the worktree's path and a one-line note on the work it holds. ${UNTRUSTED
   };
 };
 
-const buildAndReview = (queue) =>
-  pipeline(
-    queue,
-    (t) =>
-      agent(
-        `${FACTS}
+const build = (t) =>
+  tryAgent(
+    `${FACTS}
 
 Build ${t.id}: ${t.title}
 Acceptance criteria:
 ${t.acceptance.map((a) => `- ${a}`).join("\n")}
 You own: ${t.owns.join(", ") || "nothing shared"}. Do not change: ${t.mustNotTouch.join(", ") || "no restrictions"}.
 
-1. Create a worktree off origin/main on branch ${t.id.toLowerCase()}-<slug>, then run the worktree setup command in it.
+1. If a task comment names a worktree under Artifacts, and it still exists on a branch that starts with ${t.id.toLowerCase()}-,
+   continue in it. Otherwise create a worktree off origin/main on branch ${t.id.toLowerCase()}-<slug>.
    Work only there. Do not push: a later step puts it on main.
 2. Claim the task there: \`backlog task edit ${t.id} -s "In Progress" -a <assignee name>\`. If the CLI asks for
-   \`--take-over\`, another session holds the task: remove your worktree and stop with status failed, saying who holds it.
+   \`--take-over\`, another session holds the task: remove the worktree if you created it, and stop with status failed, saying who
+   holds it. After the claim, rebase a continued worktree on origin/main with \`--autostash\`, and treat its commits and
+   uncommitted changes as unfinished work to check, not as done. Then run the worktree setup command.
 3. Read the full task and its comments, questions and answers (\`backlog task view ${t.id} --plain\`). If it is ambiguous or
    needs a decision a person owns, stop with status needs_human and list the questions. Do not guess.
    Read progress from the PR headings of its 🤖 implementation plan: a heading that starts \`### ✅ PR N\` is done.
@@ -241,14 +249,25 @@ You own: ${t.owns.join(", ") || "nothing shared"}. Do not change: ${t.mustNotTou
 6. Commit with conventional commits, staging only your paths and leaving the task's file in backlog/ unstaged. Let the hooks
    run. Name ${t.id} in each commit body. Do not push, open a PR or review: separate agents review the branch and put it on main.
 Another agent updates the task when you stop early, so leave its labels and status alone after the claim.
-Return "" for a branch or worktree you did not create or have removed. ${UNTRUSTED}`,
-        { label: `build:${t.id}`, phase: "Build", schema: BUILD },
-      ),
+Return the branch and worktree you worked in, or "" for each if another session holds the task or you removed it. ${UNTRUSTED}`,
+    { label: `build:${t.id}`, phase: "Build", schema: BUILD },
+  );
+
+const buildAndReview = (queue) =>
+  pipeline(
+    queue,
+    async (t) => {
+      const built = await build(t);
+      if (built) return built;
+      // The release names the worktree in a comment, so a second builder continues the dead one's work.
+      await releaseClaim(t);
+      return build(t);
+    },
     (built, t) => {
       if (!built) return releaseClaim(t);
       if (built.status !== "committed" || !built.worktree) return { id: t.id, ...built };
       // No PR means no reviewer, so a fresh agent reviews, unanchored on the builder's reasoning.
-      return agent(
+      return tryAgent(
         `${FACTS}
 
 Work only in the worktree ${built.worktree} (branch ${built.branch}), built for ${t.id}: ${t.title}
@@ -270,7 +289,7 @@ Return the fixed, unfixed and dismissed findings as short lists.`,
   );
 
 const mergeToMain = (r) =>
-  agent(
+  tryAgent(
     `${FACTS}
 
 Work only in the worktree ${r.worktree} (branch ${r.branch}). Put this branch on main without a PR.
@@ -302,7 +321,7 @@ Never force push. Return pushed, the new main SHA ("" if not pushed), and the re
 
 // A merge agent can die after its push or report a push that failed, so main itself is the evidence.
 const verifyLanding = (r, merged) =>
-  agent(
+  tryAgent(
     `${FACTS}
 
 Independently check whether ${r.id} reached main. Merge agent's report: ${merged ? JSON.stringify(merged) : "none, it died"}.
@@ -321,7 +340,7 @@ Edit no file and push nothing. ${UNTRUSTED}`,
 
 // The label and the reason must reach main, or the next run picks the same task again.
 const handBack = (r, reason) =>
-  agent(
+  tryAgent(
     `${FACTS}
 
 The build of ${r.id} stopped before its code reached main. Hand the task back to a person, and put only that change on main.
@@ -388,7 +407,7 @@ while (built.length < MAX) {
   if (named?.length === 0) break;
 
   phase("Pick");
-  const found = await agent(pickPrompt(named), {
+  const found = await tryAgent(pickPrompt(named), {
     label: "tasks:query",
     phase: "Pick",
     schema: TASKS,
@@ -410,7 +429,7 @@ while (built.length < MAX) {
   const batch = ready.slice(0, Math.min(PARALLEL, MAX - built.length));
 
   phase("Plan");
-  const plan = await agent(planPrompt(batch), { label: "plan:overlaps", phase: "Plan", schema: PLAN });
+  const plan = await tryAgent(planPrompt(batch), { label: "plan:overlaps", phase: "Plan", schema: PLAN });
   if (!plan && built.length === 0) throw new Error("The overlap planning agent returned nothing.");
   if (!plan) {
     log("Stopped early: the overlap planning agent returned nothing.");
@@ -434,8 +453,8 @@ while (built.length < MAX) {
 
   phase("Merge");
   // One push at a time: parallel pushes to main race and each rebase must see the last one.
-  for (const [i, t] of queue.entries()) {
-    const r = await land(results[i] ?? { id: t.id, status: "failed", summary: "Its build or review step crashed." });
+  for (const result of results) {
+    const r = await land(result);
     built.push(r);
     // A gap can mean the PR heading was not marked, so another round would build the same PR again.
     if (!r.landed || r.finishesTask || r.gaps.length > 0) settled.add(r.id);
