@@ -29,6 +29,7 @@
         "./skills/plan/playbook",
         "./skills/plan/questionnaire",
         "./skills/plan/triage",
+        "./skills/plan/wayfinder",
         "./skills/review/address-review",
         "./skills/review/eli5-diff",
         "./skills/review/explain-change",

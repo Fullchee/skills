@@ -45,9 +45,10 @@ Run `backlog task view <id> --plain`.
 
 Used by `/wayfinder`. The **map** is a single task with **child** tasks as tickets.
 
-- **Map**: a task labelled `wayfinder:map` that holds the Notes, Decisions so far and Fog body.
+- **Map**: a task labelled `wayfinder:map`. Its description holds the destination, notes, fog and scope; its implementation notes hold the decisions, one line each.
 - **Child ticket**: `task create "<title>" -p <map id> -l wayfinder:<type>` (`research`, `prototype`, `grilling` or `task`).
 - **Blocking**: as above. A ticket is unblocked when every dependency is Done.
 - **Frontier query**: `task list --parent <map id> --ready --json`, then drop any with an assignee.
 - **Claim**: as above, the session's first write.
-- **Resolve**: `task edit <id> --comment "<answer>" -s Done`, then add the decision to the map with `task edit <map id> --append-notes "- <title> (<id>): <gist>"`.
+- **Waiting on the owner**: `task ask` each question. `task list --parent <map id> --needs-feedback` lists the tickets that still wait.
+- **Resolve**: `task edit <id> --comment "<answer>" -s Done`, then add the decision to the map's implementation notes, its only list of decisions, with `task edit <map id> --append-notes "- <title> (<id>): <gist>"`.
