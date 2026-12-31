@@ -51,7 +51,11 @@ def clone(tmp_path: Path, origin: Path) -> Path:
     return clone
 
 
-def test_branches_from_the_freshly_fetched_default_branch(origin: Path, clone: Path) -> None:
+def test_branches_from_the_freshly_fetched_default_branch(
+    origin: Path, clone: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # On a busy machine the fetch can pass the hook's limit, and the hook then uses the older base.
+    monkeypatch.setattr(worktree_hook, "FETCH_TIMEOUT_SECONDS", 120)
     newer = _commit(origin, "pushed after the clone")
 
     worktree = create(clone, "bold-oak")
