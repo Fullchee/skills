@@ -95,6 +95,11 @@ def hook_exit_code(command: str) -> int:
         'v="$(jq -r .version package.json)" && make check | grep "FAIL"',
         r"sed -i '' 's/it'\''s/its/' a.ts && make check | grep 'FAIL'",
         'out="$(bun run check | tail -5)"',
+        "(cd web && make check) | tail",
+        "(cd $(git rev-parse --show-toplevel) && make check) 2>&1 | tail",
+        "{ make lint; make test; } | tail",
+        "for d in a b; do cd $d; make check; done | tail",
+        "make check \\\n  | tail",
     ],
 )
 def test_refuses_filtered_check(command: str) -> None:
@@ -129,6 +134,12 @@ def test_refuses_filtered_check(command: str) -> None:
         "awk '/jest|vitest|tsc/' package.json | head",
         "bun run --filter test-utils build | tail",
         "npm --prefix tests/e2e install | tail",
+        "git rebase --continue 2>&1 | tail -1\nuv run pytest -q",
+        "sentry cli uninstall --yes | tail -20; make check",
+        "make check > log 2>&1; git status | head -3",
+        "make check && git log | head",
+        "make check & ls | head",
+        "(cd web && make check); git log | head",
     ],
 )
 def test_allows(command: str) -> None:

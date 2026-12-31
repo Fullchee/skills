@@ -12,8 +12,19 @@ in_command='"command":[[:space:]]*"([^"]|\\")*'
 drop_search_text='gsub("(?<search>(^|[;&|(\\n]|\\s-exec)\\s*((do|then)\\s+|xargs\\s+(-\\S+\\s+)*)?(rg|grep|awk|sed|jq|git\\s+(-C\\s+\\S+\\s+|-\\S+\\s+)*(grep|log|diff))\\s)(\\\\.|[^\\\\\"\u0027|;&)\\n]|\"(\\\\.|[^\"\\\\])*\"|\u0027[^\u0027]*\u0027)*"; .search)'
 # A folder or package can be called `test-utils`, which is not the script that runs.
 drop_flag_values='gsub("\\s(--filter|--cwd|--prefix|--workspace|-F|-w)\\s+[^\\s|;&]+"; "")'
+# A filter counts only in the check's own pipeline, so end each pipeline with \u001e.
+# A piped group, such as `(cd web && make check) | tail`, is one pipeline: join its commands with "(", which also starts a command.
+# shellcheck disable=SC2016 # jq reads the $, not the shell
+split_pipelines='"&&|\\|\\||[;&\\n]" as $end
+	| "(?=\\s*\\|([^|]|$))" as $piped
+	| def join_group: .group | gsub($end; " ( ");
+	gsub("\\\\\\n"; " ") | gsub("\\d*>&[\\d-]+|&>+"; " ") | gsub("\\|&"; "|")
+	| gsub("(?<group>\\((?:[^()]|\\([^()]*\\))*\\))" + $piped; join_group)
+	| gsub("(?<group>\\{\\s[^{}]*\\})" + $piped; join_group)
+	| gsub("(?<group>\\b(for|while|until)\\s((?!\\bdone\\b)[\\s\\S])*\\bdone\\b)" + $piped; join_group)
+	| gsub($end; "\u001e")'
 # A mise shim makes jq about 10 times slower, so look in the system folders first.
-command=$(PATH="/opt/homebrew/bin:/usr/bin:${PATH}" jq -r ".tool_input.command // \"\" | ${drop_search_text} | ${drop_flag_values}" <<<"${input}")
+command=$(PATH="/opt/homebrew/bin:/usr/bin:${PATH}" jq -r ".tool_input.command // \"\" | ${drop_search_text} | ${drop_flag_values} | ${split_pipelines}" <<<"${input}")
 
 flags='(-[^[:space:]]+[[:space:]]+([^-[:space:]][^[:space:]]*[[:space:]]+)?)*'
 frontend_tool='jest|vitest|tsc|oxlint|oxfmt|fallow|stryker|vp[[:space:]]+(run[[:space:]]+)?(test|check|lint|fmt)[^[:space:]]*'
@@ -25,11 +36,12 @@ command_start=$'(^|[;&|(\n])[[:space:]]*(([A-Za-z_][A-Za-z0-9_]*=("[^"]*"|[^[:sp
 check_re="((^|[[:space:];&|(])(${phrase})|${command_start}(${name}))([[:space:];&|)]|\$)"
 filter_re='(^|[^|])\|&?[[:space:]]*(head|tail|grep|rg)([[:space:]]|$)'
 
-if [[ ${command} =~ ${check_re} ]] && [[ ${command} =~ ${filter_re} ]]; then
+while IFS= read -r -d $'\x1e' pipeline || [[ -n ${pipeline} ]]; do
+	[[ ${pipeline} =~ ${check_re} && ${pipeline} =~ ${filter_re} ]] || continue
 	cat >&2 <<'MSG'
 Run checks and tests without piping them to head, tail or grep.
 The Bash tool saves long output to a file and names it in <persisted-output>. Read or grep that file instead.
 MSG
 	exit 2
-fi
+done <<<"${command}"
 exit 0
