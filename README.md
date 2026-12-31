@@ -31,7 +31,7 @@ Browse them, with a map of how they connect, at <https://fullchee.github.io/skil
 | [`update-dependencies`](./skills/ship/update-dependencies/SKILL.md) | ship | Land the Renovate updates that automerge leaves behind: fix each major or stuck PR, rate and test its merge risk, then merge it or say what blocks it. |
 | [`setup-repo`](./skills/meta/setup-repo/SKILL.md) | meta | Write a repo's `docs/agents/` files: Backlog.md tasks, triage labels, checks, worktree setup and domain docs. Started from `setup-matt-pocock-skills` in `mattpocock/skills`. |
 | [`update-skill`](./skills/meta/update-skill/SKILL.md) | meta | Apply a described change to a skill: `/update-skill <skill_name> <change>`. |
-| [`writing-for-agents`](./skills/meta/writing-for-agents/SKILL.md) | meta | Style guide for skills, `AGENTS.md` and `CLAUDE.md`. Copy of `mattpocock/skills`. |
+| [`writing-for-agents`](./skills/meta/writing-for-agents/SKILL.md) | meta | Style guide for skills, `AGENTS.md` and `CLAUDE.md`. Fork of `mattpocock/skills`. |
 | [`retro`](./skills/meta/retro/SKILL.md) | meta | Retrospective on a coding session: suggest changes to the agent's environment. Fork of `mattpocock/skills`. |
 | [`log-session-lessons`](./skills/meta/log-session-lessons/SKILL.md) | meta | Review the past week's Claude sessions in a repo, add each new lesson to its Lessons log, and list cleanup candidates. Made for a weekly scheduled run. |
 
