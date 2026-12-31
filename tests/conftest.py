@@ -24,3 +24,9 @@ def isolate_git(monkeypatch: pytest.MonkeyPatch) -> None:
     # A git hook exports GIT_DIR and GIT_INDEX_FILE: tests that build temp repos would commit into this one.
     for name in [n for n in os.environ if n.startswith("GIT_")]:
         monkeypatch.delenv(name)
+    # The user's own config can sign commits or run hooks, and CI has no identity.
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    for role in ("AUTHOR", "COMMITTER"):
+        monkeypatch.setenv(f"GIT_{role}_NAME", "Test")
+        monkeypatch.setenv(f"GIT_{role}_EMAIL", "test@example.com")

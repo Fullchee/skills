@@ -46,8 +46,7 @@ def rewritten(command: str) -> str:
     ],
 )
 def test_commits_without_attribution(tmp_path: Path, command: str) -> None:
-    setup = "git init -q && git config user.name T && git config user.email t@example.com"
-    subprocess.run(["bash", "-c", setup], cwd=tmp_path, check=True)
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
 
     subprocess.run(["bash", "-c", rewritten(command)], cwd=tmp_path, check=True, capture_output=True)
 

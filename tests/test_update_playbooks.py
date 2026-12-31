@@ -25,8 +25,6 @@ def run_with_agent(tmp_path: Path, agent: str, *args: str) -> tuple[subprocess.C
     shutil.copy(REPO / "scripts" / "update-playbooks.sh", repo / "scripts")
     (repo / PAGE).write_text("old (proven in prices at `a.ts`) scripts/x\n")
     git(repo, "init", "--quiet", "-b", "main")
-    for key, value in {"user.name": "t", "user.email": "t@t", "core.hooksPath": "/dev/null"}.items():
-        git(repo, "config", key, value)
     git(repo, "add", ".")
     git(repo, "commit", "--quiet", "-m", "init")
     git(repo, "remote", "add", "origin", str(origin))

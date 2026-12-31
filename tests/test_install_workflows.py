@@ -21,7 +21,7 @@ def test_installs_only_committed_helper_scripts(tmp_path: Path) -> None:
     (repo / "plugins" / "work" / "workflows" / "scripts" / "work.py").write_text("work helper")
     git(repo, "init", "--quiet", "-b", "main")
     git(repo, "add", ".")
-    git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "--quiet", "-m", "init")
+    git(repo, "commit", "--quiet", "-m", "init")
     (repo / "workflows" / "scripts" / "queue.py").write_text("uncommitted")
     home = tmp_path / "home"
     (home / ".claude" / "workflows" / "scripts").mkdir(parents=True)

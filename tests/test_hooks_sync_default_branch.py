@@ -18,21 +18,11 @@ if TYPE_CHECKING:
 SYNC = REPO / "hooks" / "scripts" / "sync-default-branch.sh"
 LOG = "claude-sync-main.log"
 STAMP = "claude-sync-main.stamp"
-GIT_ENV = {
-    **{key: value for key, value in os.environ.items() if not key.startswith("GIT_")},
-    "LC_ALL": "C",
-    "GIT_CONFIG_GLOBAL": os.devnull,
-    "GIT_CONFIG_SYSTEM": os.devnull,
-    "GIT_AUTHOR_NAME": "t",
-    "GIT_AUTHOR_EMAIL": "t@example.com",
-    "GIT_COMMITTER_NAME": "t",
-    "GIT_COMMITTER_EMAIL": "t@example.com",
-}
 
 
 def _git(cwd: Path, *args: str, env: dict[str, str] | None = None) -> str:
     return subprocess.run(
-        ["git", *args], cwd=cwd, env=GIT_ENV | (env or {}), text=True, capture_output=True, check=True
+        ["git", *args], cwd=cwd, env={**os.environ, **(env or {})}, text=True, capture_output=True, check=True
     ).stdout.strip()
 
 
@@ -44,7 +34,7 @@ def _commit(repo: Path, body: str, file: str = "file") -> str:
 
 
 def _sync(cwd: Path) -> None:
-    subprocess.run([SYNC], cwd=cwd, env=GIT_ENV, input="{}", text=True, check=True)
+    subprocess.run([SYNC], cwd=cwd, input="{}", text=True, check=True)
 
 
 def _kill_like_claude(hook_pid: int) -> None:
@@ -65,6 +55,11 @@ def _wait_for(path: Path) -> None:
     while not path.exists():
         assert time.monotonic() < deadline, f"{path} never appeared"
         time.sleep(0.02)
+
+
+@pytest.fixture(autouse=True)
+def english_git(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LC_ALL", "C")
 
 
 @pytest.fixture(params=["main", "trunk"])
@@ -222,7 +217,7 @@ def test_finishes_the_merge_when_claude_exits_in_the_middle_of_it(tmp_path: Path
     _commit(origin, "two")
     merged = _commit(origin, "slow", file="slow")
 
-    hook = subprocess.Popen([SYNC], cwd=clone, env=GIT_ENV, stdin=subprocess.DEVNULL, start_new_session=True)
+    hook = subprocess.Popen([SYNC], cwd=clone, stdin=subprocess.DEVNULL, start_new_session=True)
     _wait_for(started)
     _kill_like_claude(hook.pid)
     hook.wait(timeout=20)

@@ -17,8 +17,7 @@ artifact = load_script("skills/ship/artifact/scripts/artifact.py")
 
 
 def git(folder: Path, *args: str) -> None:
-    identity = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "core.hooksPath=/dev/null"]
-    subprocess.run(["git", *identity, *args], cwd=folder, check=True, capture_output=True)
+    subprocess.run(["git", *args], cwd=folder, check=True, capture_output=True)
 
 
 class FakeHosts:

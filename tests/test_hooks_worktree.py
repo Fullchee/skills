@@ -24,7 +24,7 @@ def _git(cwd: Path, *args: str) -> str:
 
 
 def _commit(repo: Path, message: str) -> str:
-    _git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "--allow-empty", "-qm", message)
+    _git(repo, "commit", "--allow-empty", "-qm", message)
     return _git(repo, "rev-parse", "HEAD")
 
 
