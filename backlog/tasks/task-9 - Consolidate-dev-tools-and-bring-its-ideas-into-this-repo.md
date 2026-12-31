@@ -4,10 +4,10 @@ title: Consolidate dev-tools and bring its ideas into this repo
 status: To Do
 assignee: []
 created_date: '2026-12-31T13:53:54Z'
-updated_date: '2026-12-31T14:14:36Z'
+updated_date: '2026-12-31T14:14:55Z'
 field_updated_at:
-  content: '2026-12-31T14:14:36.213Z'
   labels: '2026-12-31T14:14:36.213Z'
+  content: '2026-12-31T14:14:55.110Z'
 labels:
   - needs-triage
 dependencies: []
@@ -28,7 +28,7 @@ Do the steps in this order, because each one needs the result of the step before
 1. Merge all open `dev-tools` pull requests.
 2. Finish the move of `dev-tools-explained` into `dev-tools`.
 3. Delete the `dev-tools-explained` repo.
-4. Make the explainer page of each skill a timeline of what happens when you run that skill, from the command to the result.
+4. Explain each skill on its explainer page. Use a timeline of what happens when you run the skill, but only where a timeline helps the reader understand the skill. Reference skills, such as `codebase-design`, possibly need another form.
 5. Bring all the ideas from `dev-tools` into this repo.
 
 Facts found on 2026-12-31:
@@ -47,13 +47,27 @@ This repo is public and `dev-tools` is private. Rewrite each idea without compan
 - [ ] #2 Each file and unmerged branch that exists only in dev-tools-explained is moved to dev-tools or listed in a task comment as dropped, with the reason
 - [ ] #3 The site builds and its tests pass from the dev-tools repo, and no dev-tools file links to the dev-tools-explained repo
 - [ ] #4 The dev-tools-explained repo is deleted, after the three criteria above are met
-- [ ] #5 In the dev-tools explainer, the page of every skill explains it as a timeline: each step in run order, from the command to the result, with who acts (you, the agent or a script)
-- [ ] #6 Each timeline matches the current SKILL.md of its skill, including the points where the skill waits for you
-- [ ] #7 The skill pages on the site of this repo use the same timeline for every skill
-- [ ] #8 A task comment lists every dev-tools skill, hook, rule and command as adopted, already covered or skipped, with a reason for each skip
-- [ ] #9 Every adopted idea is on main in this repo, with tests for each script and hook
-- [ ] #10 No company name, ticket key, internal link or team data from dev-tools is added to this repo
+- [ ] #5 Every skill in the dev-tools explainer and on the site of this repo has a page that explains what the skill does
+- [ ] #6 Where a timeline helps to explain the skill, the page shows each step in run order, from the command to the result, with who acts (you, the agent or a script)
+- [ ] #7 A task comment lists the skills that have no timeline, with the reason and the form used instead
+- [ ] #8 Each explanation matches the current SKILL.md of its skill, including the points where the skill waits for you
+- [ ] #9 A task comment lists every dev-tools skill, hook, rule and command as adopted, already covered or skipped, with a reason for each skip
+- [ ] #10 Every adopted idea is on main in this repo, with tests for each script and hook
+- [ ] #11 No company name, ticket key, internal link or team data from dev-tools is added to this repo
 <!-- AC:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: @Fullchee
+created: 2026-12-31T14:14:55Z
+
+---
+
+A skill does not need a timeline if a timeline does not help to explain what the skill does.
+
+---
+<!-- COMMENTS:END -->
 
 ## Questions & answers
 
