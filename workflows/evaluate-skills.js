@@ -28,7 +28,11 @@ const MARK = `EVAL-RUN ${opts.tag}/`;
 // The skill under test runs in the first arm, and what it is compared with in the second.
 const [TESTED, CONTROL] = opts.baseline ? ["new", "old"] : ["with", "without"];
 
+// Worktrees share refs, so isolation keeps a stray git command off the owner's HEAD but not off their tags and branches.
+const SCRATCH =
+  "Start every command that runs code or changes git with `cd <your scratch folder> || exit 1`: after a failed `cd`, it would run on the owner's repo.";
 const SAFE = `This is an eval. Change nothing outside a new folder under $TMPDIR: no commits, pushes, PRs, PR or issue comments, issue edits, Slack writes, and no edits to tracked files.
+${SCRATCH}
 Where the instructions say to ask the user, write the question and your recommended answer instead, and go on.
 Where they say to post, create or publish something, put the text you would send in your output instead.
 Return the deliverable itself as \`output\`, as Markdown, the way a person would read it. Leave the eval, the skill and its folder out of it: the judge must not learn how it was made.
@@ -195,7 +199,7 @@ ${HOW[arm](c.skill)}
 ${fill(c.task)}
 
 ${SAFE}`,
-    { label: `${arm}:${c.name}#${rep}`, phase: "Run", schema: OUTPUT },
+    { label: `${arm}:${c.name}#${rep}`, phase: "Run", schema: OUTPUT, isolation: "worktree" },
   ).then(
     (answer) => ({ ...answer, problem: armProblem(arm, answer) }),
     (e) => ({ problem: e.message }),
@@ -218,6 +222,7 @@ Mark each check pass or fail for each answer, by its number:
 ${c.checks.map((check, i) => `${i + 1}. ${check}`).join("\n")}
 
 Find the evidence first: quote the answer, give the file:line in the repo (read only), or run the answer's code in a new folder under $TMPDIR. A check passes only when the evidence proves it; without proof, it fails.
+${SCRATCH}
 Then pick the winner: the answer you would rather be given, or a tie.
 
 ## Answer A
@@ -225,7 +230,7 @@ ${a.output}
 
 ## Answer B
 ${b.output}`,
-    { label: `judge:${c.name}#${rep}`, phase: "Judge", schema: VERDICT },
+    { label: `judge:${c.name}#${rep}`, phase: "Judge", schema: VERDICT, isolation: "worktree" },
   );
 
 const runs = CASES.flatMap((c) => Array.from({ length: REPS }, (_, r) => ({ c, rep: r + 1 })));

@@ -27,6 +27,7 @@ Single-context layout (`GLOSSARY.md` + `docs/adr/` at root). See `docs/agents/do
 - Keep `!skills/build/` in `.gitignore`: the global gitignore's `build/` otherwise hides new skill files.
 - Put each skill's scripts in its own `scripts/` folder (bash, or stdlib-only Python that runs on 3.9, because users run it with their own `python3`) and their tests in root `tests/`, loaded with `tests/script_loader.py`; run `mise run test`.
 - In a new worktree, run `scripts/setup.sh` before `mise run test`: the site tests need `site/node_modules`, and bun 1.3 cannot read its `bun.lock` (2026-12-26).
+- In a workflow, give every agent that runs code `isolation: "worktree"`: an eval agent's `cd` failed and its `git checkout --orphan` moved the shared checkout off `main` (2026-12-31).
 - In a workflow, catch errors from `agent()` around every call that has a clean-up step: it throws on an API error, although the workflow reference says it returns null, and a dead builder's claim was left in place.
 - Keep `claude` commands out of `scripts/update-skills.sh`: `claude plugin update` fires the SessionEnd hook that runs the script, and it once spawned over 100 copies of itself.
 - In a `pty` test, read the terminal while the script runs, not after it exits: macOS's small buffer fills and the script hangs.

@@ -16,9 +16,10 @@ ARGS: dict[str, object] = {"tag": "t1", "skills": ["grilling"]}
 CHECKS = 5
 
 
-class Call(TypedDict):
+class Call(TypedDict, total=False):
     label: str
     prompt: str
+    isolation: str
 
 
 class Excluded(TypedDict):
@@ -170,6 +171,13 @@ def test_each_case_of_a_skill_reports_on_its_own(tmp_path: Path, skills: list[st
         (name, "too few runs to tell (1 of 3)") for name in names
     ]
     assert prompt_to(result, "setup:versions").count("writing-for-agents") == 1
+
+
+def test_agents_that_run_code_work_outside_the_owners_checkout(tmp_path: Path) -> None:
+    calls = run(tmp_path)["calls"]
+
+    isolated = [call["label"] for call in calls if call.get("isolation") == "worktree"]
+    assert isolated == ["with:grilling#1", "without:grilling#1", "judge:grilling#1"]
 
 
 def test_a_failed_cost_step_keeps_the_verdicts(tmp_path: Path) -> None:

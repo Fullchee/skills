@@ -9,8 +9,8 @@ from pathlib import Path
 HARNESS = """
 const answers = __ANSWERS__;
 const calls = [];
-const agent = async (prompt, { label }) => {
-  calls.push({ label, prompt });
+const agent = async (prompt, { label, isolation }) => {
+  calls.push({ label, prompt, isolation });
   const key = Object.keys(answers).sort((a, b) => b.length - a.length).find((k) => label.startsWith(k));
   const answer = answers[key];
   const reply = answer?.rounds ? (answer.rounds.length > 1 ? answer.rounds.shift() : answer.rounds[0]) : answer;
