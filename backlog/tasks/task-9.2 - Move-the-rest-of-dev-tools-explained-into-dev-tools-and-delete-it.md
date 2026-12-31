@@ -1,12 +1,15 @@
 ---
 id: TASK-9.2
 title: Move the rest of dev-tools-explained into dev-tools and delete it
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@Fullchee'
 created_date: '2026-12-31T14:39:55Z'
-updated_date: '2026-12-31T14:39:56Z'
+updated_date: '2026-12-31T18:27:08Z'
 field_updated_at:
-  content: '2026-12-31T14:39:56.736Z'
+  content: '2026-12-31T18:27:08.160Z'
+  status: '2026-12-31T18:27:08.160Z'
+  assignee: '2026-12-31T18:27:08.160Z'
 labels:
   - enhancement
   - ready-for-human
@@ -18,6 +21,9 @@ ordinal: 10000
 workflow_history:
   - at: '2026-12-31T14:39:56Z'
     status: To Do
+  - at: '2026-12-31T18:27:08Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -72,6 +78,31 @@ Only what is missing and still true moves. The newer copy is never overwritten. 
 
 - Rewriting the explainer pages
 - Changing how the site is published
+
+---
+
+author: @claude
+created: 2026-12-31T18:27:08Z
+
+---
+
+Everything still true is in an open dev-tools PR: the merge-pr guide, the clickable PR timelines, chat on every page, highlighted code blocks, the tests and the research note on saving review notes. The old repo also had about 40 commits made after the site was copied, so shared files were merged too, with facts from dev-tools and page structure from the old repo.
+
+**Dropped files**
+
+| File | Reason |
+| --- | --- |
+| `.artifact-version`, `artifact.sh`, `push-artifact.sh`, `.claude/skills/publish-site` | `/publish-artifacts` replaced them |
+| `.claude/skills/pull-site`, `.claude/settings.json`, `.gitignore`, `.pre-commit-config.yaml`, `setup.sh`, `docs/agents/*` | dev-tools has its own |
+| `AGENTS.md` | its writing rules moved to the site README; the rest was about the old repo |
+| `gen-sources.js`, `src/search/sources.json`, `src/skills/sources.json`, `src/skills/pr.example.json` | the site now imports the source files directly |
+| the MDX move plan in `.plans/` | the plan is finished |
+| `review-and-fix-pr.mdx`, `ReviewAndFixPrParts.jsx` | the skill is now fix-pr, and its guide holds the content |
+
+**Dropped branch**
+
+- The review-and-fix-pr branch (2 commits): the review-pr and fix-pr guides replace it.
+- The other two branches hold no unmerged commits.
 
 ---
 <!-- COMMENTS:END -->
