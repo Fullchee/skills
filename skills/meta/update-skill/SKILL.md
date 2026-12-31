@@ -1,6 +1,6 @@
 ---
 name: update-skill
-description: Change an existing skill in this repo from a short description. Use when asked to update, teach or improve a skill.
+description: Change one of the user's own skills, from any repo. Use when asked to update, teach or improve a skill.
 user-invocable: true
 argument-hint: "<skill_name> <description of what to change>"
 metadata:
@@ -9,20 +9,8 @@ metadata:
 
 # Update skill
 
-Apply a described change to one skill. Skills live under `<repo>/skills/<phase>/<skill_name>/`. `<repo>` is `~/personal-projects/skills` or `~/projects/skills`, whichever exists.
+Skills live under `<repo>/skills/<phase>/<skill_name>/`. `<repo>` is `~/personal-projects/skills` or `~/projects/skills`, whichever exists.
 
-Usage: `/update-skill <skill_name> <description of what to change>`
-
-## Steps
-
-1. **Parse the argument.** The first word is the skill name. The rest is the change. Find the skill dir. No match: list close names and ask. No description: use the lesson from the conversation, else ask.
-2. **Read the skill.** Read `SKILL.md` and any file it links that the change touches.
-3. **State the change** in one sentence.
-4. **Pick the file.** Put the change where the skill keeps similar content. Check for a duplicate: sharpen an existing line instead of adding a new one.
-5. **Write the change.** Follow the file's style and `writing-for-agents`:
-   - One bullet, imperative, active voice.
-   - Name the signs the agent can see. Say what the fix looks like.
-   - Do not name the PR, ticket or files that prompted it.
-6. **Update the README row** in `<repo>/README.md` only if the skill's behavior or description changed.
-7. **Commit and push** in `<repo>` with a conventional commit (`docs(<skill_name>): ...`). Stage only the files you changed.
-8. **Report** the change text and the file it went in.
+1. **Write the change** with `writing-for-agents`, next to similar content. Sharpen an existing line before you add a new one. State the general rule, without the PR, ticket or files that prompted it.
+2. **Update the skill's row** in `<repo>/README.md` if its behavior or description changed.
+3. **Commit and push** in `<repo>`, not the repo you started in. Stage only the files you changed.
