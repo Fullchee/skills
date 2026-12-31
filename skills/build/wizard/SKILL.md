@@ -82,7 +82,7 @@ For each stage of the wizard, write the precise path a human follows: which URL 
 
 Copy `template.sh` to the target path. Replace the example stage with one `stage` per step, in dependency order. Use the library helpers: `stage`, `step`, `note`/`say`, `open_url`, `ask`/`ask_secret`, `write_env`, `set_secret`/`set_var`, `pause`/`confirm`. Set `TOTAL_STAGES` to the number of stages you wrote.
 
-Hold the bar the template sets: open the URL before asking for its value, use `ask_secret` for anything secret, `write_env` every persisted value, `set_secret` only the values CI actually needs, and `confirm` before any irreversible action. Keep a stage to one focused task. Keep the library above the marker whole, unused helpers included: the template already tells shellcheck they're expected.
+Hold the bar the template sets: open the URL before asking for its value, use `ask_secret` for anything secret, `write_env` every persisted value, `set_secret` only the values CI actually needs, and `confirm` before any irreversible action. Keep a stage to one focused task. When a stage commits from a fresh `git worktree`, pass `--no-verify`: the worktree has no installed packages, so the hooks fail. Keep the library above the marker whole, unused helpers included: the template already tells shellcheck they're expected.
 
 The human switches between browser and terminal, so write every stage to be **scannable**:
 

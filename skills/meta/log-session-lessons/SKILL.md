@@ -36,7 +36,7 @@ A **lesson** is a mistake an agent made in this repo, or a correction the owner 
 
 3. Drop lessons already covered: grep every `AGENTS.md` (`git ls-files '*AGENTS.md'`), `CLAUDE.local.md` and `.claude/rules/` for the rule. Drop generic git, shell or library knowledge any model has. Keep a lesson that recurred in two sessions, or one the owner stated as a rule.
 
-4. Write each remaining lesson as one line, following the Lessons log rules in `AGENTS.md`:
+4. Write each remaining lesson as one line:
    - **Log**: the folder's `AGENTS.md` when it applies to one folder that has one; the `.claude/rules/` file whose `paths` match, if any; otherwise the root `AGENTS.md`. A lesson that holds in any repo goes in the summary for the owner, not here.
    - **Line**: imperative, the correct behaviour, then the reason after a colon, then `(YYYY-MM-DD)`.
    - **Place**: under the matching `###` heading, at a random spot in the group, not the end.
