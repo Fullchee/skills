@@ -66,13 +66,14 @@ Show counts and a one-line summary per item. Let the maintainer pick.
 
 ## Triage everything untriaged
 
-The maintainer gives one approval for the whole batch, so the tracker stays unchanged until step 3.
+The maintainer gives one approval for the whole batch, so the tracker stays unchanged until step 4.
 
-1. **Investigate.** Collect every item in the three buckets above. For each, run steps 1 (gather context) and 3 (verify the claim) of [Triage a specific issue or PR](#triage-a-specific-issue-or-pr). Done when every item has a recommended category and state, or a named open question that only the maintainer can answer. If the buckets are empty, say so and stop.
-2. **Recommend.** Show one table, oldest first: item, title, category, state, and a one-line reason that includes the verification result. Mark duplicates within the batch. List the `ready-for-agent` rows in build order below the table, as step 5 below sets it. List the items with an open question below the table, each with its question. Ask which rows to apply, e.g. "all except #42", and wait.
-3. **Apply.** Apply the outcome (step 5 below) for each approved row. A row the maintainer changes gets their category and state. Leave a row they exclude as it was.
-4. **Grill the rest.** Take the items with an open question one at a time, through steps 4 and 5 below.
-5. **Report** the count per state, and every item still untriaged with its reason.
+1. **Investigate.** Collect every item in the three buckets above. For each, run steps 1 (gather context) and 3 (verify the claim) of [Triage a specific issue or PR](#triage-a-specific-issue-or-pr). Done when every item has a recommended category and state, or a named open question that only the maintainer can answer. For each `ready-for-agent` item, also list every product decision its brief will rest on, with the doc, ADR or maintainer comment that settles it. A decision with no source is an open question. If the buckets are empty, say so and stop.
+2. **Challenge.** If any item is `ready-for-agent`, send one fresh subagent all of those items, with their decisions and sources but not your reasoning. It changes nothing. It opens each source and refutes an item when a source does not say what is claimed, or when the item leaves a decision unlisted. When unsure, it refutes: a wrong promotion makes an agent build the wrong thing. Each refuted item becomes an item with an open question. Done when every `ready-for-agent` item has a verdict.
+3. **Recommend.** Show one table, oldest first: item, title, category, state, and a one-line reason that includes the verification result. Mark duplicates within the batch. List the `ready-for-agent` rows in build order below the table, as step 5 of [Triage a specific issue or PR](#triage-a-specific-issue-or-pr) sets it. List the items with an open question below the table, each with its question. Ask which rows to apply, e.g. "all except #42", and wait.
+4. **Apply.** Apply the outcome (step 5 of that section) for each approved row. A row the maintainer changes gets their category and state. Leave a row they exclude as it was.
+5. **Grill the rest.** Take the items with an open question one at a time, through steps 4 and 5 of that section.
+6. **Report** the count per state, and every item still untriaged with its reason.
 
 ## Triage a specific issue or PR
 
