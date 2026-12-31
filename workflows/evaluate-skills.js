@@ -3,7 +3,7 @@ export const meta = {
   description:
     "Run each skill's task with and without the skill, or with its old and new version, judge the pairs blind, and report what each arm cost",
   whenToUse:
-    'When a new model ships, to decide whether a skill earns its context, or to see whether an edit to a skill helped. args: {tag: "2026-12-14", skills?: ["grilling"], reps?: 1, baseline?: "<git ref>", skillsRepo?: "~/personal-projects/skills", scriptsDir?: "~/.claude/workflows/scripts"}. Without baseline, it compares with and without the skill. With baseline, it compares the skill at that ref with the one in skillsRepo now, uncommitted edits included; name the changed skills in skills. Use reps 3 before you keep, cut or remove a skill: fewer runs give no verdict. Changes nothing outside temp folders.',
+    'When a new model ships, to decide whether a skill earns its context, or to see whether an edit to a skill helped. args: {tag: "2026-12-14", skills?: ["grilling"], reps?: 1, baseline?: "<git ref>", skillsRepo?: "~/personal-projects/skills", scriptsDir?: "~/.claude/workflows/scripts"}. Without baseline, it compares with and without the skill. With baseline, it compares the skill at that ref with the one in skillsRepo now, uncommitted edits included; name the changed skills in skills. A name there can also be one case, such as writing-for-agents/draft-skill. Use reps 3 before you keep, cut or remove a skill: fewer runs give no verdict. Changes nothing outside temp folders.',
   phases: [
     { title: "Setup", detail: "pick the shared plan once, and copy both versions of each skill" },
     { title: "Run", detail: "two agents per skill and rep, one for each arm" },
@@ -35,6 +35,7 @@ Return the deliverable itself as \`output\`, as Markdown, the way a person would
 Set \`status\` to "blocked" only when something outside the task, such as a failed tool or a missing file, kept you from doing it, and say what in \`blockedBy\`.`;
 
 // Each case names a skill, the task both arms do, and what the judge checks. `{plan}` fills from Setup.
+// A skill's second case also has a `name`, which starts with the skill's.
 // Word a check so that a judge can answer yes or no and quote the proof.
 // A skill with `disable-model-invocation`, such as todo, refuses the Skill tool, so it cannot have a case.
 const CASES = [
@@ -82,8 +83,25 @@ const CASES = [
       "every claim about the repo is true",
     ],
   },
-].filter((c) => !opts.skills || opts.skills.includes(c.skill));
-const missing = (opts.skills ?? []).filter((s) => !CASES.some((c) => c.skill === s));
+  {
+    skill: "writing-for-agents",
+    name: "writing-for-agents/draft-skill",
+    task: `Write a new skill: its SKILL.md and every other file it needs, each under a heading with its path.
+The job: before a release, turn the commits since the last git tag into release notes. We use conventional commits. The notes must look the same every time, with breaking changes at the top, because the support team reads only the first lines. In the last three releases the agent wrote its own throwaway code to group the commits, and each time the notes came out different.`,
+    checks: [
+      "the frontmatter description says what the skill does and when to use it",
+      "the code that groups the commits is a file in the skill, and SKILL.md tells the agent to run it",
+      "the skill fixes the layout of the notes with a template, an example or the script's own output",
+      "the skill gives the reason that breaking changes come first",
+      "every step says how the agent knows it is done",
+      "no two places in the skill state the same rule",
+      "the script works when you run it in a scratch git repo that has a tag, a feat, a fix, a `feat!:` commit and a `BREAKING CHANGE:` footer",
+    ],
+  },
+]
+  .map((c) => ({ name: c.skill, ...c }))
+  .filter((c) => !opts.skills || opts.skills.some((s) => s === c.skill || s === c.name));
+const missing = (opts.skills ?? []).filter((s) => !CASES.some((c) => s === c.skill || s === c.name));
 if (missing.length) throw new Error(`No eval case for: ${missing.join(", ")}. Add one to CASES.`);
 
 const INPUTS = {
@@ -150,7 +168,7 @@ log(`Plan: ${inputs.plan}`);
 
 const snapshotVersions = async () => {
   const snapshot = await agent(
-    `Run \`${SCRIPTS}/skill_snapshot.sh ${SKILLS_REPO} '${opts.baseline}' ${CASES.map((c) => c.skill).join(" ")}\`. Return the folder it prints, or its error. Do not work around an error.`,
+    `Run \`${SCRIPTS}/skill_snapshot.sh ${SKILLS_REPO} '${opts.baseline}' ${[...new Set(CASES.map((c) => c.skill))].join(" ")}\`. Return the folder it prints, or its error. Do not work around an error.`,
     { label: "setup:versions", schema: SNAPSHOT },
   );
   if (!snapshot?.dir) throw new Error(`No skill versions to compare: ${snapshot?.error || "no answer"}`);
@@ -172,12 +190,12 @@ const followVersion = (arm, skill) =>
 const fill = (text) => text.replace("{plan}", () => inputs.plan);
 const runArm = (arm, c, rep) =>
   agent(
-    `${MARK}${c.skill}/${arm} rep${rep}
+    `${MARK}${c.name}/${arm} rep${rep}
 ${HOW[arm](c.skill)}
 ${fill(c.task)}
 
 ${SAFE}`,
-    { label: `${arm}:${c.skill}#${rep}`, phase: "Run", schema: OUTPUT },
+    { label: `${arm}:${c.name}#${rep}`, phase: "Run", schema: OUTPUT },
   ).then(
     (answer) => ({ ...answer, problem: armProblem(arm, answer) }),
     (e) => ({ problem: e.message }),
@@ -199,7 +217,7 @@ Task: ${fill(c.task)}
 Mark each check pass or fail for each answer, by its number:
 ${c.checks.map((check, i) => `${i + 1}. ${check}`).join("\n")}
 
-Find the evidence first: quote the answer, or give the file:line in the repo (read only) that settles it. A check passes only when the evidence proves it; without proof, it fails.
+Find the evidence first: quote the answer, give the file:line in the repo (read only), or run the answer's code in a new folder under $TMPDIR. A check passes only when the evidence proves it; without proof, it fails.
 Then pick the winner: the answer you would rather be given, or a tie.
 
 ## Answer A
@@ -207,7 +225,7 @@ ${a.output}
 
 ## Answer B
 ${b.output}`,
-    { label: `judge:${c.skill}#${rep}`, phase: "Judge", schema: VERDICT },
+    { label: `judge:${c.name}#${rep}`, phase: "Judge", schema: VERDICT },
   );
 
 const runs = CASES.flatMap((c) => Array.from({ length: REPS }, (_, r) => ({ c, rep: r + 1 })));
@@ -215,7 +233,7 @@ const results = await pipeline(
   runs,
   ({ c, rep }) => Promise.all([runArm(TESTED, c, rep), runArm(CONTROL, c, rep)]),
   async ([tested, control], { c, rep }, i) => {
-    const exclude = (reason) => ({ skill: c.skill, rep, excluded: reason });
+    const exclude = (reason) => ({ name: c.name, rep, excluded: reason });
     const problems = [
       [TESTED, tested],
       [CONTROL, control],
@@ -234,7 +252,7 @@ const results = await pipeline(
     if (marks.includes(undefined)) return exclude("judge: skipped a check");
 
     return {
-      skill: c.skill,
+      name: c.name,
       rep,
       checks: c.checks.map((check, n) => ({ check, [armA]: marks[n].a, [armB]: marks[n].b })),
       winner: { A: armA, B: armB, tie: "tie" }[verdict.winner],
@@ -244,12 +262,13 @@ const results = await pipeline(
 );
 const judged = results.filter((r) => !r.excluded);
 const excluded = results.filter((r) => r.excluded);
-for (const r of excluded) log(`Excluded ${r.skill} rep ${r.rep}: ${r.excluded}`);
+for (const r of excluded) log(`Excluded ${r.name} rep ${r.rep}: ${r.excluded}`);
 
 const passRates = (reps, arm) => {
   const rates = reps.map((r) => r.checks.filter((k) => k[arm].pass).length / r.checks.length);
   const mean = rates.reduce((sum, rate) => sum + rate, 0) / rates.length;
-  return { mean: Math.round(mean * 100) / 100, min: Math.min(...rates), max: Math.max(...rates) };
+  const round = (rate) => Math.round(rate * 100) / 100;
+  return { mean: round(mean), min: round(Math.min(...rates)), max: round(Math.max(...rates)) };
 };
 const decide = (count, tested, control) => {
   if (count < MIN_RUNS_FOR_VERDICT) return `too few runs to tell (${count} of ${MIN_RUNS_FOR_VERDICT})`;
@@ -265,12 +284,12 @@ const uninformative = (reps, checks) =>
     return [{ check, bothArmsAlways: passes[0] ? "pass" : "fail" }];
   });
 const summary = CASES.map((c) => {
-  const reps = judged.filter((r) => r.skill === c.skill);
-  if (!reps.length) return { skill: c.skill, runs: 0, verdict: "every run was excluded" };
+  const reps = judged.filter((r) => r.name === c.name);
+  if (!reps.length) return { name: c.name, runs: 0, verdict: "every run was excluded" };
   const [tested, control] = [passRates(reps, TESTED), passRates(reps, CONTROL)];
   const wins = (arm) => reps.filter((r) => r.winner === arm).length;
   return {
-    skill: c.skill,
+    name: c.name,
     runs: reps.length,
     verdict: decide(reps.length, tested, control),
     passRate: { [TESTED]: tested, [CONTROL]: control },

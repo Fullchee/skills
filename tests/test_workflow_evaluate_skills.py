@@ -31,6 +31,7 @@ class Uninformative(TypedDict):
 
 
 class Summary(TypedDict):
+    name: str
     verdict: str
     passRate: dict[str, dict[str, float]]
     wins: dict[str, int]
@@ -101,7 +102,7 @@ def test_a_broken_run_is_listed_and_not_scored(tmp_path: Path, answers: dict[str
 
     assert report["runs"] == []
     assert report["excluded"][0]["excluded"].startswith(reason)
-    assert report["summary"] == [{"skill": "grilling", "runs": 0, "verdict": "every run was excluded"}]
+    assert report["summary"] == [{"name": "grilling", "runs": 0, "verdict": "every run was excluded"}]
 
 
 def test_marks_go_to_the_arm_that_earned_them_when_the_answers_swap_places(tmp_path: Path) -> None:
@@ -151,6 +152,24 @@ def test_a_baseline_compares_the_two_versions_of_the_skill(tmp_path: Path) -> No
     assert "/tmp/versions/new/grilling/SKILL.md" in prompt_to(result, "new:grilling#1")
     assert "/tmp/versions/old/grilling/SKILL.md" in prompt_to(result, "old:grilling#1")
     assert set(result["report"]["summary"][0]["passRate"]) == {"new", "old"}
+
+
+@pytest.mark.parametrize(
+    ("skills", "names"),
+    [
+        (["writing-for-agents"], ["writing-for-agents", "writing-for-agents/draft-skill"]),
+        (["writing-for-agents/draft-skill"], ["writing-for-agents/draft-skill"]),
+    ],
+)
+def test_each_case_of_a_skill_reports_on_its_own(tmp_path: Path, skills: list[str], names: list[str]) -> None:
+    every_check = {"number": 0, "a": {"pass": True, "evidence": "q"}, "b": {"pass": True, "evidence": "q"}}
+    judge = verdict([], [], checks=[every_check | {"number": n} for n in range(1, 10)])
+    result = run(tmp_path, {"judge:": judge}, skills=skills, baseline="HEAD~1")
+
+    assert [(s["name"], s["verdict"]) for s in result["report"]["summary"]] == [
+        (name, "too few runs to tell (1 of 3)") for name in names
+    ]
+    assert prompt_to(result, "setup:versions").count("writing-for-agents") == 1
 
 
 def test_a_failed_cost_step_keeps_the_verdicts(tmp_path: Path) -> None:
