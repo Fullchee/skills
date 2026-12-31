@@ -54,7 +54,7 @@ Bare `/triage` runs [Triage everything untriaged](#triage-everything-untriaged).
 
 ## Show what needs attention
 
-Query the issue tracker and present three buckets, oldest first:
+Query only the tracker that `docs/agents/issue-tracker.md` names, and present three buckets, oldest first. Skip any other place that file mentions, such as GitHub Issues that hold only automated notices.
 
 1. **Unlabeled**: never triaged.
 2. **`needs-triage`**: evaluation in progress.
