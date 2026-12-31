@@ -43,6 +43,20 @@ def test_marked_agents_group_by_the_text_after_the_marker_one_run_per_agent(tmp_
     }
 
 
+def test_a_marked_prompt_counts_after_a_relayed_user_request(tmp_path: Path) -> None:
+    path = tmp_path / "agent-1.jsonl"
+    write(path, [prompt("The user asked: run the evals"), prompt("EVAL-RUN t1/research/with rep1"), reply("a", 10)])
+
+    assert list(sc.marked_runs([path], "EVAL-RUN t1/")) == ["research/with"]
+
+
+def test_the_agent_that_runs_the_cost_script_does_not_count(tmp_path: Path) -> None:
+    path = tmp_path / "agent-1.jsonl"
+    write(path, [prompt('Run `skill_cost.py --marker "EVAL-RUN t1/"`.'), reply("a", 10)])
+
+    assert sc.marked_runs([path], "EVAL-RUN t1/") == {}
+
+
 def test_summarize_reports_runs_medians_and_totals_most_expensive_first() -> None:
     def usage(tokens: int) -> object:
         u = sc.Usage()
@@ -59,11 +73,12 @@ def test_summarize_reports_runs_medians_and_totals_most_expensive_first() -> Non
     ]
 
 
-def test_dollars_price_each_kind_of_token_by_model() -> None:
+@pytest.mark.parametrize("model", ["claude-sonnet-5-5", "claude-sonnet-5-6"])
+def test_dollars_price_each_kind_of_token_by_model(model: str) -> None:
     usage = sc.Usage()
     usage.add_message(
         {
-            "model": "claude-sonnet-5-5",
+            "model": model,
             "usage": {
                 "input_tokens": 1_000_000,
                 "cache_creation_input_tokens": 3_000_000,

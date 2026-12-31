@@ -5,8 +5,8 @@ Usage:
   skill_cost.py --marker TEXT [--home DIR]   # DIR: the folder holding .claude/ (default: ~)
 
 Reads every Workflow agent transcript under `<home>/.claude/projects/*/<session>/subagents/workflows/wf_*/`.
-An agent counts when its first prompt holds TEXT; it is grouped by the rest of that word, so the evaluate-skills
-workflow's `EVAL-RUN <tag>/research/with` groups as `research/with`. Prints a JSON list of rows:
+An agent counts when its opening prompt holds TEXT and a name; it is grouped by the rest of that word, so the
+evaluate-skills workflow's `EVAL-RUN <tag>/research/with` groups as `research/with`. Prints a JSON list of rows:
   {"name", "runs", "median_tokens", "median_dollars", "total_dollars"}
 Dollars use API list prices, so on a subscription they show relative cost, not a bill.
 """
@@ -14,6 +14,7 @@ Dollars use API list prices, so on a subscription they show relative cost, not a
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import re
 import statistics
@@ -28,12 +29,14 @@ if TYPE_CHECKING:
 # $ per million tokens: input, 5-minute cache write, 1-hour cache write, cache read, output.
 PRICES = {
     "claude-fable-5-2": (8.0, 10.0, 16.0, 0.20, 40.0),
+    "claude-opus-5-6": (4.0, 5.0, 8.0, 0.20, 20.0),
     "claude-opus-5-5": (4.0, 5.0, 8.0, 0.20, 20.0),
+    "claude-sonnet-5-6": (2.0, 2.5, 4.0, 0.10, 10.0),
     "claude-sonnet-5-5": (2.0, 2.5, 4.0, 0.10, 10.0),
     "claude-haiku-5-5": (0.10, 0.125, 0.20, 0.01, 0.50),
 }
 # Claude Code's default model prices a message whose model it did not record.
-DEFAULT_MODEL = "claude-opus-5-5"
+DEFAULT_MODEL = "claude-opus-5-6"
 # A transcript line, as Claude Code writes it; its shape varies by entry type.
 Entry = dict[str, Any]
 
@@ -113,10 +116,12 @@ def marked_runs(paths: Iterable[Path], marker: str) -> dict[str, list[Usage]]:
     groups: dict[str, list[Usage]] = defaultdict(list)
     for path in paths:
         entries = _entries(path)
-        first = next((e for e in entries if e.get("type") == "user"), {})
-        text = json.dumps((first.get("message") or {}).get("content", ""))
-        if match := re.search(re.escape(marker) + r"([^\s\"\\]*)", text):
-            groups[match.group(1).strip("/") or marker].append(read_usage(entries))
+        # Claude Code can put the user's own request in an entry before the agent's prompt.
+        opening = itertools.takewhile(lambda e: e.get("type") != "assistant", entries)
+        text = json.dumps([(e.get("message") or {}).get("content", "") for e in opening if e.get("type") == "user"])
+        # The agent that runs this script holds the bare marker in its prompt, so a name must follow.
+        if match := re.search(re.escape(marker) + r"([^\s\"\\]+)", text):
+            groups[match.group(1).strip("/")].append(read_usage(entries))
     return groups
 
 
