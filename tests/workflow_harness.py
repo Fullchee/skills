@@ -19,9 +19,9 @@ const agent = async (prompt, { label }) => {
 };
 const pipeline = (items, ...stages) =>
   Promise.all(
-    items.map(async (item) => {
+    items.map(async (item, index) => {
       let value = item;
-      for (const stage of stages) value = await stage(value, item);
+      for (const stage of stages) value = await stage(value, item, index);
       return value;
     }),
   );
